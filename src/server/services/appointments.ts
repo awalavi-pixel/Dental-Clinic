@@ -18,6 +18,7 @@ import { checkbox, optionalText, optionalUuid, requiredDate, requiredTime, uuid 
 import { ACTIVE_STATUSES, APPOINTMENT_SOURCES, TRANSITIONS, type AppointmentStatus } from "@/lib/appointments";
 import { audit, type Actor } from "./audit";
 import { patientTextCondition } from "./search";
+import { requireActivePatient } from "./patients";
 import type { ClinicSettings } from "./settings";
 
 /* ------------------------------------------------------------- validation */
@@ -128,11 +129,7 @@ export async function insertAppointment(
 ): Promise<{ id: string }> {
   if (input.date < todayIn(settings.timezone)) throw new UserError("Choose today or a future date.");
   if (!input.allowOutsideHours) assertWithinHours(settings, input.date, input.time, input.durationMinutes);
-  const [patient] = await tx
-    .select({ name: patients.fullName, code: patients.patientCode })
-    .from(patients)
-    .where(and(eq(patients.id, patientId), isNull(patients.deletedAt)));
-  if (!patient) throw new UserError("The patient was not found or is archived.");
+  const patient = await requireActivePatient(tx, patientId);
   const dentist = await activeDentist(tx, input.dentistId);
   if (input.treatmentId) {
     const [t] = await tx.select({ id: treatments.id }).from(treatments).where(eq(treatments.id, input.treatmentId));
@@ -221,54 +218,65 @@ export async function changeAppointmentStatus(
   settings: ClinicSettings,
   reason: string | null,
 ): Promise<void> {
-  await db.transaction(async (tx) => {
-    const [appt] = await tx.select().from(appointments).where(eq(appointments.id, id)).for("update");
-    if (!appt) throw new UserError("Appointment not found.");
-    if (!TRANSITIONS[appt.status].includes(next)) {
-      throw new UserError(`A ${appt.status.replace("_", " ")} appointment cannot be changed to ${next.replace("_", " ")}.`);
-    }
-    const now = new Date();
-    const apptDate = toZoned(appt.startsAt, settings.timezone).date;
-    const clinicToday = todayIn(settings.timezone);
-    if ((next === "arrived" || next === "in_treatment" || next === "completed") && apptDate > clinicToday) {
-      throw new UserError("This appointment is on a future date. Reschedule it to today first.");
-    }
-    if (next === "no_show" && appt.startsAt > now) throw new UserError("An appointment can only be marked as a no-show after its start time.");
-    if (next === "cancelled" && !reason) throw new UserError("Give a reason for cancelling.");
-    if (next === "scheduled" && appt.startsAt <= now) throw new UserError("This appointment's time has passed. Book a new appointment instead.");
+  await db.transaction((tx) => applyAppointmentStatus(tx, actor, id, next, settings, reason));
+}
 
-    const update: Partial<typeof appointments.$inferInsert> = { status: next };
-    if (next === "confirmed") update.confirmedAt = now;
-    if (next === "arrived") update.arrivedAt = now;
-    if (next === "in_treatment") update.startedAt = now;
-    if (next === "completed") update.completedAt = now;
-    if (next === "cancelled") Object.assign(update, { cancelledAt: now, cancelReason: reason });
-    if (next === "scheduled") Object.assign(update, { cancelledAt: null, cancelReason: null, confirmedAt: null });
+/** changeAppointmentStatus inside the caller's transaction. Returns the appointment's visit, if any. */
+export async function applyAppointmentStatus(
+  tx: Transaction,
+  actor: Actor,
+  id: string,
+  next: AppointmentStatus,
+  settings: ClinicSettings,
+  reason: string | null,
+): Promise<{ visitId: string | null }> {
+  const [appt] = await tx.select().from(appointments).where(eq(appointments.id, id)).for("update");
+  if (!appt) throw new UserError("Appointment not found.");
+  if (!TRANSITIONS[appt.status].includes(next)) {
+    throw new UserError(`A ${appt.status.replace("_", " ")} appointment cannot be changed to ${next.replace("_", " ")}.`);
+  }
+  const now = new Date();
+  const apptDate = toZoned(appt.startsAt, settings.timezone).date;
+  const clinicToday = todayIn(settings.timezone);
+  if ((next === "arrived" || next === "in_treatment" || next === "completed") && apptDate > clinicToday) {
+    throw new UserError("This appointment is on a future date. Reschedule it to today first.");
+  }
+  if (next === "no_show" && appt.startsAt > now) throw new UserError("An appointment can only be marked as a no-show after its start time.");
+  if (next === "cancelled" && !reason) throw new UserError("Give a reason for cancelling.");
+  if (next === "scheduled" && appt.startsAt <= now) throw new UserError("This appointment's time has passed. Book a new appointment instead.");
 
-    if (next === "arrived" || next === "in_treatment" || next === "completed") {
-      update.visitId = appt.visitId ?? (await openVisit(tx, actor, appt, apptDate, now));
-    }
-    await tx.update(appointments).set(update).where(eq(appointments.id, id));
-    if (next === "completed") {
-      await tx.update(visits).set({ status: "completed", checkOutAt: now }).where(and(eq(visits.id, update.visitId!), eq(visits.status, "in_progress")));
-    }
-    if (next === "scheduled") {
-      await scheduleReminders(tx, id, appt.startsAt, settings);
-    } else if (next !== "confirmed") {
-      await cancelReminders(tx, id);
-    }
+  const update: Partial<typeof appointments.$inferInsert> = { status: next };
+  if (next === "confirmed") update.confirmedAt = now;
+  if (next === "arrived") update.arrivedAt = now;
+  if (next === "in_treatment") update.startedAt = now;
+  if (next === "completed") update.completedAt = now;
+  if (next === "cancelled") Object.assign(update, { cancelledAt: now, cancelReason: reason });
+  if (next === "scheduled") Object.assign(update, { cancelledAt: null, cancelReason: null, confirmedAt: null });
 
-    const [patient] = await tx.select({ name: patients.fullName, code: patients.patientCode }).from(patients).where(eq(patients.id, appt.patientId));
-    const when = toZoned(appt.startsAt, settings.timezone);
-    await audit(tx, actor, {
-      action: `appointment.${next}`,
-      entityType: "appointment",
-      entityId: id,
-      patientId: appt.patientId,
-      summary: `${STATUS_VERB[next]} the appointment of ${patient.name} (${patient.code}) on ${formatDate(when.date)} at ${formatClock(when.time)}${reason ? ` — ${reason}` : ""}`,
-      changes: { status: { from: appt.status, to: next } },
-    });
+  if (next === "arrived" || next === "in_treatment" || next === "completed") {
+    update.visitId = appt.visitId ?? (await openVisit(tx, actor, appt, apptDate, now));
+  }
+  await tx.update(appointments).set(update).where(eq(appointments.id, id));
+  if (next === "completed") {
+    await tx.update(visits).set({ status: "completed", checkOutAt: now }).where(and(eq(visits.id, update.visitId!), eq(visits.status, "in_progress")));
+  }
+  if (next === "scheduled") {
+    await scheduleReminders(tx, id, appt.startsAt, settings);
+  } else if (next !== "confirmed") {
+    await cancelReminders(tx, id);
+  }
+
+  const [patient] = await tx.select({ name: patients.fullName, code: patients.patientCode }).from(patients).where(eq(patients.id, appt.patientId));
+  const when = toZoned(appt.startsAt, settings.timezone);
+  await audit(tx, actor, {
+    action: `appointment.${next}`,
+    entityType: "appointment",
+    entityId: id,
+    patientId: appt.patientId,
+    summary: `${STATUS_VERB[next]} the appointment of ${patient.name} (${patient.code}) on ${formatDate(when.date)} at ${formatClock(when.time)}${reason ? ` — ${reason}` : ""}`,
+    changes: { status: { from: appt.status, to: next } },
   });
+  return { visitId: update.visitId ?? appt.visitId };
 }
 
 async function openVisit(tx: Transaction, actor: Actor, appt: typeof appointments.$inferSelect, visitDate: string, now: Date): Promise<string> {

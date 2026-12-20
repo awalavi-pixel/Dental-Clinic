@@ -14,18 +14,18 @@ type Options<T> = {
 };
 
 /**
- * Submits a form to a server action without React's automatic form reset, so staff never lose
- * what they typed when validation fails. Field errors are exposed through `error(name)`.
+ * Submits input to a server action and keeps what staff typed when validation fails. Field errors
+ * are exposed through `error(path)`, keyed by field name or dotted path ("procedures.0.unitPrice").
  */
-export function useActionForm<T = undefined>(action: (formData: FormData) => Promise<ActionResult<T>>, options: Options<T> = {}) {
+export function useSubmit<I, T = undefined>(action: (input: I) => Promise<ActionResult<T>>, options: Options<T> = {}) {
   const [pending, startTransition] = useTransition();
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [failureData, setFailureData] = useState<T | null>(null);
 
-  function run(formData: FormData) {
+  function submit(input: I) {
     startTransition(async () => {
-      const result = await action(formData);
+      const result = await action(input);
       if (!result) return; // the action redirected
       if (result.ok) {
         setFieldErrors({});
@@ -47,12 +47,20 @@ export function useActionForm<T = undefined>(action: (formData: FormData) => Pro
     formError,
     /** Structured data a failed action returned (e.g. possible duplicate patients). */
     failureData,
-    error: (name: string) => fieldErrors[name]?.[0],
+    error: (path: string) => fieldErrors[path]?.[0],
+    submit,
+  };
+}
+
+/** useSubmit for a plain <form>: submits its FormData without React's automatic form reset. */
+export function useActionForm<T = undefined>(action: (formData: FormData) => Promise<ActionResult<T>>, options: Options<T> = {}) {
+  const form = useSubmit(action, options);
+  return {
+    ...form,
     onSubmit: (event: React.FormEvent<HTMLFormElement>) => {
       event.preventDefault();
-      run(new FormData(event.currentTarget));
+      form.submit(new FormData(event.currentTarget));
     },
-    submit: run,
   };
 }
 

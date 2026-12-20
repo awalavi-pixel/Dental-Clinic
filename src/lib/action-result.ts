@@ -17,10 +17,19 @@ export function success<T>(message?: string, data?: T): ActionResult<T> {
   return { ok: true, message, data };
 }
 
+/** Field errors are keyed by the dotted path of the field ("phone", "procedures.0.unitPrice"). */
 export function validationFailure(error: z.ZodError) {
-  const flat = z.flattenError(error);
-  const first = flat.formErrors[0];
-  return failure(first ?? "Please correct the highlighted fields.", flat.fieldErrors as FieldErrors);
+  const fieldErrors: FieldErrors = {};
+  let formError: string | undefined;
+  for (const issue of error.issues) {
+    if (issue.path.length === 0) {
+      formError ??= issue.message;
+      continue;
+    }
+    const key = issue.path.join(".");
+    (fieldErrors[key] ??= []).push(issue.message);
+  }
+  return failure(formError ?? "Please correct the highlighted fields.", fieldErrors);
 }
 
 type PgError = { code: string; constraint?: string; message: string; detail?: string };

@@ -167,7 +167,7 @@ export default async function PatientsPage({ searchParams }: PageProps<"/patient
                               {p.status === "inactive" && <Badge>Inactive</Badge>}
                               {p.deletedAt && <Badge tone="red">Archived</Badge>}
                             </span>
-                            <span className="block font-mono text-xs text-muted-foreground">{p.patientCode}</span>
+                            <span className="block whitespace-nowrap font-mono text-xs text-muted-foreground">{p.patientCode}</span>
                           </span>
                         </Link>
                       </TD>

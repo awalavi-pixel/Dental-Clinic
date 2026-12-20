@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
-import { db, type Transaction } from "@/lib/db";
+import { db, type DbOrTx, type Transaction } from "@/lib/db";
 import {
   appointments,
   communications,
@@ -276,6 +276,16 @@ export async function restorePatient(actor: Actor, id: string): Promise<void> {
 async function assertPatientExists(tx: Transaction, id: string) {
   const [row] = await tx.select({ id: patients.id }).from(patients).where(and(eq(patients.id, id), isNull(patients.deletedAt)));
   if (!row) throw new UserError("The selected patient no longer exists.");
+}
+
+/** For clinical and financial writes: the patient must exist and be neither archived nor merged. */
+export async function requireActivePatient(conn: DbOrTx, id: string): Promise<{ name: string; code: string }> {
+  const [row] = await conn
+    .select({ name: patients.fullName, code: patients.patientCode })
+    .from(patients)
+    .where(and(eq(patients.id, id), isNull(patients.deletedAt)));
+  if (!row) throw new UserError("The patient was not found or is archived.");
+  return row;
 }
 
 /**

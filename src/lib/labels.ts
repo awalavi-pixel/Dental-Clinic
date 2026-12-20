@@ -50,6 +50,11 @@ export const planItemStatusMeta: Record<string, Meta> = {
   cancelled: { label: "Cancelled", tone: "neutral" },
 };
 
+export const visitStatusMeta: Record<string, Meta> = {
+  in_progress: { label: "In progress", tone: "amber" },
+  completed: { label: "Completed", tone: "green" },
+};
+
 export const treatmentRecordStatusMeta: Record<string, Meta> = {
   completed: { label: "Completed", tone: "green" },
   in_progress: { label: "In progress", tone: "amber" },
