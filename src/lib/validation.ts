@@ -1,0 +1,63 @@
+import { z } from "zod";
+import { isDateString, isTimeString } from "./dates";
+
+const blankToNull = (v: unknown) => (v == null || (typeof v === "string" && v.trim() === "") ? null : v);
+
+export const requiredText = (max = 200, message = "Required") => z.string().trim().min(1, message).max(max, `Maximum ${max} characters`);
+
+export const optionalText = (max = 4000) =>
+  z.preprocess(blankToNull, z.string().trim().max(max, `Maximum ${max} characters`).nullable());
+
+export const requiredDate = (message = "Enter a valid date") =>
+  z.string().trim().refine(isDateString, message);
+
+export const optionalDate = () => z.preprocess(blankToNull, z.string().trim().refine(isDateString, "Enter a valid date").nullable());
+
+export const requiredTime = () => z.string().trim().refine(isTimeString, "Enter a valid time");
+
+export const phone = (message = "Enter a valid phone number") =>
+  z.string().trim().regex(/^\+?[\d\s()-]{7,20}$/, message).refine((v) => v.replace(/\D/g, "").length >= 7, message);
+
+export const optionalPhone = () => z.preprocess(blankToNull, phone().nullable());
+
+export const optionalEmail = () => z.preprocess(blankToNull, z.email("Enter a valid email address").max(200).nullable());
+
+export const uuid = (message = "Select an option") => z.uuid(message);
+
+export const optionalUuid = () => z.preprocess(blankToNull, z.uuid("Invalid selection").nullable());
+
+/** Money entered by staff: up to 2 decimal places, no negatives, no thousands separators required. */
+export const amount = (message = "Enter a valid amount") =>
+  z.preprocess(
+    (v) => (typeof v === "string" ? v.replace(/,/g, "").trim() : typeof v === "number" ? String(v) : v),
+    z.string().regex(/^\d{1,12}(\.\d{1,2})?$/, message),
+  );
+
+export const optionalAmount = () =>
+  z.preprocess(
+    (v) => (typeof v === "string" ? (v.replace(/,/g, "").trim() === "" ? null : v.replace(/,/g, "").trim()) : (v ?? null)),
+    z.string().regex(/^\d{1,12}(\.\d{1,2})?$/, "Enter a valid amount").nullable(),
+  );
+
+export const quantity = () => z.coerce.number().refine((n) => Number.isFinite(n) && n > 0, "Enter a quantity above zero");
+
+export const checkbox = () => z.preprocess((v) => v === "on" || v === "true" || v === true, z.boolean());
+
+/** Converts FormData to a plain object; repeated keys become arrays. */
+export function formToObject(formData: FormData): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of formData.entries()) {
+    if (key.startsWith("$ACTION")) continue;
+    if (key in out) {
+      const existing = out[key];
+      out[key] = Array.isArray(existing) ? [...existing, value] : [existing, value];
+    } else {
+      out[key] = value;
+    }
+  }
+  return out;
+}
+
+export function formArray(formData: FormData, key: string): string[] {
+  return formData.getAll(key).filter((v): v is string => typeof v === "string" && v !== "");
+}

@@ -1,0 +1,47 @@
+import { cn } from "@/lib/utils";
+
+export const fieldBase =
+  "w-full min-w-0 rounded-lg border border-input bg-card px-3 text-sm text-foreground shadow-xs transition-[border-color,box-shadow] placeholder:text-muted-foreground/70 focus-visible:border-brand focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-brand/20 disabled:cursor-not-allowed disabled:opacity-60 aria-invalid:border-danger aria-invalid:ring-danger/15";
+
+export function Input({ className, type = "text", ...props }: React.ComponentProps<"input">) {
+  return <input type={type} data-slot="input" className={cn(fieldBase, "h-9 py-1", className)} {...props} />;
+}
+
+export function Textarea({ className, rows = 3, ...props }: React.ComponentProps<"textarea">) {
+  return <textarea rows={rows} data-slot="textarea" className={cn(fieldBase, "min-h-16 py-2 leading-relaxed", className)} {...props} />;
+}
+
+export function Select({ className, children, ...props }: React.ComponentProps<"select">) {
+  return (
+    <div className="relative">
+      <select
+        data-slot="select"
+        className={cn(fieldBase, "h-9 cursor-pointer appearance-none py-1 pr-8", className)}
+        {...props}
+      >
+        {children}
+      </select>
+      <svg
+        aria-hidden
+        viewBox="0 0 16 16"
+        className="pointer-events-none absolute right-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+      >
+        <path d="M4.5 6.5 8 10l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </div>
+  );
+}
+
+export function Checkbox({ className, ...props }: Omit<React.ComponentProps<"input">, "type">) {
+  return (
+    <input
+      type="checkbox"
+      className={cn("size-4 shrink-0 cursor-pointer rounded border-input accent-[var(--brand)]", className)}
+      {...props}
+    />
+  );
+}
+
+export function Label({ className, ...props }: React.ComponentProps<"label">) {
+  return <label className={cn("text-[13px] font-medium text-foreground", className)} {...props} />;
+}

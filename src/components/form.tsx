@@ -1,0 +1,130 @@
+"use client";
+import { useState, useTransition } from "react";
+import { toast } from "sonner";
+import { LoaderCircle } from "lucide-react";
+import type { ActionResult, FieldErrors } from "@/lib/action-result";
+import { cn } from "@/lib/utils";
+import { Button, type ButtonProps } from "./ui/button";
+import { Label } from "./ui/input";
+
+type Options<T> = {
+  onSuccess?: (result: { ok: true; message?: string; data?: T }) => void;
+  /** Show the action's success message as a toast (default true). */
+  toastSuccess?: boolean;
+};
+
+/**
+ * Submits a form to a server action without React's automatic form reset, so staff never lose
+ * what they typed when validation fails. Field errors are exposed through `error(name)`.
+ */
+export function useActionForm<T = undefined>(action: (formData: FormData) => Promise<ActionResult<T>>, options: Options<T> = {}) {
+  const [pending, startTransition] = useTransition();
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [formError, setFormError] = useState<string | null>(null);
+
+  function run(formData: FormData) {
+    startTransition(async () => {
+      const result = await action(formData);
+      if (!result) return; // the action redirected
+      if (result.ok) {
+        setFieldErrors({});
+        setFormError(null);
+        if (result.message && options.toastSuccess !== false) toast.success(result.message);
+        options.onSuccess?.(result);
+      } else {
+        setFieldErrors(result.fieldErrors ?? {});
+        setFormError(result.error);
+        toast.error(result.error);
+      }
+    });
+  }
+
+  return {
+    pending,
+    formError,
+    error: (name: string) => fieldErrors[name]?.[0],
+    onSubmit: (event: React.FormEvent<HTMLFormElement>) => {
+      event.preventDefault();
+      run(new FormData(event.currentTarget));
+    },
+    submit: run,
+  };
+}
+
+/** Runs a server action with arbitrary (serialisable) arguments, with toasts and pending state. */
+export function useAction<A extends unknown[], T = undefined>(
+  action: (...args: A) => Promise<ActionResult<T>>,
+  options: Options<T> = {},
+) {
+  const [pending, startTransition] = useTransition();
+  const execute = (...args: A) =>
+    startTransition(async () => {
+      const result = await action(...args);
+      if (!result) return;
+      if (result.ok) {
+        if (result.message && options.toastSuccess !== false) toast.success(result.message);
+        options.onSuccess?.(result);
+      } else {
+        toast.error(result.error);
+      }
+    });
+  return { pending, execute };
+}
+
+export function Field({
+  label,
+  htmlFor,
+  error,
+  hint,
+  required,
+  className,
+  children,
+}: {
+  label?: React.ReactNode;
+  htmlFor?: string;
+  error?: string;
+  hint?: React.ReactNode;
+  required?: boolean;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className={cn("flex min-w-0 flex-col gap-1.5", className)}>
+      {label && (
+        <Label htmlFor={htmlFor}>
+          {label}
+          {required && <span className="ml-0.5 text-danger">*</span>}
+        </Label>
+      )}
+      {children}
+      {error ? (
+        <p className="text-xs text-danger" role="alert">
+          {error}
+        </p>
+      ) : hint ? (
+        <p className="text-xs text-muted-foreground">{hint}</p>
+      ) : null}
+    </div>
+  );
+}
+
+export function SubmitButton({ pending, children, className, ...props }: ButtonProps & { pending: boolean }) {
+  return (
+    <Button type="submit" disabled={pending || props.disabled} className={className} {...props}>
+      {pending && <LoaderCircle className="animate-spin" />}
+      {children}
+    </Button>
+  );
+}
+
+export function FormSection({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
+  return (
+    <section className="grid gap-x-8 gap-y-4 border-b border-border py-6 first:pt-0 last:border-0 last:pb-0 lg:grid-cols-[220px_1fr]">
+      <div>
+        <h2 className="text-sm font-semibold">{title}</h2>
+        {description && <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">{description}</p>}
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">{children}</div>
+    </section>
+  );
+}

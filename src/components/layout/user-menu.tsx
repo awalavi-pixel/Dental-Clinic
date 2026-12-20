@@ -1,0 +1,42 @@
+"use client";
+import Link from "next/link";
+import { ChevronDown, KeyRound, LogOut, UserRound } from "lucide-react";
+import { Avatar } from "../avatar";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "../ui/dropdown-menu";
+import { signOut } from "@/server/actions/auth";
+
+export function UserMenu({ name, roleLabel, email }: { name: string; roleLabel: string; email: string | null }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger className="flex cursor-pointer items-center gap-3 rounded-full py-1 pl-1 pr-2 outline-none transition hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
+        <Avatar name={name} size="md" className="ring-2 ring-border" />
+        <span className="hidden min-w-0 text-left leading-tight md:block">
+          <span className="block max-w-44 truncate text-[13.5px] font-semibold">{name}</span>
+          <span className="block text-xs text-muted-foreground">{roleLabel}</span>
+        </span>
+        <ChevronDown className="hidden size-4 text-muted-foreground md:block" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent className="w-60">
+        <DropdownMenuLabel>
+          <span className="block truncate text-[13px] font-semibold text-foreground">{name}</span>
+          {email && <span className="block truncate font-normal">{email}</span>}
+        </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem asChild>
+          <Link href="/account">
+            <UserRound /> My account
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link href="/change-password">
+            <KeyRound /> Change password
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem destructive onSelect={() => void signOut()}>
+          <LogOut /> Sign out
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}

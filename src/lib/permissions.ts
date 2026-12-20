@@ -1,0 +1,149 @@
+/**
+ * Role-based access control. The owner always has every permission. Every other role starts from
+ * the defaults below; the owner can change them in Settings → Roles & permissions (stored in
+ * clinic_settings.role_permissions, which replaces the default list for that role).
+ */
+export const PERMISSIONS = {
+  "patients.view": "View patient list and basic details",
+  "patients.create": "Register patients",
+  "patients.edit": "Edit patient details",
+  "patients.delete": "Archive patients",
+  "patients.merge": "Merge duplicate patients",
+  "medical.view": "View medical history, clinical notes, dental chart and treatment records",
+  "clinical.write": "Record visits, treatments, dental chart, plans and clinical notes",
+  "prescriptions.write": "Create prescriptions",
+  "appointments.view": "View appointments and calendar",
+  "appointments.manage": "Book, reschedule and update appointments",
+  "followups.manage": "Create and manage follow-ups",
+  "billing.view": "View invoices, payments and balances",
+  "billing.create": "Create and edit invoices",
+  "payments.record": "Record payments",
+  "payments.void": "Void payments and invoices",
+  "discounts.authorize": "Authorise discounts",
+  "documents.view": "View patient documents and X-rays",
+  "documents.upload": "Upload and remove patient documents",
+  "inventory.view": "View inventory",
+  "inventory.manage": "Manage inventory, stock and suppliers",
+  "expenses.view": "View expenses",
+  "expenses.manage": "Record and edit expenses",
+  "reports.financial": "View revenue, collections and financial reports",
+  "reports.operational": "View patient and appointment analytics",
+  "staff.view": "View staff directory",
+  "staff.manage": "Manage staff accounts",
+  "settings.manage": "Change clinic settings",
+  "audit.view": "View the audit log",
+  "data.export": "Export clinic data",
+} as const;
+
+export type Permission = keyof typeof PERMISSIONS;
+export const ALL_PERMISSIONS = Object.keys(PERMISSIONS) as Permission[];
+
+export const ROLES = ["owner", "dentist", "receptionist", "accountant", "manager"] as const;
+export type Role = (typeof ROLES)[number];
+export type ConfigurableRole = Exclude<Role, "owner">;
+
+export const ROLE_LABELS: Record<Role, string> = {
+  owner: "Clinic Owner",
+  dentist: "Dentist",
+  receptionist: "Receptionist",
+  accountant: "Accountant",
+  manager: "Clinic Manager",
+};
+
+export const PERMISSION_GROUPS: { label: string; permissions: Permission[] }[] = [
+  { label: "Patients", permissions: ["patients.view", "patients.create", "patients.edit", "patients.delete", "patients.merge"] },
+  { label: "Clinical", permissions: ["medical.view", "clinical.write", "prescriptions.write", "documents.view", "documents.upload"] },
+  { label: "Scheduling", permissions: ["appointments.view", "appointments.manage", "followups.manage"] },
+  {
+    label: "Billing",
+    permissions: ["billing.view", "billing.create", "payments.record", "payments.void", "discounts.authorize"],
+  },
+  { label: "Operations", permissions: ["inventory.view", "inventory.manage", "expenses.view", "expenses.manage"] },
+  { label: "Insights", permissions: ["reports.financial", "reports.operational"] },
+  { label: "Administration", permissions: ["staff.view", "staff.manage", "settings.manage", "audit.view", "data.export"] },
+];
+
+export const DEFAULT_ROLE_PERMISSIONS: Record<ConfigurableRole, Permission[]> = {
+  dentist: [
+    "patients.view",
+    "patients.create",
+    "patients.edit",
+    "medical.view",
+    "clinical.write",
+    "prescriptions.write",
+    "appointments.view",
+    "appointments.manage",
+    "followups.manage",
+    "billing.view",
+    "billing.create",
+    "payments.record",
+    "discounts.authorize",
+    "documents.view",
+    "documents.upload",
+    "inventory.view",
+    "reports.operational",
+    "staff.view",
+  ],
+  receptionist: [
+    "patients.view",
+    "patients.create",
+    "patients.edit",
+    "appointments.view",
+    "appointments.manage",
+    "followups.manage",
+    "billing.view",
+    "billing.create",
+    "payments.record",
+    "documents.view",
+    "documents.upload",
+    "inventory.view",
+    "staff.view",
+  ],
+  accountant: [
+    "patients.view",
+    "billing.view",
+    "billing.create",
+    "payments.record",
+    "payments.void",
+    "expenses.view",
+    "expenses.manage",
+    "inventory.view",
+    "reports.financial",
+    "reports.operational",
+    "staff.view",
+    "data.export",
+  ],
+  manager: [
+    "patients.view",
+    "patients.create",
+    "patients.edit",
+    "patients.delete",
+    "patients.merge",
+    "appointments.view",
+    "appointments.manage",
+    "followups.manage",
+    "billing.view",
+    "billing.create",
+    "payments.record",
+    "payments.void",
+    "discounts.authorize",
+    "documents.view",
+    "documents.upload",
+    "inventory.view",
+    "inventory.manage",
+    "expenses.view",
+    "expenses.manage",
+    "reports.financial",
+    "reports.operational",
+    "staff.view",
+    "audit.view",
+    "data.export",
+  ],
+};
+
+export function permissionsForRole(role: Role, overrides: Record<string, string[]>): Set<Permission> {
+  if (role === "owner") return new Set(ALL_PERMISSIONS);
+  const configured = overrides[role];
+  const list = configured ? configured.filter((p): p is Permission => p in PERMISSIONS) : DEFAULT_ROLE_PERMISSIONS[role];
+  return new Set(list);
+}

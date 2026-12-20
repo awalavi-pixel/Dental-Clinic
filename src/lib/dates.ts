@@ -1,0 +1,190 @@
+import { TZDate } from "@date-fns/tz";
+
+/**
+ * Date handling rules
+ * - Calendar dates (registration date, visit date, due date…) are plain "YYYY-MM-DD" strings, exactly as
+ *   stored in Postgres `date` columns. Arithmetic on them is done in UTC so it can never shift a day.
+ * - Instants (appointment start, payment time…) are UTC `timestamptz` values, shown and entered in the
+ *   clinic's time zone (Settings → Clinic), not the browser's, so every workstation agrees on "today".
+ */
+
+export type DateString = string; // YYYY-MM-DD
+
+const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?$/;
+
+export function isDateString(value: string): boolean {
+  const m = DATE_RE.exec(value);
+  if (!m) return false;
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3];
+}
+
+export function isTimeString(value: string): boolean {
+  return TIME_RE.test(value);
+}
+
+function parseDate(value: DateString): Date {
+  if (!isDateString(value)) throw new Error(`Invalid date: ${value}`);
+  const [y, m, d] = value.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d));
+}
+
+function toDateString(d: Date): DateString {
+  return d.toISOString().slice(0, 10);
+}
+
+const partsFormatters = new Map<string, Intl.DateTimeFormat>();
+function zonedParts(instant: Date, timeZone: string) {
+  let f = partsFormatters.get(timeZone);
+  if (!f) {
+    f = new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    });
+    partsFormatters.set(timeZone, f);
+  }
+  const parts = Object.fromEntries(f.formatToParts(instant).map((p) => [p.type, p.value]));
+  return { date: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}` };
+}
+
+/** The calendar date and wall-clock time of an instant in the clinic's time zone. */
+export function toZoned(instant: Date, timeZone: string): { date: DateString; time: string } {
+  return zonedParts(instant, timeZone);
+}
+
+export function today(timeZone: string): DateString {
+  return zonedParts(new Date(), timeZone).date;
+}
+
+/** Converts a wall-clock date and time in the clinic's zone to a UTC instant. */
+export function zonedToUtc(date: DateString, time: string, timeZone: string): Date {
+  if (!isDateString(date)) throw new Error(`Invalid date: ${date}`);
+  if (!isTimeString(time)) throw new Error(`Invalid time: ${time}`);
+  const [y, m, d] = date.split("-").map(Number);
+  const [hh, mm] = time.split(":").map(Number);
+  return new Date(new TZDate(y, m - 1, d, hh, mm, 0, timeZone).getTime());
+}
+
+/** [start, end) instants covering the given calendar dates (inclusive) in the clinic's zone. */
+export function rangeToUtc(from: DateString, to: DateString, timeZone: string): { start: Date; end: Date } {
+  return { start: zonedToUtc(from, "00:00", timeZone), end: zonedToUtc(addDays(to, 1), "00:00", timeZone) };
+}
+
+export function addDays(date: DateString, days: number): DateString {
+  const d = parseDate(date);
+  d.setUTCDate(d.getUTCDate() + days);
+  return toDateString(d);
+}
+
+export function addMonths(date: DateString, months: number): DateString {
+  const d = parseDate(date);
+  const day = d.getUTCDate();
+  d.setUTCDate(1);
+  d.setUTCMonth(d.getUTCMonth() + months);
+  const lastDay = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+  d.setUTCDate(Math.min(day, lastDay));
+  return toDateString(d);
+}
+
+export function startOfMonth(date: DateString): DateString {
+  return `${date.slice(0, 7)}-01`;
+}
+
+export function endOfMonth(date: DateString): DateString {
+  return addDays(addMonths(startOfMonth(date), 1), -1);
+}
+
+export function startOfYear(date: DateString): DateString {
+  return `${date.slice(0, 4)}-01-01`;
+}
+
+/** Monday-based week start. */
+export function startOfWeek(date: DateString): DateString {
+  const dow = weekday(date);
+  return addDays(date, -((dow + 6) % 7));
+}
+
+/** 0 = Sunday … 6 = Saturday. */
+export function weekday(date: DateString): number {
+  return parseDate(date).getUTCDay();
+}
+
+export function daysBetween(from: DateString, to: DateString): number {
+  return Math.round((parseDate(to).getTime() - parseDate(from).getTime()) / 86_400_000);
+}
+
+export function eachDay(from: DateString, to: DateString): DateString[] {
+  const out: DateString[] = [];
+  for (let d = from; d <= to; d = addDays(d, 1)) out.push(d);
+  return out;
+}
+
+export function ageOn(dateOfBirth: DateString, on: DateString): number {
+  const [by, bm, bd] = dateOfBirth.split("-").map(Number);
+  const [ty, tm, td] = on.split("-").map(Number);
+  return ty - by - (tm < bm || (tm === bm && td < bd) ? 1 : 0);
+}
+
+/* ------------------------------------------------------------------ display */
+
+const dateFormats = {
+  short: { day: "numeric", month: "short" },
+  medium: { day: "numeric", month: "short", year: "numeric" },
+  long: { weekday: "long", day: "numeric", month: "long", year: "numeric" },
+  month: { month: "long", year: "numeric" },
+  monthShort: { month: "short" },
+  weekday: { weekday: "short" },
+} as const satisfies Record<string, Intl.DateTimeFormatOptions>;
+
+export type DateStyle = keyof typeof dateFormats;
+
+/** Formats a calendar date ("YYYY-MM-DD") without any time-zone shift. */
+export function formatDate(date: DateString | null | undefined, style: DateStyle = "medium"): string {
+  if (!date) return "—";
+  return new Intl.DateTimeFormat("en-GB", { ...dateFormats[style], timeZone: "UTC" }).format(parseDate(date));
+}
+
+export function formatTime(instant: Date, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-US", { timeZone, hour: "numeric", minute: "2-digit" }).format(instant);
+}
+
+/** "14:30" → "2:30 PM" */
+export function formatClock(time: string): string {
+  const [h, m] = time.split(":").map(Number);
+  const suffix = h >= 12 ? "PM" : "AM";
+  return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${suffix}`;
+}
+
+export function formatDateTime(instant: Date | null | undefined, timeZone: string): string {
+  if (!instant) return "—";
+  const { date } = toZoned(instant, timeZone);
+  return `${formatDate(date)}, ${formatTime(instant, timeZone)}`;
+}
+
+/** "5 min ago", "3 h ago", "2 days ago" — falls back to the date for older instants. */
+export function formatRelative(instant: Date, timeZone: string, now = new Date()): string {
+  const seconds = Math.round((now.getTime() - instant.getTime()) / 1000);
+  if (seconds < 60) return "just now";
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours} h ago`;
+  const days = Math.round(hours / 24);
+  if (days < 7) return `${days} day${days === 1 ? "" : "s"} ago`;
+  return formatDate(toZoned(instant, timeZone).date);
+}
+
+export function minutesOfDay(time: string): number {
+  const [h, m] = time.split(":").map(Number);
+  return h * 60 + m;
+}
+
+export function clockFromMinutes(total: number): string {
+  return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+}

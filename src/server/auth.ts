@@ -1,0 +1,56 @@
+import "server-only";
+import { cookies, headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { cache } from "react";
+import { SESSION_COOKIE } from "@/lib/auth/constants";
+import { permissionsForRole, type Permission } from "@/lib/permissions";
+import { UserError } from "@/lib/action-result";
+import type { Actor } from "./services/audit";
+import { validateSession, type SessionStaff } from "./services/sessions";
+import { loadSettings, type ClinicSettings } from "./services/settings";
+
+export type CurrentUser = SessionStaff & { permissions: Permission[] };
+
+/** Clinic settings, loaded once per request. */
+export const getSettings = cache(async (): Promise<ClinicSettings> => loadSettings());
+
+export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  if (!token) return null;
+  const settings = await getSettings();
+  const staff = await validateSession(token, settings);
+  if (!staff) return null;
+  return { ...staff, permissions: [...permissionsForRole(staff.role, settings.rolePermissions)] };
+});
+
+export function can(user: Pick<CurrentUser, "permissions">, permission: Permission): boolean {
+  return user.permissions.includes(permission);
+}
+
+/** For pages and layouts: redirects to the login screen when there is no valid session. */
+export async function requireUser(options: { allowPasswordChange?: boolean } = {}): Promise<CurrentUser> {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+  if (user.mustChangePassword && !options.allowPasswordChange) redirect("/change-password");
+  return user;
+}
+
+/** For server actions and route handlers: throws a user-facing error without the permission. */
+export async function requirePermission(...required: Permission[]): Promise<CurrentUser> {
+  const user = await getCurrentUser();
+  if (!user) throw new UserError("Your session has expired. Please sign in again.");
+  if (user.mustChangePassword) throw new UserError("Please change your password before continuing.");
+  for (const permission of required) {
+    if (!can(user, permission)) throw new UserError("You do not have permission to do this.");
+  }
+  return user;
+}
+
+export async function clientIp(): Promise<string | null> {
+  const h = await headers();
+  return h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || null;
+}
+
+export async function actorFor(user: CurrentUser): Promise<Actor> {
+  return { id: user.id, name: user.fullName, ip: await clientIp() };
+}
