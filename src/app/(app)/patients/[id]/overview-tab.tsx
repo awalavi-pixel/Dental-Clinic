@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatDate, formatDateTime } from "@/lib/dates";
 import { genderLabels, patientCategoryLabels, registrationSourceLabels } from "@/lib/labels";
-import { whatsappNumber } from "@/lib/utils";
+import { internationalNumber } from "@/lib/utils";
 
 export async function OverviewTab({ patient, user, settings }: { patient: PatientRecord; user: CurrentUser; settings: ClinicSettings }) {
   const pinned = (await listNotes(patient.id)).filter((n) => n.pinned);
@@ -31,7 +31,7 @@ export async function OverviewTab({ patient, user, settings }: { patient: Patien
               [
                 "WhatsApp",
                 patient.whatsapp ? (
-                  <a key="w" href={`https://wa.me/${whatsappNumber(patient.whatsapp)}`} target="_blank" rel="noreferrer" className="hover:text-brand">
+                  <a key="w" href={`https://wa.me/${internationalNumber(patient.whatsapp)}`} target="_blank" rel="noreferrer" className="hover:text-brand">
                     {patient.whatsapp}
                   </a>
                 ) : null,

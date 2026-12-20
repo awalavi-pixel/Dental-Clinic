@@ -137,6 +137,7 @@ const dateFormats = {
   short: { day: "numeric", month: "short" },
   medium: { day: "numeric", month: "short", year: "numeric" },
   long: { weekday: "long", day: "numeric", month: "long", year: "numeric" },
+  day: { weekday: "short", day: "numeric", month: "short" },
   month: { month: "long", year: "numeric" },
   monthShort: { month: "short" },
   weekday: { weekday: "short" },
@@ -187,4 +188,12 @@ export function minutesOfDay(time: string): number {
 
 export function clockFromMinutes(total: number): string {
   return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+}
+
+/** 30 → "30 min", 90 → "1 h 30 min", 120 → "2 h". */
+export function formatDuration(minutes: number): string {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  if (!h) return `${m} min`;
+  return m ? `${h} h ${m} min` : `${h} h`;
 }

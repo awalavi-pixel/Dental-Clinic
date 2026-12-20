@@ -25,11 +25,11 @@ export function digits(value: string): string {
   return value.replace(/\D/g, "");
 }
 
-/** International number for wa.me links (Pakistan default: 03xx… → 923xx…). */
-export function whatsappNumber(phone: string): string {
+/** International digits for WhatsApp/SMS (Pakistani default): "0300-1234567" → "923001234567". */
+export function internationalNumber(phone: string): string {
   const d = digits(phone);
-  if (d.startsWith("0") && d.length === 11) return `92${d.slice(1)}`;
-  if (d.startsWith("92")) return d;
+  if (d.startsWith("00")) return d.slice(2);
+  if (d.startsWith("0")) return `92${d.slice(1)}`;
   return d;
 }
 

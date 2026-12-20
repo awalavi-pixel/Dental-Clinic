@@ -76,6 +76,26 @@ export const reminderStatusMeta: Record<string, Meta> = {
   cancelled: { label: "Cancelled", tone: "neutral" },
 };
 
+/** Durations offered when booking (minutes). */
+export const APPOINTMENT_DURATIONS = [15, 20, 30, 45, 60, 90, 120, 180];
+
+export const appointmentSourceLabels: Record<string, string> = {
+  phone: "Phone call",
+  walk_in: "Walk-in",
+  whatsapp: "WhatsApp",
+  in_person: "At reception",
+  website: "Website",
+  follow_up: "Follow-up",
+  referral: "Referral",
+};
+
+export const communicationPurposeLabels: Record<string, string> = {
+  appointment_reminder: "Appointment reminder",
+  follow_up: "Follow-up",
+  payment_reminder: "Payment reminder",
+  general: "General",
+};
+
 export const paymentMethodLabels: Record<string, string> = {
   cash: "Cash",
   bank_transfer: "Bank Transfer",

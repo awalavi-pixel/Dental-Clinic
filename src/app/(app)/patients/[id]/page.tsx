@@ -20,6 +20,8 @@ import type { ClinicSettings } from "@/server/services/settings";
 import { PatientMenu } from "./patient-menu";
 import { OverviewTab } from "./overview-tab";
 import { NotesTab } from "./notes-tab";
+import { AppointmentsTab } from "./appointments-tab";
+import { MessagesTab } from "./messages-tab";
 import { TimelineTab } from "./timeline-tab";
 
 export async function generateMetadata({ params }: PageProps<"/patients/[id]">): Promise<Metadata> {
@@ -31,7 +33,7 @@ export async function generateMetadata({ params }: PageProps<"/patients/[id]">):
   return { title: patient ? `${patient.fullName} · ${patient.patientCode}` : "Patient" };
 }
 
-type TabKey = "overview" | "notes" | "timeline";
+type TabKey = "overview" | "appointments" | "messages" | "notes" | "timeline";
 
 export default async function PatientPage({ params, searchParams }: PageProps<"/patients/[id]">) {
   const user = await requireUser();
@@ -45,6 +47,8 @@ export default async function PatientPage({ params, searchParams }: PageProps<"/
 
   const tabs: (LinkTab & { key: TabKey })[] = [
     { key: "overview", label: "Overview", href: `/patients/${id}` },
+    ...(can(user, "appointments.view") ? [{ key: "appointments" as const, label: "Appointments", href: `/patients/${id}?tab=appointments` }] : []),
+    { key: "messages", label: "Messages", href: `/patients/${id}?tab=messages` },
     { key: "notes", label: "Notes", href: `/patients/${id}?tab=notes` },
     { key: "timeline", label: "Timeline", href: `/patients/${id}?tab=timeline` },
   ];
@@ -80,6 +84,8 @@ export default async function PatientPage({ params, searchParams }: PageProps<"/
         <LinkTabs tabs={tabs} active={active} />
         <div className="pt-6">
           {active === "overview" && <OverviewTab patient={patient} user={user} settings={settings} />}
+          {active === "appointments" && <AppointmentsTab patientId={id} user={user} timeZone={settings.timezone} active={!patient.deletedAt} />}
+          {active === "messages" && <MessagesTab patientId={id} phone={patient.whatsapp ?? patient.phone} timeZone={settings.timezone} />}
           {active === "notes" && <NotesTab patientId={id} user={user} timeZone={settings.timezone} />}
           {active === "timeline" && <TimelineTab patientId={id} user={user} timeZone={settings.timezone} />}
         </div>

@@ -42,14 +42,14 @@ import { activeOrExactCode, patientTextCondition, type PatientSearchContext } fr
 export const patientSchema = z
   .object({
     fullName: requiredText(120, "Enter the patient's full name"),
-    gender: z.preprocess((v) => (v === "" ? null : v), z.enum(["male", "female", "other"]).nullable()),
+    gender: z.preprocess((v) => (v == null || v === "" ? null : v), z.enum(["male", "female", "other"]).nullable()),
     dateOfBirth: optionalDate(),
     ageYears: z.preprocess((v) => (v === "" || v == null ? null : Number(v)), z.number().int().min(0).max(120).nullable()),
     phone: phone(),
     whatsapp: optionalPhone(),
     email: optionalEmail(),
     cnic: z.preprocess(
-      (v) => (typeof v === "string" && v.trim() === "" ? null : v),
+      (v) => (v == null || (typeof v === "string" && v.trim() === "") ? null : v),
       z.string().trim().regex(/^\d{5}-?\d{7}-?\d$/, "CNIC format: 42101-1234567-1").nullable(),
     ),
     address: optionalText(300),
@@ -78,7 +78,7 @@ export const medicalSchema = z.object({
   allergies: optionalText(1000),
   currentMedications: optionalText(1000),
   previousDentalProcedures: optionalText(1000),
-  bloodGroup: z.preprocess((v) => (v === "" ? null : v), z.enum(["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"]).nullable()),
+  bloodGroup: z.preprocess((v) => (v == null || v === "" ? null : v), z.enum(["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"]).nullable()),
   medicalAlerts: optionalText(500),
   specialPrecautions: optionalText(1000),
   notes: optionalText(2000),
@@ -176,22 +176,31 @@ export async function createPatient(
   medical: MedicalInput,
   today: string,
 ): Promise<{ id: string; patientCode: string }> {
-  return db.transaction(async (tx) => {
-    if (input.referredByPatientId) await assertPatientExists(tx, input.referredByPatientId);
-    const [created] = await tx
-      .insert(patients)
-      .values({ ...toRow(input, today), createdById: actor.id })
-      .returning({ id: patients.id, patientCode: patients.patientCode });
-    await tx.insert(patientMedicalHistory).values({ patientId: created.id, ...medical, updatedById: actor.id });
-    await audit(tx, actor, {
-      action: "patient.create",
-      entityType: "patient",
-      entityId: created.id,
-      patientId: created.id,
-      summary: `Registered patient ${input.fullName} (${created.patientCode})`,
-    });
-    return created;
+  return db.transaction((tx) => insertPatient(tx, actor, input, medical, today));
+}
+
+/** Registers a patient inside a caller's transaction (e.g. together with their first appointment). */
+export async function insertPatient(
+  tx: Transaction,
+  actor: Actor,
+  input: PatientInput,
+  medical: MedicalInput,
+  today: string,
+): Promise<{ id: string; patientCode: string }> {
+  if (input.referredByPatientId) await assertPatientExists(tx, input.referredByPatientId);
+  const [created] = await tx
+    .insert(patients)
+    .values({ ...toRow(input, today), createdById: actor.id })
+    .returning({ id: patients.id, patientCode: patients.patientCode });
+  await tx.insert(patientMedicalHistory).values({ patientId: created.id, ...medical, updatedById: actor.id });
+  await audit(tx, actor, {
+    action: "patient.create",
+    entityType: "patient",
+    entityId: created.id,
+    patientId: created.id,
+    summary: `Registered patient ${input.fullName} (${created.patientCode})`,
   });
+  return created;
 }
 
 export async function updatePatient(actor: Actor, id: string, input: PatientInput, today: string): Promise<void> {
@@ -578,3 +587,12 @@ export async function getMergeSummary(id: string) {
 }
 
 export type MergeSummary = NonNullable<Awaited<ReturnType<typeof getMergeSummary>>>;
+
+/** Minimal identity of an active patient, for pre-filling pickers. */
+export async function getPatientBrief(id: string) {
+  const [row] = await db
+    .select({ id: patients.id, fullName: patients.fullName, patientCode: patients.patientCode, phone: patients.phone, assignedDentistId: patients.assignedDentistId })
+    .from(patients)
+    .where(and(eq(patients.id, id), isNull(patients.deletedAt)));
+  return row ?? null;
+}
