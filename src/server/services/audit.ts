@@ -1,5 +1,6 @@
+import { sql } from "drizzle-orm";
 import { auditLogs } from "@/lib/db/schema";
-import type { DbOrTx } from "@/lib/db";
+import { db, type DbOrTx } from "@/lib/db";
 
 export type Actor = { id: string; name: string; ip?: string | null };
 
@@ -35,4 +36,28 @@ export function diff<T extends Record<string, unknown>>(before: T, after: Partia
     if (JSON.stringify(a ?? null) !== JSON.stringify(b ?? null)) changes[key] = { from: a ?? null, to: b ?? null };
   }
   return changes;
+}
+
+/**
+ * Records that a staff member opened a patient's file (access log for health data), at most once
+ * per staff member and patient every 30 minutes so that browsing between tabs is not logged repeatedly.
+ */
+export async function auditPatientView(actor: Actor, patientId: string, label: string): Promise<void> {
+  await db.execute(sql`
+    insert into ${auditLogs} (staff_id, staff_name, action, entity_type, entity_id, patient_id, summary, ip_address)
+    select ${actor.id}, ${actor.name}, 'patient.view', 'patient', ${patientId}, ${patientId}::uuid, ${`Opened the file of ${label}`}, ${actor.ip ?? null}
+    where not exists (
+      select 1 from ${auditLogs}
+      where staff_id = ${actor.id} and patient_id = ${patientId}::uuid and action = 'patient.view' and at > now() - interval '30 minutes'
+    )`);
+}
+
+/** A patient's activity history (everything staff did on the file), newest first. */
+export async function listPatientTimeline(patientId: string, options: { includeViews: boolean; limit?: number }) {
+  return db
+    .select({ id: auditLogs.id, at: auditLogs.at, staffName: auditLogs.staffName, action: auditLogs.action, summary: auditLogs.summary })
+    .from(auditLogs)
+    .where(sql`${auditLogs.patientId} = ${patientId} ${options.includeViews ? sql`` : sql`and ${auditLogs.action} <> 'patient.view'`}`)
+    .orderBy(sql`${auditLogs.at} desc, ${auditLogs.id} desc`)
+    .limit(options.limit ?? 200);
 }

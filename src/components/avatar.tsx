@@ -6,8 +6,13 @@ export function Avatar({ name, size = "md", className }: { name: string; size?: 
   return (
     <span
       aria-hidden
-      className={cn("inline-grid shrink-0 place-items-center rounded-full font-semibold tracking-tight", sizes[size], className)}
-      style={{ backgroundColor: `hsl(${hue} 55% 92%)`, color: `hsl(${hue} 45% 32%)` }}
+      className={cn(
+        "inline-grid shrink-0 place-items-center rounded-full font-semibold tracking-tight",
+        "bg-[hsl(var(--avatar-hue)_55%_92%)] text-[hsl(var(--avatar-hue)_45%_32%)] dark:bg-[hsl(var(--avatar-hue)_35%_22%)] dark:text-[hsl(var(--avatar-hue)_60%_80%)]",
+        sizes[size],
+        className,
+      )}
+      style={{ "--avatar-hue": hue } as React.CSSProperties}
     >
       {initials(name)}
     </span>

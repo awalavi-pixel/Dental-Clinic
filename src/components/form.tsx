@@ -21,6 +21,7 @@ export function useActionForm<T = undefined>(action: (formData: FormData) => Pro
   const [pending, startTransition] = useTransition();
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
+  const [failureData, setFailureData] = useState<T | null>(null);
 
   function run(formData: FormData) {
     startTransition(async () => {
@@ -29,11 +30,13 @@ export function useActionForm<T = undefined>(action: (formData: FormData) => Pro
       if (result.ok) {
         setFieldErrors({});
         setFormError(null);
+        setFailureData(null);
         if (result.message && options.toastSuccess !== false) toast.success(result.message);
         options.onSuccess?.(result);
       } else {
         setFieldErrors(result.fieldErrors ?? {});
         setFormError(result.error);
+        setFailureData(result.data ?? null);
         toast.error(result.error);
       }
     });
@@ -42,6 +45,8 @@ export function useActionForm<T = undefined>(action: (formData: FormData) => Pro
   return {
     pending,
     formError,
+    /** Structured data a failed action returned (e.g. possible duplicate patients). */
+    failureData,
     error: (name: string) => fieldErrors[name]?.[0],
     onSubmit: (event: React.FormEvent<HTMLFormElement>) => {
       event.preventDefault();
@@ -117,9 +122,9 @@ export function SubmitButton({ pending, children, className, ...props }: ButtonP
   );
 }
 
-export function FormSection({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
+export function FormSection({ id, title, description, children }: { id?: string; title: string; description?: string; children: React.ReactNode }) {
   return (
-    <section className="grid gap-x-8 gap-y-4 border-b border-border py-6 first:pt-0 last:border-0 last:pb-0 lg:grid-cols-[220px_1fr]">
+    <section id={id} className="scroll-mt-20 grid gap-x-8 gap-y-4 border-b border-border py-6 first:pt-0 last:border-0 last:pb-0 lg:grid-cols-[220px_1fr]">
       <div>
         <h2 className="text-sm font-semibold">{title}</h2>
         {description && <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">{description}</p>}

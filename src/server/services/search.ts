@@ -11,6 +11,7 @@ import {
   prescriptions,
   staff,
   treatmentRecords,
+  visits,
 } from "@/lib/db/schema";
 import type { Permission } from "@/lib/permissions";
 import type { SearchResponse, SearchResult } from "@/lib/search-types";
@@ -90,14 +91,36 @@ export function phoneVariants(q: string): string[] {
 }
 
 /** WHERE clause shared by global search and the patient directory's free-text search. */
-export function patientTextCondition(q: string, today: string): SQL {
+export type PatientSearchContext = { today: string; timeZone: string };
+
+/** Active records, plus an archived or merged one when its exact patient ID is searched (old paper cards). */
+export function activeOrExactCode(q: string | undefined): SQL {
+  return q ? or(isNull(patients.deletedAt), sql`lower(${patients.patientCode}) = lower(${q.trim()})`)! : isNull(patients.deletedAt);
+}
+
+/**
+ * Matches patients on any identifying text (name, ID, phone in local or international form, email,
+ * address, CNIC, guardian), an age ("age 35"), a date or month ("December 2026": registration,
+ * visit or appointment in that period), treatment names, invoice and receipt numbers, payment
+ * references and the assigned dentist's name.
+ */
+export function patientTextCondition(q: string, ctx: PatientSearchContext): SQL {
   const like = `%${escapeLike(q.toLowerCase())}%`;
   const conditions: SQL[] = [sql`${patients.searchText} like ${like}`];
   for (const v of phoneVariants(q)) conditions.push(sql`${patients.searchText} like ${`%${v}%`}`);
   const age = parseAge(q);
   if (age !== null) {
     conditions.push(
-      sql`(${patients.dateOfBirth} is not null and date_part('year', age(${today}::date, ${patients.dateOfBirth})) = ${age})`,
+      sql`(${patients.dateOfBirth} is not null and date_part('year', age(${ctx.today}::date, ${patients.dateOfBirth})) = ${age})`,
+    );
+  }
+  const day = parseDay(q);
+  const range = parseMonth(q) ?? (day ? { from: day, to: day } : null);
+  if (range) {
+    conditions.push(
+      sql`${patients.registrationDate} between ${range.from} and ${range.to}`,
+      sql`exists (select 1 from ${visits} v where v.patient_id = ${patients.id} and v.visit_date between ${range.from} and ${range.to})`,
+      sql`exists (select 1 from ${appointments} a where a.patient_id = ${patients.id} and (a.starts_at at time zone ${ctx.timeZone})::date between ${range.from} and ${range.to})`,
     );
   }
   conditions.push(
@@ -177,7 +200,7 @@ export async function searchEverything(rawQuery: string, ctx: Ctx): Promise<Sear
     patientRows = await db
       .select({ id: patients.id, code: patients.patientCode, name: patients.fullName, phone: patients.phone })
       .from(patients)
-      .where(and(isNull(patients.deletedAt), patientTextCondition(q, ctx.today)))
+      .where(and(activeOrExactCode(q), patientTextCondition(q, ctx)))
       .orderBy(sql`(${patients.patientCode} ilike ${q}) desc`, sql`word_similarity(${q}, ${patients.fullName}) desc`, patients.fullName)
       .limit(8);
     const exact = patientRows.find((p) => p.code.toLowerCase() === q.toLowerCase());
