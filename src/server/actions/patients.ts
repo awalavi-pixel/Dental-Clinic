@@ -2,10 +2,13 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { failure, handleActionError, success, validationFailure, type ActionResult } from "@/lib/action-result";
+import { failure, handleActionError, success, UserError, validationFailure, type ActionResult } from "@/lib/action-result";
 import { formArray, formToObject, requiredText } from "@/lib/validation";
 import { today } from "@/lib/dates";
+import { isImage } from "@/lib/files";
 import { actorFor, getSettings, requirePermission, requireUser } from "../auth";
+import { readUpload, storeFile } from "../files";
+import { profilePhoto } from "../images";
 import {
   addPatientNote,
   archivePatient,
@@ -20,6 +23,7 @@ import {
   restorePatient,
   searchPatientsLite,
   setNotePinned,
+  setPatientPhoto,
   updateMedicalHistory,
   updatePatient,
   type DuplicateCandidate,
@@ -186,4 +190,39 @@ export async function mergeSummary(id: string) {
   await requirePermission("patients.merge");
   if (!z.uuid().safeParse(id).success) return null;
   return getMergeSummary(id);
+}
+
+export async function savePatientPhotoAction(patientId: string, formData: FormData): Promise<ActionResult> {
+  try {
+    const user = await requirePermission("patients.edit");
+    const id = z.uuid().parse(patientId);
+    const photoError = (message: string) => failure(message, { photo: [message] });
+    const file = await readUpload(formData.get("photo"));
+    if (!file.ok) return photoError(file.error);
+    if (!file.upload) return photoError("Choose a photo");
+    if (!isImage(file.upload.type)) return photoError("Choose a JPEG, PNG or WebP image.");
+    let photo: Uint8Array;
+    try {
+      photo = await profilePhoto(file.upload.bytes);
+    } catch (error) {
+      if (error instanceof UserError) return photoError(error.message);
+      throw error;
+    }
+    await setPatientPhoto(await actorFor(user), id, await storeFile("patient-photos", photo, "image/webp"));
+  } catch (error) {
+    return handleActionError(error);
+  }
+  revalidatePath("/", "layout");
+  return success("Profile photo saved.");
+}
+
+export async function removePatientPhotoAction(patientId: string): Promise<ActionResult> {
+  try {
+    const user = await requirePermission("patients.edit");
+    await setPatientPhoto(await actorFor(user), z.uuid().parse(patientId), null);
+  } catch (error) {
+    return handleActionError(error);
+  }
+  revalidatePath("/", "layout");
+  return success("Profile photo removed.");
 }

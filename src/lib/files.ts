@@ -15,8 +15,18 @@ export const UPLOAD_TYPES = {
 
 export type UploadType = keyof typeof UPLOAD_TYPES;
 
+export const UPLOAD_TYPE_LABELS: Record<UploadType, string> = {
+  "image/jpeg": "JPEG",
+  "image/png": "PNG",
+  "image/webp": "WebP",
+  "application/pdf": "PDF",
+};
+
 /** For `<input type="file" accept>`. */
 export const UPLOAD_ACCEPT = Object.keys(UPLOAD_TYPES).join(",");
+
+/** For fields that take pictures only (a profile photo). */
+export const IMAGE_ACCEPT = Object.keys(UPLOAD_TYPES).filter(isImage).join(",");
 
 export const UPLOAD_TYPES_TEXT = "a JPEG, PNG or WebP image, or a PDF";
 

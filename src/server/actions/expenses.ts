@@ -5,7 +5,7 @@ import { failure, handleActionError, success, validationFailure, type ActionResu
 import { today } from "@/lib/dates";
 import { formToObject, requiredText } from "@/lib/validation";
 import { actorFor, getSettings, requirePermission } from "../auth";
-import { readUpload, storeUpload, type UploadResult } from "../files";
+import { readUpload, storeFile, type UploadResult } from "../files";
 import { createExpense, expenseSchema, removeExpense, updateExpense, type ExpenseInput, type Receipt } from "../services/expenses";
 
 type Checked = { ok: true; input: ExpenseInput; receipt: Receipt | null } | { ok: false; result: ActionResult };
@@ -19,7 +19,7 @@ async function checkForm(formData: FormData, timezone: string): Promise<Checked>
     if (!file.ok) result.fieldErrors = { ...result.fieldErrors, receipt: [file.error] };
     return { ok: false, result };
   }
-  const receipt = file.upload ? { key: await storeUpload("expenses", file.upload), name: file.upload.name, type: file.upload.type } : null;
+  const receipt = file.upload ? { key: await storeFile("expenses", file.upload.bytes, file.upload.type), name: file.upload.name, type: file.upload.type } : null;
   return { ok: true, input: parsed.data, receipt };
 }
 

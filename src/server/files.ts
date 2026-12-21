@@ -24,10 +24,10 @@ export async function readUpload(entry: FormDataEntryValue | null): Promise<Uplo
   return { ok: true, upload: { bytes, type, name: displayName(entry.name), size: entry.size } };
 }
 
-/** Saves the file under a random name in `folder` and returns its storage key. Keys never contain names. */
-export async function storeUpload(folder: string, upload: Upload): Promise<string> {
-  const key = `${folder}/${randomUUID()}.${UPLOAD_TYPES[upload.type]}`;
-  await putFile(key, upload.bytes, upload.type);
+/** Saves the bytes under a random name in `folder` and returns the storage key. Keys never contain names. */
+export async function storeFile(folder: string, bytes: Uint8Array, type: UploadType): Promise<string> {
+  const key = `${folder}/${randomUUID()}.${UPLOAD_TYPES[type]}`;
+  await putFile(key, bytes, type);
   return key;
 }
 

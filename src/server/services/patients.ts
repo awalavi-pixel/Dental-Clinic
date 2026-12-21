@@ -263,6 +263,32 @@ export async function archivePatient(actor: Actor, id: string, reason: string): 
   });
 }
 
+/** Sets the patient's profile photo, or removes it with null. An earlier photo stays in storage. */
+export async function setPatientPhoto(actor: Actor, id: string, photoKey: string | null): Promise<void> {
+  await db.transaction(async (tx) => {
+    const [p] = await tx
+      .select({ photoKey: patients.photoKey })
+      .from(patients)
+      .where(and(eq(patients.id, id), isNull(patients.deletedAt)))
+      .for("update");
+    if (!p) throw new UserError("The patient was not found or is archived.");
+    if (!photoKey && !p.photoKey) return;
+    await tx.update(patients).set({ photoKey }).where(eq(patients.id, id));
+    await audit(tx, actor, {
+      action: "patient.photo",
+      entityType: "patient",
+      entityId: id,
+      patientId: id,
+      summary: photoKey ? (p.photoKey ? "Changed the profile photo" : "Added a profile photo") : "Removed the profile photo",
+    });
+  });
+}
+
+export async function getPatientPhotoKey(id: string): Promise<string | null> {
+  const [row] = await db.select({ photoKey: patients.photoKey }).from(patients).where(eq(patients.id, id));
+  return row?.photoKey ?? null;
+}
+
 export async function restorePatient(actor: Actor, id: string): Promise<void> {
   await db.transaction(async (tx) => {
     const [p] = await tx.select().from(patients).where(and(eq(patients.id, id), isNotNull(patients.deletedAt))).for("update");

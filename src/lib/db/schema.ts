@@ -10,6 +10,7 @@
  *   audit logs can never be deleted (enforced by triggers).
  */
 import { sql } from "drizzle-orm";
+import type { UploadType } from "../files";
 import {
   bigint,
   boolean,
@@ -369,12 +370,16 @@ export const patientConsents = pgTable(
       .references(() => patients.id),
     type: consentType("type").notNull(),
     grantedOn: date("granted_on").notNull(),
-    documentId: uuid("document_id"),
+    /** The signed consent form: a consent is only recorded with its document. */
+    documentId: uuid("document_id")
+      .notNull()
+      .references(() => documents.id),
     notes: text("notes"),
     recordedById: uuid("recorded_by_id").references(() => staff.id),
     createdAt: createdAt(),
     revokedAt: timestamp("revoked_at", { withTimezone: true }),
     revokedById: uuid("revoked_by_id").references(() => staff.id),
+    revokeReason: text("revoke_reason"),
   },
   (t) => [index("patient_consents_patient_idx").on(t.patientId)],
 );
@@ -979,12 +984,15 @@ export const documents = pgTable(
     category: documentCategory("category").notNull(),
     title: text("title").notNull(),
     storageKey: text("storage_key").notNull(),
+    /** A small WebP preview, for images only. */
+    thumbnailKey: text("thumbnail_key"),
     fileName: text("file_name").notNull(),
-    mimeType: text("mime_type").notNull(),
+    mimeType: text("mime_type").$type<UploadType>().notNull(),
     sizeBytes: integer("size_bytes").notNull(),
     visitId: uuid("visit_id").references(() => visits.id),
     treatmentRecordId: uuid("treatment_record_id").references(() => treatmentRecords.id),
-    takenOn: date("taken_on"),
+    /** When it was taken or issued; for a consent form, the day it was signed. */
+    takenOn: date("taken_on").notNull(),
     notes: text("notes"),
     approvedForMarketing: boolean("approved_for_marketing").notNull().default(false),
     uploadedById: uuid("uploaded_by_id").references(() => staff.id),
@@ -996,6 +1004,8 @@ export const documents = pgTable(
   (t) => [
     uniqueIndex("documents_storage_key_unique").on(t.storageKey),
     index("documents_patient_idx").on(t.patientId, t.createdAt),
+    check("documents_marketing_photos_only", sql`not ${t.approvedForMarketing} or ${t.category} in ('photo_before', 'photo_after')`),
+    check("documents_photos_are_images", sql`${t.category} not in ('photo_before', 'photo_after') or ${t.mimeType} like 'image/%'`),
   ],
 );
 

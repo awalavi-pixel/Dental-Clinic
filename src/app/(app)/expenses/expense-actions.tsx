@@ -2,16 +2,17 @@
 import { useState } from "react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { FileInput, Input, Select } from "@/components/ui/input";
+import { Input, Select } from "@/components/ui/input";
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Field, SubmitButton, useActionForm } from "@/components/form";
+import { FileField } from "@/components/file-field";
 import { ReasonDialog } from "@/components/reason-dialog";
 import { createExpenseAction, removeExpenseAction, updateExpenseAction } from "@/server/actions/expenses";
 import type { ExpenseRow } from "@/server/services/expenses";
 import type { StorageStatus } from "@/server/storage";
 import { PAYMENT_METHODS } from "@/lib/billing";
 import { EXPENSE_CATEGORIES } from "@/lib/expenses";
-import { formatFileSize, MAX_UPLOAD_BYTES, UPLOAD_ACCEPT } from "@/lib/files";
+import { formatFileSize, MAX_UPLOAD_BYTES } from "@/lib/files";
 import { expenseCategoryLabels, paymentMethodLabels } from "@/lib/labels";
 import { money } from "@/lib/money";
 
@@ -42,9 +43,7 @@ export function ExpenseEditor(props: EditorProps) {
   );
 }
 
-function receiptHint(expense: EditableExpense | undefined, storage: StorageStatus): React.ReactNode {
-  if (storage.error) return `Receipts cannot be attached: ${storage.error}`;
-  if (!storage.ready) return "File storage is not configured, so receipts cannot be attached. See the README (File storage).";
+function receiptHint(expense: EditableExpense | undefined): React.ReactNode {
   if (expense?.hasReceipt) {
     return (
       <>
@@ -62,7 +61,6 @@ function receiptHint(expense: EditableExpense | undefined, storage: StorageStatu
 // Rendered inside DialogContent, which unmounts on close: each opening starts from the saved values, without old errors.
 function ExpenseForm({ expense, today, currency, storage, onDone }: EditorProps & { onDone: () => void }) {
   const form = useActionForm(expense ? updateExpenseAction.bind(null, expense.id) : createExpenseAction, { onSuccess: onDone });
-  const [fileError, setFileError] = useState<string | null>(null);
 
   return (
     <form onSubmit={form.onSubmit} className="flex min-h-0 flex-1 flex-col">
@@ -107,31 +105,16 @@ function ExpenseForm({ expense, today, currency, storage, onDone }: EditorProps 
         <Field label="Reference" htmlFor="ex-ref" error={form.error("reference")}>
           <Input id="ex-ref" name="reference" defaultValue={expense?.reference ?? ""} placeholder="Bill, cheque or transaction number" />
         </Field>
-        <Field
+        <FileField
+          id="ex-receipt"
+          name="receipt"
           label={expense?.hasReceipt ? "Replace receipt" : "Receipt"}
-          htmlFor="ex-receipt"
-          error={fileError ?? form.error("receipt")}
-          hint={receiptHint(expense, storage)}
+          what="receipts"
+          hint={receiptHint(expense)}
+          error={form.error("receipt")}
+          storage={storage}
           className="sm:col-span-2"
-        >
-          <FileInput
-            id="ex-receipt"
-            name="receipt"
-            accept={UPLOAD_ACCEPT}
-            disabled={!storage.ready}
-            aria-invalid={!!(fileError ?? form.error("receipt")) || undefined}
-            onChange={(e) => {
-              const file = e.currentTarget.files?.[0];
-              // Refuse an oversized file here: the server would reject the whole request before reading the form.
-              if (file && file.size > MAX_UPLOAD_BYTES) {
-                setFileError(`This file is ${formatFileSize(file.size)}. Files can be up to ${formatFileSize(MAX_UPLOAD_BYTES)}.`);
-                e.currentTarget.value = "";
-              } else {
-                setFileError(null);
-              }
-            }}
-          />
-        </Field>
+        />
       </DialogBody>
       <DialogFooter>
         <Button variant="outline" onClick={onDone}>

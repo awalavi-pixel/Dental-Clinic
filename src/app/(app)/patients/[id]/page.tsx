@@ -17,6 +17,7 @@ import { formatMoney, money } from "@/lib/money";
 import { genderLabels, patientCategoryLabels } from "@/lib/labels";
 import { readParam, readUuid } from "@/lib/search-params";
 import type { ClinicSettings } from "@/server/services/settings";
+import { storageStatus } from "@/server/storage";
 import { PatientMenu } from "./patient-menu";
 import { OverviewTab } from "./overview-tab";
 import { NotesTab } from "./notes-tab";
@@ -28,6 +29,8 @@ import { AppointmentsTab } from "./appointments-tab";
 import { MessagesTab } from "./messages-tab";
 import { TimelineTab } from "./timeline-tab";
 import { PrescriptionsTab } from "./prescriptions-tab";
+import { DocumentsTab } from "./documents-tab";
+import { PatientPhotoButton } from "./photo-button";
 
 export async function generateMetadata({ params }: PageProps<"/patients/[id]">): Promise<Metadata> {
   const { id } = await params;
@@ -38,7 +41,7 @@ export async function generateMetadata({ params }: PageProps<"/patients/[id]">):
   return { title: patient ? `${patient.fullName} · ${patient.patientCode}` : "Patient" };
 }
 
-type TabKey = "overview" | "visits" | "chart" | "plans" | "prescriptions" | "billing" | "appointments" | "messages" | "notes" | "timeline";
+type TabKey = "overview" | "visits" | "chart" | "plans" | "prescriptions" | "billing" | "documents" | "appointments" | "messages" | "notes" | "timeline";
 
 export default async function PatientPage({ params, searchParams }: PageProps<"/patients/[id]">) {
   const user = await requireUser();
@@ -61,6 +64,7 @@ export default async function PatientPage({ params, searchParams }: PageProps<"/
         ]
       : []),
     ...(can(user, "billing.view") ? [{ key: "billing" as const, label: "Billing", href: `/patients/${id}?tab=billing` }] : []),
+    ...(can(user, "documents.view") ? [{ key: "documents" as const, label: "Documents & X-rays", href: `/patients/${id}?tab=documents` }] : []),
     ...(can(user, "appointments.view") || can(user, "followups.manage")
       ? [{ key: "appointments" as const, label: "Appointments", href: `/patients/${id}?tab=appointments` }]
       : []),
@@ -107,6 +111,7 @@ export default async function PatientPage({ params, searchParams }: PageProps<"/
           {active === "billing" && (
             <BillingTab patientId={id} user={user} settings={settings} active={!patient.deletedAt} paidCount={readParam(sp, "paid") ? Number(readParam(sp, "paid")) || null : null} />
           )}
+          {active === "documents" && <DocumentsTab patientId={id} user={user} settings={settings} active={!patient.deletedAt} view={readParam(sp, "docs") ?? null} />}
           {active === "appointments" && <AppointmentsTab patient={patient} user={user} settings={settings} active={!patient.deletedAt} />}
           {active === "messages" && <MessagesTab patientId={id} phone={patient.whatsapp ?? patient.phone} timeZone={settings.timezone} />}
           {active === "notes" && <NotesTab patientId={id} user={user} timeZone={settings.timezone} />}
@@ -125,12 +130,18 @@ function PatientHeader({ patient, stats, user, settings }: { patient: PatientRec
   const medical = patient.medical;
   const hasAlert = !!(medical?.medicalAlerts || medical?.allergies);
   const q = `patient=${patient.id}`;
+  // The version makes the browser fetch the new photo after a change (photos are never cached).
+  const photo = patient.photoKey ? `/patients/${patient.id}/photo?v=${patient.updatedAt.getTime()}` : null;
 
   return (
     <section className="rounded-2xl border border-border bg-card shadow-card">
       <div className="flex flex-col gap-5 p-5 sm:p-6 lg:flex-row lg:items-start lg:justify-between">
         <div className="flex min-w-0 items-start gap-4">
-          <Avatar name={patient.fullName} size="xl" />
+          {active && can(user, "patients.edit") ? (
+            <PatientPhotoButton patientId={patient.id} name={patient.fullName} photo={photo} storage={storageStatus()} />
+          ) : (
+            <Avatar name={patient.fullName} size="xl" photo={photo} />
+          )}
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-[22px] font-semibold tracking-tight">{patient.fullName}</h1>

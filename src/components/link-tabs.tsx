@@ -15,8 +15,8 @@ export function LinkTabs({ tabs, active, className }: { tabs: LinkTab[]; active:
             scroll={false}
             aria-current={isActive ? "page" : undefined}
             className={cn(
-              "relative inline-flex h-10 shrink-0 items-center gap-2 px-2.5 text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground",
-              isActive && "text-foreground after:absolute after:inset-x-2 after:-bottom-px after:h-0.5 after:rounded-full after:bg-brand",
+              "relative inline-flex h-10 shrink-0 items-center gap-2 px-2 text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground",
+              isActive && "text-foreground after:absolute after:inset-x-1.5 after:-bottom-px after:h-0.5 after:rounded-full after:bg-brand",
             )}
           >
             {tab.label}
