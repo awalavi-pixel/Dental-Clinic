@@ -6,7 +6,7 @@ import { SESSION_COOKIE } from "@/lib/auth/constants";
 import { permissionsForRole, type Permission } from "@/lib/permissions";
 import { UserError } from "@/lib/action-result";
 import type { Actor } from "./services/audit";
-import { validateSession, type SessionStaff } from "./services/sessions";
+import { hashToken, validateSession, type SessionStaff } from "./services/sessions";
 import { loadSettings, type ClinicSettings } from "./services/settings";
 
 export type CurrentUser = SessionStaff & { permissions: Permission[] };
@@ -22,6 +22,12 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   if (!staff) return null;
   return { ...staff, permissions: [...permissionsForRole(staff.role, settings.rolePermissions)] };
 });
+
+/** The id of this request's session (a hash of the cookie's token), to tell this device from the others. */
+export async function currentSessionId(): Promise<string | null> {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  return token ? hashToken(token) : null;
+}
 
 export function can(user: Pick<CurrentUser, "permissions">, permission: Permission): boolean {
   return user.permissions.includes(permission);

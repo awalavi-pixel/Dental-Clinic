@@ -1,4 +1,4 @@
-import { randomBytes, scrypt as scryptCb, timingSafeEqual, type ScryptOptions } from "node:crypto";
+import { randomBytes, randomInt, scrypt as scryptCb, timingSafeEqual, type ScryptOptions } from "node:crypto";
 export { PASSWORD_MIN_LENGTH, passwordProblem } from "./password-policy";
 
 // scrypt parameters per OWASP Password Storage Cheat Sheet: N=2^17, r=8, p=1 (≈128 MiB, ~0.3 s).
@@ -38,4 +38,18 @@ let dummyHash: Promise<string> | null = null;
 export async function burnPasswordCheck(password: string): Promise<void> {
   dummyHash ??= hashPassword("timing-equaliser-not-a-real-password");
   await verifyPassword(password, await dummyHash);
+}
+
+// Letters and digits that cannot be mistaken for each other when read aloud or copied by hand (no 0/O, 1/l/I).
+const TEMPORARY_ALPHABET = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789";
+
+/**
+ * A one-time password an administrator hands to a staff member, who must replace it at first sign-in:
+ * three groups of four ("Kx7m-Pq3r-Zt9w"), about 70 bits, always with letters and digits.
+ */
+export function temporaryPassword(): string {
+  for (;;) {
+    const chars = Array.from({ length: 12 }, () => TEMPORARY_ALPHABET[randomInt(TEMPORARY_ALPHABET.length)]).join("");
+    if (/\d/.test(chars) && /[A-Za-z]/.test(chars)) return `${chars.slice(0, 4)}-${chars.slice(4, 8)}-${chars.slice(8)}`;
+  }
 }

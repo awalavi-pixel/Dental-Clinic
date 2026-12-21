@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, ne, not, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { doctors, sessions, staff } from "@/lib/db/schema";
 import type { ClinicSettings } from "./settings";
@@ -8,13 +8,20 @@ export function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
+/** A session that is past neither its absolute expiry nor the idle timeout. */
+export function liveSession(idleMinutes: number) {
+  return sql`(${sessions.expiresAt} > now() and ${sessions.lastActiveAt} > now() - make_interval(mins => ${idleMinutes}))`;
+}
+
 export async function createSession(
   staffId: string,
-  settings: Pick<ClinicSettings, "sessionMaxHours">,
+  settings: Pick<ClinicSettings, "sessionMaxHours" | "sessionIdleMinutes">,
   meta: { ip: string | null; userAgent: string | null },
 ): Promise<{ token: string; expiresAt: Date }> {
   const token = randomBytes(32).toString("base64url");
   const expiresAt = new Date(Date.now() + settings.sessionMaxHours * 3_600_000);
+  // Sessions that timed out on devices never used again would otherwise stay in the table.
+  await db.delete(sessions).where(and(eq(sessions.staffId, staffId), not(liveSession(settings.sessionIdleMinutes))));
   await db.insert(sessions).values({
     id: hashToken(token),
     staffId,
@@ -94,4 +101,13 @@ export async function deleteSession(token: string): Promise<void> {
 
 export async function deleteStaffSessions(staffId: string): Promise<void> {
   await db.delete(sessions).where(eq(sessions.staffId, staffId));
+}
+
+/** Ends every session of a staff member except the one given (this device); returns how many ended. */
+export async function deleteOtherSessions(staffId: string, keepSessionId: string): Promise<number> {
+  const ended = await db
+    .delete(sessions)
+    .where(and(eq(sessions.staffId, staffId), ne(sessions.id, keepSessionId)))
+    .returning({ id: sessions.id });
+  return ended.length;
 }

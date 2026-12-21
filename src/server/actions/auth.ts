@@ -2,17 +2,18 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { doctors, staff } from "@/lib/db/schema";
 import { LOGIN_LOCK_MINUTES, LOGIN_MAX_FAILURES, SESSION_COOKIE } from "@/lib/auth/constants";
 import { burnPasswordCheck, hashPassword, passwordProblem, verifyPassword } from "@/lib/auth/password";
-import { failure, handleActionError, validationFailure, type ActionResult } from "@/lib/action-result";
+import { failure, handleActionError, success, UserError, validationFailure, type ActionResult } from "@/lib/action-result";
 import { formToObject, optionalText, requiredText } from "@/lib/validation";
 import { audit } from "../services/audit";
-import { createSession, deleteSession, deleteStaffSessions } from "../services/sessions";
+import { createSession, deleteOtherSessions, deleteSession, deleteStaffSessions } from "../services/sessions";
 import { loadSettings } from "../services/settings";
-import { actorFor, clientIp, requireUser } from "../auth";
+import { actorFor, clientIp, currentSessionId, requirePermission, requireUser } from "../auth";
 
 async function startSession(staffId: string) {
   const settings = await loadSettings();
@@ -189,4 +190,21 @@ export async function changePassword(formData: FormData): Promise<ActionResult> 
     return handleActionError(error);
   }
   redirect("/");
+}
+
+/** Signs the current user out of every other browser and device, keeping this one. */
+export async function signOutOtherDevices(): Promise<ActionResult> {
+  let ended: number;
+  try {
+    const user = await requirePermission();
+    const keep = await currentSessionId();
+    if (!keep) throw new UserError("Your session has expired. Please sign in again.");
+    ended = await deleteOtherSessions(user.id, keep);
+    const devices = `${ended} other device${ended === 1 ? "" : "s"}`;
+    if (ended > 0) await audit(db, await actorFor(user), { action: "auth.signed_out_others", entityType: "staff", entityId: user.id, summary: `Signed out of ${devices}` });
+  } catch (error) {
+    return handleActionError(error);
+  }
+  revalidatePath("/account");
+  return success(ended === 0 ? "No other devices were signed in." : `Signed out of ${ended} other device${ended === 1 ? "" : "s"}.`);
 }

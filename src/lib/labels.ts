@@ -237,3 +237,9 @@ export const MEDICAL_CONDITIONS = [
 ] as const;
 
 export const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"] as const;
+
+export const employmentStatusMeta: Record<string, Meta> = {
+  active: { label: "Active", tone: "green" },
+  on_leave: { label: "On leave", tone: "amber" },
+  inactive: { label: "Inactive", tone: "neutral" },
+};

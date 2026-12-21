@@ -147,3 +147,8 @@ export function permissionsForRole(role: Role, overrides: Record<string, string[
   const list = configured ? configured.filter((p): p is Permission => p in PERMISSIONS) : DEFAULT_ROLE_PERMISSIONS[role];
   return new Set(list);
 }
+
+/** Every role's permissions with the clinic's changes applied, e.g. for showing what a role can do. */
+export function permissionsByRole(overrides: Record<string, string[]>): Record<Role, Permission[]> {
+  return Object.fromEntries(ROLES.map((role) => [role, [...permissionsForRole(role, overrides)]])) as Record<Role, Permission[]>;
+}
