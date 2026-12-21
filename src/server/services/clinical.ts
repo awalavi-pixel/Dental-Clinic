@@ -1,26 +1,25 @@
-import { and, desc, eq, gte, inArray, isNull, lte, ne, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lte, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { db, type Transaction } from "@/lib/db";
-import { appointments, doctors, invoiceItems, invoices, patients, staff, treatmentPlanItems, treatmentPlans, treatmentRecords, treatments, visits } from "@/lib/db/schema";
+import { appointments, invoiceItems, invoices, patients, staff, treatmentPlanItems, treatmentPlans, treatmentRecords, treatments, visits } from "@/lib/db/schema";
 import { UserError } from "@/lib/action-result";
-import { DISCOUNT_KINDS, PAYMENT_METHODS, PRIORITIES } from "@/lib/billing";
+import { PAYMENT_METHODS, PRIORITIES } from "@/lib/billing";
 import { formatDate, today as todayIn } from "@/lib/dates";
 import { money, toDb } from "@/lib/money";
 import { formatTeeth, isTooth, sortTeeth, SURFACES } from "@/lib/teeth";
-import { amount, optionalAmount, optionalText, optionalUuid, requiredDate, requiredText, uuid } from "@/lib/validation";
+import { amount, optionalAmount, optionalDiscountKind, optionalText, optionalUuid, refineLineDiscount, requiredDate, requiredText, uuid } from "@/lib/validation";
 import { applyAppointmentStatus } from "./appointments";
 import { audit, type Actor } from "./audit";
 import { insertInvoice, insertPayment, normalizeDiscount } from "./billing";
 import { applyChartChange, describeChartChange } from "./dental-chart";
 import { insertFollowUp } from "./followups";
 import { requireActivePatient } from "./patients";
+import { requireDentist } from "./staff";
 import { escapeLike, patientTextCondition, type PatientSearchContext } from "./search";
 import type { ClinicSettings } from "./settings";
 import { linkPlanItem, refreshPlanStatus } from "./treatment-plans";
 
 /* ------------------------------------------------------------- validation */
-
-const discountKind = z.preprocess((v) => (v === "" || v == null ? null : v), z.enum(DISCOUNT_KINDS).nullable());
 
 export const procedureSchema = z
   .object({
@@ -34,21 +33,13 @@ export const procedureSchema = z
     materials: optionalText(1000),
     quantity: z.coerce.number().int("Enter a whole number").min(1, "At least 1").max(99, "At most 99"),
     unitPrice: amount("Enter the price"),
-    discountKind,
+    discountKind: optionalDiscountKind(),
     discountValue: optionalAmount(),
   })
-  .superRefine((p, ctx) => {
-    if (p.discountKind && !p.discountValue) ctx.addIssue({ code: "custom", path: ["discountValue"], message: "Enter the discount" });
-    if (p.discountKind === "percent" && p.discountValue && money(p.discountValue).greaterThan(100)) {
-      ctx.addIssue({ code: "custom", path: ["discountValue"], message: "At most 100%" });
-    }
-    if (p.discountKind === "fixed" && p.discountValue && money(p.discountValue).greaterThan(money(p.unitPrice).times(p.quantity))) {
-      ctx.addIssue({ code: "custom", path: ["discountValue"], message: "More than the price" });
-    }
-  });
+  .superRefine(refineLineDiscount);
 
 const billingSchema = z.object({
-  invoiceDiscountKind: discountKind,
+  invoiceDiscountKind: optionalDiscountKind(),
   invoiceDiscountValue: optionalAmount(),
   discountReason: optionalText(300),
   discountAuthorizedById: optionalUuid(),
@@ -83,16 +74,6 @@ export type RecordInput = z.infer<typeof recordSchema>;
 export type RecordFormInput = z.input<typeof recordSchema>;
 
 /* ------------------------------------------------------------------ writes */
-
-async function requireDentist(tx: Transaction, id: string): Promise<string> {
-  const [dentist] = await tx
-    .select({ name: staff.fullName })
-    .from(staff)
-    .innerJoin(doctors, eq(doctors.staffId, staff.id))
-    .where(and(eq(staff.id, id), isNull(staff.deletedAt), ne(staff.employmentStatus, "inactive")));
-  if (!dentist) throw new UserError("Select an active dentist.");
-  return dentist.name;
-}
 
 /** The visit treatment is recorded against: the given one, today's open visit, or a new visit. */
 async function resolveVisit(tx: Transaction, actor: Actor, input: RecordInput, clinicToday: string, patientLabel: string) {

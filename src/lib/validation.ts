@@ -1,5 +1,7 @@
 import { z } from "zod";
+import { DISCOUNT_KINDS } from "./billing";
 import { isDateString, isTimeString } from "./dates";
+import { money } from "./money";
 
 const blankToNull = (v: unknown) => (v == null || (typeof v === "string" && v.trim() === "") ? null : v);
 
@@ -38,6 +40,22 @@ export const optionalAmount = () =>
     (v) => (typeof v === "string" ? (v.replace(/,/g, "").trim() === "" ? null : v.replace(/,/g, "").trim()) : (v ?? null)),
     z.string().regex(/^\d{1,12}(\.\d{1,2})?$/, "Enter a valid amount").nullable(),
   );
+
+export const optionalDiscountKind = () => z.preprocess(blankToNull, z.enum(DISCOUNT_KINDS).nullable());
+
+type DiscountedLine = { quantity: number; unitPrice: string; discountKind: "percent" | "fixed" | null; discountValue: string | null };
+
+/** superRefine for a priced line: the discount needs a value, at most 100% or at most the line amount. */
+export function refineLineDiscount(line: DiscountedLine, ctx: z.core.$RefinementCtx<DiscountedLine>) {
+  if (!line.discountKind) return;
+  if (!line.discountValue) {
+    ctx.addIssue({ code: "custom", path: ["discountValue"], message: "Enter the discount" });
+  } else if (line.discountKind === "percent" && money(line.discountValue).greaterThan(100)) {
+    ctx.addIssue({ code: "custom", path: ["discountValue"], message: "At most 100%" });
+  } else if (line.discountKind === "fixed" && money(line.discountValue).greaterThan(money(line.unitPrice).times(line.quantity))) {
+    ctx.addIssue({ code: "custom", path: ["discountValue"], message: "More than the price" });
+  }
+}
 
 export const quantity = () => z.coerce.number().refine((n) => Number.isFinite(n) && n > 0, "Enter a quantity above zero");
 

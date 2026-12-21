@@ -23,6 +23,7 @@ import { NotesTab } from "./notes-tab";
 import { VisitsTab } from "./visits-tab";
 import { ChartTab } from "./chart-tab";
 import { PlansTab } from "./plans-tab";
+import { BillingTab } from "./billing-tab";
 import { AppointmentsTab } from "./appointments-tab";
 import { MessagesTab } from "./messages-tab";
 import { TimelineTab } from "./timeline-tab";
@@ -36,7 +37,7 @@ export async function generateMetadata({ params }: PageProps<"/patients/[id]">):
   return { title: patient ? `${patient.fullName} · ${patient.patientCode}` : "Patient" };
 }
 
-type TabKey = "overview" | "visits" | "chart" | "plans" | "appointments" | "messages" | "notes" | "timeline";
+type TabKey = "overview" | "visits" | "chart" | "plans" | "billing" | "appointments" | "messages" | "notes" | "timeline";
 
 export default async function PatientPage({ params, searchParams }: PageProps<"/patients/[id]">) {
   const user = await requireUser();
@@ -57,6 +58,7 @@ export default async function PatientPage({ params, searchParams }: PageProps<"/
           { key: "plans" as const, label: "Treatment plans", href: `/patients/${id}?tab=plans` },
         ]
       : []),
+    ...(can(user, "billing.view") ? [{ key: "billing" as const, label: "Billing", href: `/patients/${id}?tab=billing` }] : []),
     ...(can(user, "appointments.view") ? [{ key: "appointments" as const, label: "Appointments", href: `/patients/${id}?tab=appointments` }] : []),
     { key: "messages", label: "Messages", href: `/patients/${id}?tab=messages` },
     { key: "notes", label: "Notes", href: `/patients/${id}?tab=notes` },
@@ -97,6 +99,9 @@ export default async function PatientPage({ params, searchParams }: PageProps<"/
           {active === "visits" && <VisitsTab patientId={id} user={user} settings={settings} recordedVisitId={readUuid(sp, "recorded") ?? null} active={!patient.deletedAt} />}
           {active === "chart" && <ChartTab patientId={id} dateOfBirth={patient.dateOfBirth} user={user} settings={settings} active={!patient.deletedAt} />}
           {active === "plans" && <PlansTab patientId={id} dateOfBirth={patient.dateOfBirth} user={user} settings={settings} active={!patient.deletedAt} />}
+          {active === "billing" && (
+            <BillingTab patientId={id} user={user} settings={settings} active={!patient.deletedAt} paidCount={readParam(sp, "paid") ? Number(readParam(sp, "paid")) || null : null} />
+          )}
           {active === "appointments" && <AppointmentsTab patientId={id} user={user} timeZone={settings.timezone} active={!patient.deletedAt} />}
           {active === "messages" && <MessagesTab patientId={id} phone={patient.whatsapp ?? patient.phone} timeZone={settings.timezone} />}
           {active === "notes" && <NotesTab patientId={id} user={user} timeZone={settings.timezone} />}

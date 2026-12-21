@@ -18,7 +18,7 @@ import { ageOn, formatDate, formatTime, today } from "@/lib/dates";
 import { readUuid } from "@/lib/search-params";
 import type { PaymentMethod } from "@/lib/billing";
 import type { ToothNotation } from "@/lib/teeth";
-import { ChoosePatient } from "./choose-patient";
+import { ChoosePatient } from "@/components/choose-patient";
 import { RecordForm } from "./record-form";
 
 export const metadata: Metadata = { title: "Record treatment" };
@@ -75,7 +75,7 @@ export default async function RecordTreatmentPage({ searchParams }: PageProps<"/
       <Shell description="Choose the patient whose treatment you are recording.">
         <Card className="max-w-xl">
           <CardContent className="pt-6">
-            <ChoosePatient />
+            <ChoosePatient basePath="/treatments/record" />
           </CardContent>
         </Card>
       </Shell>

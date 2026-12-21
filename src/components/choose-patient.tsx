@@ -1,10 +1,11 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Field } from "@/components/form";
-import { PatientPicker, type PickedPatient } from "@/components/patient-picker";
+import { Field } from "./form";
+import { PatientPicker, type PickedPatient } from "./patient-picker";
 
-export function ChoosePatient() {
+/** Picks a patient and opens `basePath?patient=<id>`, for screens that start from a patient. */
+export function ChoosePatient({ basePath }: { basePath: string }) {
   const router = useRouter();
   const [patient, setPatient] = useState<PickedPatient | null>(null);
   return (
@@ -14,7 +15,7 @@ export function ChoosePatient() {
         autoFocus
         onChange={(p) => {
           setPatient(p);
-          if (p) router.push(`/treatments/record?patient=${p.id}`);
+          if (p) router.push(`${basePath}?patient=${p.id}`);
         }}
       />
     </Field>

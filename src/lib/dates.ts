@@ -151,8 +151,9 @@ export function formatDate(date: DateString | null | undefined, style: DateStyle
   return new Intl.DateTimeFormat("en-GB", { ...dateFormats[style], timeZone: "UTC" }).format(parseDate(date));
 }
 
+/** "2:30 PM" in the clinic's zone (plain ASCII, so it also prints in PDFs). */
 export function formatTime(instant: Date, timeZone: string): string {
-  return new Intl.DateTimeFormat("en-US", { timeZone, hour: "numeric", minute: "2-digit" }).format(instant);
+  return formatClock(toZoned(instant, timeZone).time);
 }
 
 /** "14:30" → "2:30 PM" */

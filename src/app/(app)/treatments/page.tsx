@@ -9,6 +9,7 @@ import { PageHeader } from "@/components/page-header";
 import { NoAccess } from "@/components/no-access";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { StatCard } from "@/components/stat-card";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/empty-state";
 import { Pagination } from "@/components/pagination";
@@ -65,10 +66,10 @@ export default async function TreatmentsPage({ searchParams }: PageProps<"/treat
       <TreatmentTabs active="records" canManageCatalogue={can(user, "settings.manage")} />
 
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Summary label="Treatments recorded" value={String(summary.total)} />
-        <Summary label="Patients treated" value={String(summary.patients)} />
-        <Summary label="Still in progress" value={String(summary.inProgress)} />
-        {billing ? <Summary label="Treatment value (before discounts)" value={formatMoney(summary.value, settings.currency)} /> : <Summary label="Completed" value={String(summary.completed)} />}
+        <StatCard label="Treatments recorded" value={String(summary.total)} />
+        <StatCard label="Patients treated" value={String(summary.patients)} />
+        <StatCard label="Still in progress" value={String(summary.inProgress)} />
+        {billing ? <StatCard label="Treatment value (before discounts)" value={formatMoney(summary.value, settings.currency)} /> : <StatCard label="Completed" value={String(summary.completed)} />}
       </div>
 
       <Card className="overflow-hidden">
@@ -149,14 +150,5 @@ export default async function TreatmentsPage({ searchParams }: PageProps<"/treat
         )}
       </Card>
     </>
-  );
-}
-
-function Summary({ label, value }: { label: string; value: string }) {
-  return (
-    <Card className="px-5 py-4">
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="mt-1 text-xl font-semibold tabular-nums">{value}</p>
-    </Card>
   );
 }
