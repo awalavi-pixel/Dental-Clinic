@@ -7,6 +7,21 @@ export function Input({ className, type = "text", ...props }: React.ComponentPro
   return <input type={type} data-slot="input" className={cn(fieldBase, "h-9 py-1", className)} {...props} />;
 }
 
+export function FileInput({ className, ...props }: Omit<React.ComponentProps<"input">, "type">) {
+  return (
+    <input
+      type="file"
+      data-slot="input"
+      className={cn(
+        fieldBase,
+        "h-9 cursor-pointer py-1 pl-1 text-[13px] text-muted-foreground file:mr-3 file:h-7 file:cursor-pointer file:rounded-md file:border-0 file:bg-accent file:px-3 file:text-[13px] file:font-medium file:text-foreground",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
 export function Textarea({ className, rows = 3, ...props }: React.ComponentProps<"textarea">) {
   return <textarea rows={rows} data-slot="textarea" className={cn(fieldBase, "min-h-16 py-2 leading-relaxed", className)} {...props} />;
 }

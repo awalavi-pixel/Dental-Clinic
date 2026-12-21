@@ -25,10 +25,11 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["@react-pdf/renderer", "exceljs", "pg"],
   experimental: {
     agentUpgrade: false,
-    serverActions: {
-      // Patient documents (X-rays, reports) are uploaded through server actions.
-      bodySizeLimit: "12mb",
-    },
+    // Files (receipts, X-rays, reports) are uploaded through server actions and are at most 10 MB
+    // (MAX_UPLOAD_BYTES in src/lib/files.ts); the extra megabyte is for the rest of the form.
+    serverActions: { bodySizeLimit: "11mb" },
+    // The proxy buffers request bodies up to this size and cuts off anything longer (default 10 MB).
+    proxyClientMaxBodySize: "11mb",
   },
   async headers() {
     return [

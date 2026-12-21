@@ -109,9 +109,16 @@ function numberFormat(decimals: number) {
 /** "PKR 15,000" — decimals are shown only when the amount has paisa. */
 export function formatMoney(value: MoneyInput | null | undefined, currency = "PKR"): string {
   const v = round(money(value));
+  const sign = v.isNegative() ? "−" : "";
+  return `${sign}${currency} ${formatAmount(v.abs())}`;
+}
+
+/** "15,000" — the amount without the currency, for tables that name it once in a heading. */
+export function formatAmount(value: MoneyInput | null | undefined): string {
+  const v = round(money(value));
   const decimals = v.isInteger() ? 0 : 2;
   const sign = v.isNegative() ? "−" : "";
-  return `${sign}${currency} ${numberFormat(decimals).format(v.abs().toNumber())}`;
+  return `${sign}${numberFormat(decimals).format(v.abs().toNumber())}`;
 }
 
 /** Compact form for chart axes: "PKR 1.2M", "PKR 450K". */
