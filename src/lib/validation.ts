@@ -3,6 +3,9 @@ import { DISCOUNT_KINDS } from "./billing";
 import { isDateString, isTimeString } from "./dates";
 import { money } from "./money";
 
+// Format checks on amounts and dates abort when they fail, so later refinements (and object-level checks
+// such as refineLineDiscount) never parse malformed text: decimal.js throws on text that is not a number.
+
 const blankToNull = (v: unknown) => (v == null || (typeof v === "string" && v.trim() === "") ? null : v);
 
 export const requiredText = (max = 200, message = "Required") => z.string().trim().min(1, message).max(max, `Maximum ${max} characters`);
@@ -11,7 +14,7 @@ export const optionalText = (max = 4000) =>
   z.preprocess(blankToNull, z.string().trim().max(max, `Maximum ${max} characters`).nullable());
 
 export const requiredDate = (message = "Enter a valid date") =>
-  z.string().trim().refine(isDateString, message);
+  z.string().trim().refine(isDateString, { error: message, abort: true });
 
 export const optionalDate = () => z.preprocess(blankToNull, z.string().trim().refine(isDateString, "Enter a valid date").nullable());
 
@@ -32,13 +35,13 @@ export const optionalUuid = () => z.preprocess(blankToNull, z.uuid("Invalid sele
 export const amount = (message = "Enter a valid amount") =>
   z.preprocess(
     (v) => (typeof v === "string" ? v.replace(/,/g, "").trim() : typeof v === "number" ? String(v) : v),
-    z.string().regex(/^\d{1,12}(\.\d{1,2})?$/, message),
+    z.string().regex(/^\d{1,12}(\.\d{1,2})?$/, { error: message, abort: true }),
   );
 
 export const optionalAmount = () =>
   z.preprocess(
     (v) => (typeof v === "string" ? (v.replace(/,/g, "").trim() === "" ? null : v.replace(/,/g, "").trim()) : (v ?? null)),
-    z.string().regex(/^\d{1,12}(\.\d{1,2})?$/, "Enter a valid amount").nullable(),
+    z.string().regex(/^\d{1,12}(\.\d{1,2})?$/, { error: "Enter a valid amount", abort: true }).nullable(),
   );
 
 export const optionalDiscountKind = () => z.preprocess(blankToNull, z.enum(DISCOUNT_KINDS).nullable());
@@ -62,7 +65,7 @@ export const quantity = () => z.coerce.number().refine((n) => Number.isFinite(n)
 const stockNumber = (message: string) =>
   z.preprocess(
     (v) => (typeof v === "string" ? v.replace(/,/g, "").trim() : typeof v === "number" ? String(v) : v),
-    z.string().regex(/^\d{1,10}(\.\d{1,2})?$/, message),
+    z.string().regex(/^\d{1,10}(\.\d{1,2})?$/, { error: message, abort: true }),
   );
 
 /** A quantity of stock moved: above zero, up to 2 decimal places (numeric(12,2)). */
