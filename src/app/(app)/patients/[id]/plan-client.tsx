@@ -27,6 +27,7 @@ export type PlanEditorContext = {
 
 type ItemDraft = { key: number; treatmentId: string; description: string; teeth: string[]; estimatedCost: string; phase: string; costTouched: boolean };
 
+// Row keys are for React only: DOM ids use the row's position, which the server and the browser agree on.
 let nextKey = 1;
 const blankItem = (): ItemDraft => ({ key: nextKey++, treatmentId: "", description: "", teeth: [], estimatedCost: "", phase: "1", costTouched: false });
 
@@ -133,17 +134,17 @@ export function PlanEditor({ context, plan }: { context: PlanEditorContext; plan
                     )}
                   </div>
                   <div className="grid gap-3 sm:grid-cols-[1fr_1fr_140px_90px]">
-                    <Field label="Treatment" htmlFor={`pi-t-${item.key}`} error={save.error(`items.${index}.treatmentId`)}>
-                      <TreatmentSelect id={`pi-t-${item.key}`} treatments={context.treatments} value={item.treatmentId} onChange={(id) => updateItem(item.key, { treatmentId: id })} />
+                    <Field label="Treatment" htmlFor={`pi-t-${index}`} error={save.error(`items.${index}.treatmentId`)}>
+                      <TreatmentSelect id={`pi-t-${index}`} treatments={context.treatments} value={item.treatmentId} onChange={(id) => updateItem(item.key, { treatmentId: id })} />
                     </Field>
-                    <Field label="Description" htmlFor={`pi-d-${item.key}`} required error={save.error(`items.${index}.description`)}>
-                      <Input id={`pi-d-${item.key}`} value={item.description} onChange={(e) => updateItem(item.key, { description: e.target.value })} />
+                    <Field label="Description" htmlFor={`pi-d-${index}`} required error={save.error(`items.${index}.description`)}>
+                      <Input id={`pi-d-${index}`} value={item.description} onChange={(e) => updateItem(item.key, { description: e.target.value })} />
                     </Field>
-                    <Field label={`Estimate (${context.currency})`} htmlFor={`pi-c-${item.key}`} required error={save.error(`items.${index}.estimatedCost`)}>
-                      <Input id={`pi-c-${item.key}`} inputMode="decimal" value={item.estimatedCost} onChange={(e) => updateItem(item.key, { estimatedCost: e.target.value, costTouched: true })} />
+                    <Field label={`Estimate (${context.currency})`} htmlFor={`pi-c-${index}`} required error={save.error(`items.${index}.estimatedCost`)}>
+                      <Input id={`pi-c-${index}`} inputMode="decimal" value={item.estimatedCost} onChange={(e) => updateItem(item.key, { estimatedCost: e.target.value, costTouched: true })} />
                     </Field>
-                    <Field label="Phase" htmlFor={`pi-p-${item.key}`}>
-                      <Select id={`pi-p-${item.key}`} value={item.phase} onChange={(e) => updateItem(item.key, { phase: e.target.value })}>
+                    <Field label="Phase" htmlFor={`pi-p-${index}`}>
+                      <Select id={`pi-p-${index}`} value={item.phase} onChange={(e) => updateItem(item.key, { phase: e.target.value })}>
                         {[1, 2, 3, 4, 5].map((p) => (
                           <option key={p} value={p}>
                             {p}

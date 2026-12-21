@@ -89,6 +89,7 @@ function DiscountControl({
   );
 }
 
+// Row keys are for React only: DOM ids use the row's position, which the server and the browser agree on.
 let keySeq = 1;
 const withKey = (line: InvoiceLineValue): Line => ({ ...line, key: keySeq++, priceTouched: true, descriptionTouched: true });
 export function InvoiceForm(props: Props) {
@@ -256,12 +257,12 @@ export function InvoiceForm(props: Props) {
                           </p>
                         </div>
                       ) : (
-                        <Field label="Treatment" htmlFor={`t-${l.key}`} error={err("treatmentId")}>
-                          <TreatmentSelect id={`t-${l.key}`} treatments={treatments} value={l.treatmentId} onChange={(id) => update(l.key, { treatmentId: id })} />
+                        <Field label="Treatment" htmlFor={`t-${index}`} error={err("treatmentId")}>
+                          <TreatmentSelect id={`t-${index}`} treatments={treatments} value={l.treatmentId} onChange={(id) => update(l.key, { treatmentId: id })} />
                         </Field>
                       )}
-                      <Field label="Description" htmlFor={`d-${l.key}`} required error={err("description")}>
-                        <Input id={`d-${l.key}`} value={l.description} aria-invalid={!!err("description") || undefined} onChange={(e) => update(l.key, { description: e.target.value, descriptionTouched: true })} />
+                      <Field label="Description" htmlFor={`d-${index}`} required error={err("description")}>
+                        <Input id={`d-${index}`} value={l.description} aria-invalid={!!err("description") || undefined} onChange={(e) => update(l.key, { description: e.target.value, descriptionTouched: true })} />
                       </Field>
                     </div>
                     <Button
@@ -281,15 +282,15 @@ export function InvoiceForm(props: Props) {
                   )}
                   {record && l.teeth.length > 0 && <p className="text-[13px] text-muted-foreground">Tooth {formatTeeth(l.teeth, props.notation)}</p>}
                   <div className="grid gap-3 sm:grid-cols-[72px_minmax(0,1fr)_minmax(0,1.4fr)_110px]">
-                    <Field label="Qty" htmlFor={`q-${l.key}`} error={err("quantity")}>
-                      <Input id={`q-${l.key}`} inputMode="numeric" value={l.quantity} onChange={(e) => update(l.key, { quantity: e.target.value })} />
+                    <Field label="Qty" htmlFor={`q-${index}`} error={err("quantity")}>
+                      <Input id={`q-${index}`} inputMode="numeric" value={l.quantity} onChange={(e) => update(l.key, { quantity: e.target.value })} />
                     </Field>
-                    <Field label={`Price (${currency})`} htmlFor={`p-${l.key}`} required error={err("unitPrice")}>
-                      <Input id={`p-${l.key}`} inputMode="decimal" value={l.unitPrice} aria-invalid={!!err("unitPrice") || undefined} onChange={(e) => update(l.key, { unitPrice: e.target.value, priceTouched: true })} />
+                    <Field label={`Price (${currency})`} htmlFor={`p-${index}`} required error={err("unitPrice")}>
+                      <Input id={`p-${index}`} inputMode="decimal" value={l.unitPrice} aria-invalid={!!err("unitPrice") || undefined} onChange={(e) => update(l.key, { unitPrice: e.target.value, priceTouched: true })} />
                     </Field>
-                    <Field label="Discount" htmlFor={`dk-${l.key}`} error={err("discountValue")}>
+                    <Field label="Discount" htmlFor={`dk-${index}`} error={err("discountValue")}>
                       <DiscountControl
-                        id={`dk-${l.key}`}
+                        id={`dk-${index}`}
                         label="Discount amount"
                         currency={currency}
                         kind={l.discountKind}

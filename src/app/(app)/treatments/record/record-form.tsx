@@ -71,6 +71,7 @@ function discountOf(kind: DiscountKindValue, value: string): DiscountInput {
   return { kind, value: clean(value) };
 }
 
+// Row keys are for React only: DOM ids use the row's position, which the server and the browser agree on.
 let keySeq = 1;
 
 export function RecordForm(props: Props) {
@@ -282,9 +283,9 @@ export function RecordForm(props: Props) {
               </CardHeader>
               <CardContent className="space-y-4">
                 {availablePlanItems.length > 0 && (
-                  <Field label="From treatment plan" htmlFor={`plan-${p.key}`} hint="Linking marks the planned procedure as done.">
+                  <Field label="From treatment plan" htmlFor={`plan-${index}`} hint="Linking marks the planned procedure as done.">
                     <Select
-                      id={`plan-${p.key}`}
+                      id={`plan-${index}`}
                       value={p.planItemId}
                       onChange={(e) => {
                         const item = planItems.find((x) => x.id === e.target.value);
@@ -302,11 +303,11 @@ export function RecordForm(props: Props) {
                   </Field>
                 )}
                 <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_200px]">
-                  <Field label="Treatment" htmlFor={`t-${p.key}`} required error={err("treatmentId")}>
-                    <TreatmentSelect id={`t-${p.key}`} treatments={treatments} value={p.treatmentId} invalid={!!err("treatmentId")} onChange={(id) => update(p.key, { treatmentId: id })} />
+                  <Field label="Treatment" htmlFor={`t-${index}`} required error={err("treatmentId")}>
+                    <TreatmentSelect id={`t-${index}`} treatments={treatments} value={p.treatmentId} invalid={!!err("treatmentId")} onChange={(id) => update(p.key, { treatmentId: id })} />
                   </Field>
-                  <Field label="Status" htmlFor={`s-${p.key}`}>
-                    <Select id={`s-${p.key}`} value={p.status} onChange={(e) => update(p.key, { status: e.target.value as Procedure["status"] })}>
+                  <Field label="Status" htmlFor={`s-${index}`}>
+                    <Select id={`s-${index}`} value={p.status} onChange={(e) => update(p.key, { status: e.target.value as Procedure["status"] })}>
                       <option value="completed">Completed today</option>
                       <option value="in_progress">In progress (more visits)</option>
                     </Select>
@@ -346,15 +347,15 @@ export function RecordForm(props: Props) {
                 )}
 
                 <div className="grid gap-4 sm:grid-cols-[90px_minmax(0,1fr)_minmax(0,1.2fr)_120px]">
-                  <Field label="Qty" htmlFor={`q-${p.key}`} error={err("quantity")}>
-                    <Input id={`q-${p.key}`} inputMode="numeric" value={p.quantity} onChange={(e) => update(p.key, { quantity: e.target.value, quantityTouched: true })} />
+                  <Field label="Qty" htmlFor={`q-${index}`} error={err("quantity")}>
+                    <Input id={`q-${index}`} inputMode="numeric" value={p.quantity} onChange={(e) => update(p.key, { quantity: e.target.value, quantityTouched: true })} />
                   </Field>
-                  <Field label={`Price (${currency})`} htmlFor={`p-${p.key}`} required error={err("unitPrice")} hint={treatment && !treatment.standardPrice ? "No catalogue price set" : undefined}>
-                    <Input id={`p-${p.key}`} inputMode="decimal" value={p.unitPrice} aria-invalid={!!err("unitPrice") || undefined} onChange={(e) => update(p.key, { unitPrice: e.target.value, priceTouched: true })} />
+                  <Field label={`Price (${currency})`} htmlFor={`p-${index}`} required error={err("unitPrice")} hint={treatment && !treatment.standardPrice ? "No catalogue price set" : undefined}>
+                    <Input id={`p-${index}`} inputMode="decimal" value={p.unitPrice} aria-invalid={!!err("unitPrice") || undefined} onChange={(e) => update(p.key, { unitPrice: e.target.value, priceTouched: true })} />
                   </Field>
-                  <Field label="Discount" htmlFor={`dk-${p.key}`} error={err("discountValue")}>
+                  <Field label="Discount" htmlFor={`dk-${index}`} error={err("discountValue")}>
                     <div className="flex gap-2">
-                      <Select id={`dk-${p.key}`} value={p.discountKind} onChange={(e) => update(p.key, { discountKind: e.target.value as DiscountKindValue })} className="w-24">
+                      <Select id={`dk-${index}`} value={p.discountKind} onChange={(e) => update(p.key, { discountKind: e.target.value as DiscountKindValue })} className="w-24">
                         <option value="">None</option>
                         <option value="percent">%</option>
                         <option value="fixed">{currency}</option>
@@ -381,14 +382,14 @@ export function RecordForm(props: Props) {
                 </button>
                 {p.notesOpen && (
                   <div className="grid gap-4 sm:grid-cols-3">
-                    <Field label="Observations" htmlFor={`o-${p.key}`} error={err("observations")}>
-                      <Textarea id={`o-${p.key}`} rows={3} value={p.observations} onChange={(e) => update(p.key, { observations: e.target.value })} />
+                    <Field label="Observations" htmlFor={`o-${index}`} error={err("observations")}>
+                      <Textarea id={`o-${index}`} rows={3} value={p.observations} onChange={(e) => update(p.key, { observations: e.target.value })} />
                     </Field>
-                    <Field label="Procedure notes" htmlFor={`n-${p.key}`} error={err("procedureNotes")}>
-                      <Textarea id={`n-${p.key}`} rows={3} value={p.procedureNotes} onChange={(e) => update(p.key, { procedureNotes: e.target.value })} />
+                    <Field label="Procedure notes" htmlFor={`n-${index}`} error={err("procedureNotes")}>
+                      <Textarea id={`n-${index}`} rows={3} value={p.procedureNotes} onChange={(e) => update(p.key, { procedureNotes: e.target.value })} />
                     </Field>
-                    <Field label="Materials used" htmlFor={`m-${p.key}`} error={err("materials")}>
-                      <Textarea id={`m-${p.key}`} rows={3} value={p.materials} onChange={(e) => update(p.key, { materials: e.target.value })} />
+                    <Field label="Materials used" htmlFor={`m-${index}`} error={err("materials")}>
+                      <Textarea id={`m-${index}`} rows={3} value={p.materials} onChange={(e) => update(p.key, { materials: e.target.value })} />
                     </Field>
                   </div>
                 )}
