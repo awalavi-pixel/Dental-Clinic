@@ -127,3 +127,10 @@ export function formatMoneyCompact(value: MoneyInput, currency = "PKR"): string 
 export function formatNumber(value: number | string): string {
   return numberFormat(0).format(Number(value));
 }
+
+const quantityFormat = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
+
+/** Stock quantities: up to 2 decimal places, without trailing zeros ("12", "2.5"). */
+export function formatQuantity(value: MoneyInput): string {
+  return quantityFormat.format(money(value).toNumber());
+}

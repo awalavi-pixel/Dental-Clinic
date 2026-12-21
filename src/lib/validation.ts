@@ -59,6 +59,18 @@ export function refineLineDiscount(line: DiscountedLine, ctx: z.core.$Refinement
 
 export const quantity = () => z.coerce.number().refine((n) => Number.isFinite(n) && n > 0, "Enter a quantity above zero");
 
+const stockNumber = (message: string) =>
+  z.preprocess(
+    (v) => (typeof v === "string" ? v.replace(/,/g, "").trim() : typeof v === "number" ? String(v) : v),
+    z.string().regex(/^\d{1,10}(\.\d{1,2})?$/, message),
+  );
+
+/** A quantity of stock moved: above zero, up to 2 decimal places (numeric(12,2)). */
+export const stockQuantity = () => stockNumber("Enter a quantity above zero").refine((v) => money(v).greaterThan(0), "Enter a quantity above zero");
+
+/** A stock level such as a minimum or opening stock: zero or more. */
+export const stockLevel = () => stockNumber("Enter a quantity (0 or more)");
+
 export const checkbox = () => z.preprocess((v) => v === "on" || v === "true" || v === true, z.boolean());
 
 /** Converts FormData to a plain object; repeated keys become arrays. */

@@ -1,8 +1,10 @@
-import { and, desc, eq, isNull, lt, lte, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, lte, sql } from "drizzle-orm";
 import { db, type DbOrTx } from "@/lib/db";
 import { followUps, inventory, notifications, patients, staff } from "@/lib/db/schema";
 import { permissionsForRole, type Permission } from "@/lib/permissions";
 import { addDays } from "@/lib/dates";
+import { EXPIRY_WARNING_DAYS } from "@/lib/inventory";
+import { formatQuantity } from "@/lib/money";
 import { loadSettings } from "./settings";
 
 type NotificationInput = {
@@ -69,7 +71,7 @@ export async function generateDailyAlerts(today: string): Promise<void> {
       permission: "inventory.manage",
       type: "low_stock",
       title: `Low stock: ${item.name}`,
-      body: `${Number(item.stock)} ${item.unit} left.`,
+      body: `${formatQuantity(item.stock)} ${item.unit} left.`,
       link: `/inventory/${item.id}`,
       dedupeKey: `low_stock:${item.id}:${today}`,
     });
@@ -78,7 +80,7 @@ export async function generateDailyAlerts(today: string): Promise<void> {
   const expiring = await db
     .select({ id: inventory.id, name: inventory.name, expiry: inventory.expiryDate })
     .from(inventory)
-    .where(and(eq(inventory.isActive, true), lt(inventory.expiryDate, addDays(today, 30)), sql`${inventory.currentStock} > 0`));
+    .where(and(eq(inventory.isActive, true), lte(inventory.expiryDate, addDays(today, EXPIRY_WARNING_DAYS)), sql`${inventory.currentStock} > 0`));
   for (const item of expiring) {
     await notifyStaff(db, {
       permission: "inventory.manage",

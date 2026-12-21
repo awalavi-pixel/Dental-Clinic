@@ -198,8 +198,8 @@ export const documentCategoryLabels: Record<string, string> = {
 export const movementTypeLabels: Record<string, string> = {
   purchase: "Purchase",
   usage: "Used",
-  adjustment_in: "Adjustment (+)",
-  adjustment_out: "Adjustment (−)",
+  adjustment_in: "Count correction (+)",
+  adjustment_out: "Count correction (−)",
   return: "Returned to supplier",
   expired: "Expired",
   damaged: "Damaged",
