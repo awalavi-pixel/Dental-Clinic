@@ -584,12 +584,12 @@ export async function getMergeSummary(id: string) {
       dateOfBirth: patients.dateOfBirth,
       registrationDate: patients.registrationDate,
       deletedAt: patients.deletedAt,
-      appointments: sql<number>`(select count(*)::int from ${appointments} a where a.patient_id = ${patients.id})`,
-      visits: sql<number>`(select count(*)::int from ${visits} v where v.patient_id = ${patients.id})`,
-      treatments: sql<number>`(select count(*)::int from ${treatmentRecords} t where t.patient_id = ${patients.id})`,
-      invoices: sql<number>`(select count(*)::int from ${invoices} i where i.patient_id = ${patients.id})`,
-      payments: sql<number>`(select count(*)::int from ${payments} p where p.patient_id = ${patients.id})`,
-      documents: sql<number>`(select count(*)::int from ${documents} d where d.patient_id = ${patients.id} and d.deleted_at is null)`,
+      appointments: db.$count(appointments, eq(appointments.patientId, patients.id)),
+      visits: db.$count(visits, eq(visits.patientId, patients.id)),
+      treatments: db.$count(treatmentRecords, eq(treatmentRecords.patientId, patients.id)),
+      invoices: db.$count(invoices, eq(invoices.patientId, patients.id)),
+      payments: db.$count(payments, eq(payments.patientId, patients.id)),
+      documents: db.$count(documents, and(eq(documents.patientId, patients.id), isNull(documents.deletedAt))),
     })
     .from(patients)
     .where(eq(patients.id, id));
