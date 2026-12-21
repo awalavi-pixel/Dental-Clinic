@@ -146,7 +146,7 @@ export async function logPatientMessage(input: z.input<typeof manualMessageSchem
     if (!parsed.success) return validationFailure(parsed.error);
     await logManualMessage(await actorFor(user), parsed.data);
     revalidatePath("/", "layout");
-    return success();
+    return success("Saved to the patient's messages.");
   } catch (error) {
     return handleActionError(error);
   }

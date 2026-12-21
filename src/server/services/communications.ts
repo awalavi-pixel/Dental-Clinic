@@ -1,7 +1,7 @@
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { communications, patients, staff } from "@/lib/db/schema";
+import { communications, followUps, patients, staff } from "@/lib/db/schema";
 import { UserError } from "@/lib/action-result";
 import { audit, type Actor } from "./audit";
 
@@ -39,6 +39,12 @@ export async function logManualMessage(actor: Actor, input: ManualMessage): Prom
       invoiceId: input.invoiceId,
       createdById: actor.id,
     });
+    if (input.followUpId) {
+      await tx
+        .update(followUps)
+        .set({ lastContactedAt: new Date() })
+        .where(and(eq(followUps.id, input.followUpId), eq(followUps.patientId, input.patientId)));
+    }
     await audit(tx, actor, {
       action: "communication.log",
       entityType: "communication",

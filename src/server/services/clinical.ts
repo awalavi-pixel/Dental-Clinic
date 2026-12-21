@@ -3,16 +3,16 @@ import { z } from "zod";
 import { db, type Transaction } from "@/lib/db";
 import { appointments, invoiceItems, invoices, patients, staff, treatmentPlanItems, treatmentPlans, treatmentRecords, treatments, visits } from "@/lib/db/schema";
 import { UserError } from "@/lib/action-result";
-import { PAYMENT_METHODS, PRIORITIES } from "@/lib/billing";
+import { PAYMENT_METHODS } from "@/lib/billing";
 import { formatDate, today as todayIn } from "@/lib/dates";
 import { money, toDb } from "@/lib/money";
 import { formatTeeth, isTooth, sortTeeth, SURFACES } from "@/lib/teeth";
-import { amount, optionalAmount, optionalDiscountKind, optionalText, optionalUuid, refineLineDiscount, requiredDate, requiredText, uuid } from "@/lib/validation";
+import { amount, optionalAmount, optionalDiscountKind, optionalText, optionalUuid, refineLineDiscount, requiredDate, uuid } from "@/lib/validation";
 import { applyAppointmentStatus } from "./appointments";
 import { audit, type Actor } from "./audit";
 import { insertInvoice, insertPayment, normalizeDiscount } from "./billing";
 import { applyChartChange, describeChartChange } from "./dental-chart";
-import { insertFollowUp } from "./followups";
+import { followUpDetailsSchema, insertFollowUp } from "./followups";
 import { requireActivePatient } from "./patients";
 import { requireDentist } from "./staff";
 import { escapeLike, patientTextCondition, type PatientSearchContext } from "./search";
@@ -49,13 +49,6 @@ const billingSchema = z.object({
   notes: optionalText(1000),
 });
 
-const followUpSchema = z.object({
-  dueDate: requiredDate(),
-  reason: requiredText(300, "Give the reason for the follow-up"),
-  priority: z.enum(PRIORITIES),
-  notes: optionalText(1000),
-});
-
 export const recordSchema = z.object({
   patientId: uuid(),
   visitId: optionalUuid(),
@@ -66,7 +59,7 @@ export const recordSchema = z.object({
   diagnosis: optionalText(2000),
   procedures: z.array(procedureSchema).min(1, "Add at least one procedure").max(20, "At most 20 procedures"),
   billing: billingSchema.nullable(),
-  followUp: followUpSchema.nullable(),
+  followUp: followUpDetailsSchema.nullable(),
   completeVisit: z.boolean(),
 });
 

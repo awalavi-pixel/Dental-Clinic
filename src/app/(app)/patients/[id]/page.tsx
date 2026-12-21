@@ -12,7 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/alert";
 import { LinkTabs, type LinkTab } from "@/components/link-tabs";
-import { ageOn, formatDate, formatDateTime, today } from "@/lib/dates";
+import { ageOn, formatDate, formatDateTime, formatTime, today, toZoned } from "@/lib/dates";
 import { formatMoney, money } from "@/lib/money";
 import { genderLabels, patientCategoryLabels } from "@/lib/labels";
 import { readParam, readUuid } from "@/lib/search-params";
@@ -59,7 +59,9 @@ export default async function PatientPage({ params, searchParams }: PageProps<"/
         ]
       : []),
     ...(can(user, "billing.view") ? [{ key: "billing" as const, label: "Billing", href: `/patients/${id}?tab=billing` }] : []),
-    ...(can(user, "appointments.view") ? [{ key: "appointments" as const, label: "Appointments", href: `/patients/${id}?tab=appointments` }] : []),
+    ...(can(user, "appointments.view") || can(user, "followups.manage")
+      ? [{ key: "appointments" as const, label: can(user, "followups.manage") ? "Appointments & follow-ups" : "Appointments", href: `/patients/${id}?tab=appointments` }]
+      : []),
     { key: "messages", label: "Messages", href: `/patients/${id}?tab=messages` },
     { key: "notes", label: "Notes", href: `/patients/${id}?tab=notes` },
     { key: "timeline", label: "Timeline", href: `/patients/${id}?tab=timeline` },
@@ -102,7 +104,7 @@ export default async function PatientPage({ params, searchParams }: PageProps<"/
           {active === "billing" && (
             <BillingTab patientId={id} user={user} settings={settings} active={!patient.deletedAt} paidCount={readParam(sp, "paid") ? Number(readParam(sp, "paid")) || null : null} />
           )}
-          {active === "appointments" && <AppointmentsTab patientId={id} user={user} timeZone={settings.timezone} active={!patient.deletedAt} />}
+          {active === "appointments" && <AppointmentsTab patient={patient} user={user} settings={settings} active={!patient.deletedAt} />}
           {active === "messages" && <MessagesTab patientId={id} phone={patient.whatsapp ?? patient.phone} timeZone={settings.timezone} />}
           {active === "notes" && <NotesTab patientId={id} user={user} timeZone={settings.timezone} />}
           {active === "timeline" && <TimelineTab patientId={id} user={user} timeZone={settings.timezone} />}
@@ -223,8 +225,8 @@ function PatientHeader({ patient, stats, user, settings }: { patient: PatientRec
         <Stat label="Last visit" value={stats.lastVisit ? formatDate(stats.lastVisit) : "Never"} />
         <Stat
           label="Next appointment"
-          value={stats.nextAppointment ? formatDateTime(stats.nextAppointment.startsAt, settings.timezone) : "None booked"}
-          hint={stats.nextAppointment?.dentistName}
+          value={stats.nextAppointment ? formatDate(toZoned(stats.nextAppointment.startsAt, settings.timezone).date) : "None booked"}
+          hint={stats.nextAppointment && `${formatTime(stats.nextAppointment.startsAt, settings.timezone)} · ${stats.nextAppointment.dentistName}`}
         />
         {can(user, "billing.view") ? (
           <>

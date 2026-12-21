@@ -28,6 +28,13 @@ export const followUpDisplayMeta: Record<string, Meta> = {
   cancelled: { label: "Cancelled", tone: "neutral" },
 };
 
+/** A pending follow-up shows as upcoming, due today or overdue; the stored status stays "pending". */
+export function followUpDisplayStatus(row: { status: string; dueDate: string }, today: string): keyof typeof followUpDisplayMeta {
+  if (row.status === "completed" || row.status === "cancelled") return row.status;
+  if (row.dueDate < today) return "overdue";
+  return row.dueDate === today ? "due_today" : "upcoming";
+}
+
 export const priorityMeta: Record<string, Meta> = {
   low: { label: "Low", tone: "neutral" },
   normal: { label: "Normal", tone: "blue" },
