@@ -1,4 +1,4 @@
-import { asc, eq, sql } from "drizzle-orm";
+import { asc, count, eq, max } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { treatmentRecords, treatments } from "@/lib/db/schema";
@@ -78,10 +78,12 @@ export async function listCatalogue() {
       requiresTooth: treatments.requiresTooth,
       isActive: treatments.isActive,
       sortOrder: treatments.sortOrder,
-      timesPerformed: sql<number>`(select count(*)::int from ${treatmentRecords} r where r.treatment_id = ${treatments.id})`,
-      lastPerformed: sql<string | null>`(select max(r.performed_on) from ${treatmentRecords} r where r.treatment_id = ${treatments.id})`,
+      timesPerformed: count(treatmentRecords.id),
+      lastPerformed: max(treatmentRecords.performedOn),
     })
     .from(treatments)
+    .leftJoin(treatmentRecords, eq(treatmentRecords.treatmentId, treatments.id))
+    .groupBy(treatments.id)
     .orderBy(asc(treatments.sortOrder), asc(treatments.name));
 }
 

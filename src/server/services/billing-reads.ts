@@ -390,10 +390,12 @@ export async function listPatientInvoices(patientId: string) {
       amountPaid: invoices.amountPaid,
       balance: invoices.balance,
       discount: sql<string>`${invoices.itemDiscountTotal} + ${invoices.invoiceDiscountAmount}`,
-      items: sql<string | null>`(select string_agg(ii.description, ', ' order by ii.sort_order) from ${invoiceItems} ii where ii.invoice_id = ${invoices.id})`,
+      items: sql<string | null>`string_agg(${invoiceItems.description}, ', ' order by ${invoiceItems.sortOrder})`,
     })
     .from(invoices)
+    .leftJoin(invoiceItems, eq(invoiceItems.invoiceId, invoices.id))
     .where(eq(invoices.patientId, patientId))
+    .groupBy(invoices.id)
     .orderBy(desc(invoices.issueDate), desc(invoices.createdAt));
 }
 
