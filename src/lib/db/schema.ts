@@ -819,7 +819,10 @@ export const prescriptions = pgTable(
     createdById: uuid("created_by_id").references(() => staff.id),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
+    // Cancelled prescriptions stay on file with who cancelled them and why.
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    deletedById: uuid("deleted_by_id").references(() => staff.id),
+    deleteReason: text("delete_reason"),
   },
   (t) => [
     uniqueIndex("prescriptions_number_unique").on(t.rxNumber),
@@ -955,6 +958,7 @@ export const expenses = pgTable(
     updatedAt: updatedAt(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     deletedById: uuid("deleted_by_id").references(() => staff.id),
+    deleteReason: text("delete_reason"),
   },
   (t) => [
     index("expenses_date_idx").on(t.expenseDate),
@@ -987,6 +991,7 @@ export const documents = pgTable(
     createdAt: createdAt(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     deletedById: uuid("deleted_by_id").references(() => staff.id),
+    deleteReason: text("delete_reason"),
   },
   (t) => [
     uniqueIndex("documents_storage_key_unique").on(t.storageKey),

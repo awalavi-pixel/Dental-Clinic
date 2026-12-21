@@ -1,0 +1,117 @@
+import "server-only";
+import { Page, Path, StyleSheet, Svg, Text, View } from "@react-pdf/renderer";
+import { TOOTH_PATH } from "@/components/brand";
+import type { ClinicSettings } from "../services/settings";
+
+/**
+ * Letterhead, footer and shared styles of the clinic's printed documents. They use the PDF standard
+ * fonts (Helvetica), so text is kept to Latin characters: hyphens instead of minus signs, no arrows.
+ * Separators are joined with single spaces: react-pdf treats a run of spaces as part of the word
+ * before it and hyphenates there.
+ */
+
+export const SEPARATOR = " | ";
+
+export const NAVY = "#14283F";
+export const BLUE = "#3979B9";
+export const TEXT = "#202938";
+export const MUTED = "#64748B";
+export const LINE = "#E2E8F0";
+export const DANGER = "#B42318";
+
+export const base = StyleSheet.create({
+  // No lineHeight on the page: react-pdf resolves an inherited lineHeight a second time when it lays out
+  // the page numbers, multiplying it by the font size again, and the numbers drop off the page.
+  page: { paddingTop: 36, paddingBottom: 56, paddingHorizontal: 40, fontFamily: "Helvetica", fontSize: 9.5, color: TEXT },
+  pageA5: { paddingHorizontal: 32 },
+  // A unitless lineHeight is resolved against the element's own fontSize and inherited as an absolute size,
+  // so the body sets both and larger text sets its own lineHeight.
+  body: { fontSize: 9.5, lineHeight: 1.35 },
+  header: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" },
+  // The brand takes the space the title leaves and wraps there, so a long clinic name never runs under the title.
+  brand: { flex: 1, flexDirection: "row", alignItems: "center", gap: 8, paddingRight: 12 },
+  brandText: { flex: 1 },
+  titleBlock: { flexShrink: 0 },
+  clinicName: { fontFamily: "Helvetica-Bold", fontSize: 15, lineHeight: 1.2, color: NAVY, letterSpacing: 0.6 },
+  tagline: { fontSize: 8.5, color: MUTED, marginTop: 1 },
+  docTitle: { fontFamily: "Helvetica-Bold", fontSize: 18, lineHeight: 1.2, color: NAVY, letterSpacing: 2, textAlign: "right" },
+  docTitleCompact: { fontSize: 13, letterSpacing: 1.2 },
+  docNumber: { fontSize: 10, textAlign: "right", marginTop: 2 },
+  contact: { fontSize: 8.5, color: MUTED, marginTop: 10, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: LINE },
+  columns: { flexDirection: "row", gap: 24, marginTop: 14 },
+  column: { flex: 1 },
+  label: { fontSize: 7.5, color: MUTED, textTransform: "uppercase", letterSpacing: 0.8, marginBottom: 3 },
+  strong: { fontFamily: "Helvetica-Bold" },
+  detailRow: { flexDirection: "row", justifyContent: "space-between", marginBottom: 1.5 },
+  section: { marginTop: 18 },
+  note: { marginTop: 4, padding: 8, backgroundColor: "#F8FAFC", borderRadius: 3, fontSize: 8.5, color: MUTED },
+  banner: { marginTop: 12, padding: 8, borderWidth: 1, borderColor: DANGER, color: DANGER, borderRadius: 3, fontFamily: "Helvetica-Bold", textAlign: "center" },
+  footer: { position: "absolute", bottom: 24, left: 40, right: 40, flexDirection: "row", justifyContent: "space-between", fontSize: 7.5, color: MUTED, borderTopWidth: 1, borderTopColor: LINE, paddingTop: 6 },
+  footerA5: { left: 32, right: 32 },
+});
+
+/**
+ * Clinic name, tagline and contact line, with the document's title, number and status on the right.
+ * `compact` sets a smaller title for A5 pages.
+ */
+export function Letterhead({
+  settings,
+  title,
+  number,
+  status,
+  statusTone = "blue",
+  compact = false,
+}: {
+  settings: ClinicSettings;
+  title: string;
+  number: string;
+  status?: string;
+  statusTone?: "blue" | "red";
+  compact?: boolean;
+}) {
+  const contact = [settings.address, settings.city, settings.phone, settings.email].filter(Boolean).join(SEPARATOR);
+  return (
+    <View>
+      <View style={base.header}>
+        <View style={base.brand}>
+          <Svg width={30} height={30} viewBox="0 0 24 24">
+            <Path d={TOOTH_PATH} stroke={BLUE} strokeWidth={1.6} strokeLinejoin="round" fill="none" />
+          </Svg>
+          <View style={base.brandText}>
+            <Text style={base.clinicName}>{settings.name}</Text>
+            {settings.tagline && <Text style={base.tagline}>{settings.tagline}</Text>}
+          </View>
+        </View>
+        <View style={base.titleBlock}>
+          <Text style={compact ? [base.docTitle, base.docTitleCompact] : base.docTitle}>{title}</Text>
+          <Text style={base.docNumber}>{number}</Text>
+          {status && <Text style={{ ...base.docNumber, fontFamily: "Helvetica-Bold", color: statusTone === "red" ? DANGER : BLUE }}>{status}</Text>}
+        </View>
+      </View>
+      <Text style={base.contact}>{contact}</Text>
+    </View>
+  );
+}
+
+/** A page of a clinic document: its body, and the footer text with page numbers on every page. */
+export function DocumentPage({ size, footer, children }: { size: "A4" | "A5"; footer: string; children: React.ReactNode }) {
+  const a5 = size === "A5";
+  return (
+    <Page size={size} style={a5 ? [base.page, base.pageA5] : base.page}>
+      <View style={base.body}>{children}</View>
+      <View style={a5 ? [base.footer, base.footerA5] : base.footer} fixed>
+        <Text>{footer}</Text>
+        <Text render={({ pageNumber, totalPages }) => `Page ${pageNumber} of ${totalPages}`} />
+      </View>
+    </Page>
+  );
+}
+
+export function Detail({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={base.detailRow}>
+      <Text style={{ color: MUTED }}>{label}</Text>
+      <Text>{value}</Text>
+    </View>
+  );
+}

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CalendarCheck2, FilePlus2, Stethoscope } from "lucide-react";
+import { CalendarCheck2, FilePlus2, Pill, Stethoscope } from "lucide-react";
 import { can, type CurrentUser } from "@/server/auth";
 import { listPatientVisits, type PatientVisit } from "@/server/services/clinical";
 import type { ClinicSettings } from "@/server/services/settings";
@@ -108,6 +108,13 @@ function VisitCard({ visit, patientId, user, settings, active }: { visit: Patien
             <Button variant="brand" size="sm" asChild>
               <Link href={`/treatments/record?visit=${visit.id}`}>
                 <Stethoscope /> Record treatment
+              </Link>
+            </Button>
+          )}
+          {active && can(user, "prescriptions.write") && (
+            <Button variant="outline" size="sm" asChild>
+              <Link href={`/prescriptions/new?patient=${patientId}&visit=${visit.id}`}>
+                <Pill /> Prescription
               </Link>
             </Button>
           )}

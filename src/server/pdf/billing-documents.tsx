@@ -1,43 +1,16 @@
 import "server-only";
-import { Document, Page, Path, StyleSheet, Svg, Text, View } from "@react-pdf/renderer";
-import { TOOTH_PATH } from "@/components/brand";
+import { Document, StyleSheet, Text, View } from "@react-pdf/renderer";
 import type { InvoiceDetail } from "../services/billing-reads";
 import type { ClinicSettings } from "../services/settings";
 import { formatDate, formatDateTime } from "@/lib/dates";
 import { formatMoney, money, sum } from "@/lib/money";
 import { invoiceStatusMeta, paymentMethodLabels } from "@/lib/labels";
 import { formatTeeth, type ToothNotation } from "@/lib/teeth";
+import { base, BLUE, DANGER, Detail, DocumentPage, LINE, Letterhead, MUTED, NAVY, SEPARATOR } from "./common";
 
-/**
- * Printable invoice and receipt. They use the PDF standard fonts (Helvetica), so text is kept to
- * Latin characters: hyphens instead of minus signs, no arrows. Separators are joined with single
- * spaces: react-pdf treats a run of spaces as part of the word before it and hyphenates there.
- */
-
-const SEPARATOR = " | ";
-
-const NAVY = "#14283F";
-const BLUE = "#3979B9";
-const TEXT = "#202938";
-const MUTED = "#64748B";
-const LINE = "#E2E8F0";
-const DANGER = "#B42318";
+/** Printable invoice (A4) and payment receipt (A5). */
 
 const s = StyleSheet.create({
-  page: { paddingTop: 36, paddingBottom: 56, paddingHorizontal: 40, fontFamily: "Helvetica", fontSize: 9.5, color: TEXT, lineHeight: 1.35 },
-  header: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" },
-  brand: { flexDirection: "row", alignItems: "center", gap: 8 },
-  // The page's lineHeight is inherited as an absolute size, so larger text sets its own.
-  clinicName: { fontFamily: "Helvetica-Bold", fontSize: 15, lineHeight: 1.2, color: NAVY, letterSpacing: 0.6 },
-  tagline: { fontSize: 8.5, color: MUTED, marginTop: 1 },
-  docTitle: { fontFamily: "Helvetica-Bold", fontSize: 18, lineHeight: 1.2, color: NAVY, letterSpacing: 2, textAlign: "right" },
-  docNumber: { fontSize: 10, textAlign: "right", marginTop: 2 },
-  contact: { fontSize: 8.5, color: MUTED, marginTop: 10, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: LINE },
-  columns: { flexDirection: "row", gap: 24, marginTop: 14 },
-  column: { flex: 1 },
-  label: { fontSize: 7.5, color: MUTED, textTransform: "uppercase", letterSpacing: 0.8, marginBottom: 3 },
-  strong: { fontFamily: "Helvetica-Bold" },
-  detailRow: { flexDirection: "row", justifyContent: "space-between", marginBottom: 1.5 },
   table: { marginTop: 18 },
   th: { flexDirection: "row", backgroundColor: "#F1F5F9", paddingVertical: 5, paddingHorizontal: 6, fontFamily: "Helvetica-Bold", fontSize: 8, color: MUTED },
   tr: { flexDirection: "row", paddingVertical: 6, paddingHorizontal: 6, borderBottomWidth: 1, borderBottomColor: LINE },
@@ -48,56 +21,11 @@ const s = StyleSheet.create({
   totals: { marginTop: 10, marginLeft: "auto", width: 230 },
   totalRow: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 2 },
   grandTotal: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 5, marginTop: 3, borderTopWidth: 1, borderTopColor: NAVY, fontFamily: "Helvetica-Bold", fontSize: 11 },
-  section: { marginTop: 18 },
-  note: { marginTop: 4, padding: 8, backgroundColor: "#F8FAFC", borderRadius: 3, fontSize: 8.5, color: MUTED },
-  banner: { marginTop: 12, padding: 8, borderWidth: 1, borderColor: DANGER, color: DANGER, borderRadius: 3, fontFamily: "Helvetica-Bold", textAlign: "center" },
-  footer: { position: "absolute", bottom: 24, left: 40, right: 40, flexDirection: "row", justifyContent: "space-between", fontSize: 7.5, color: MUTED, borderTopWidth: 1, borderTopColor: LINE, paddingTop: 6 },
   amountBox: { marginTop: 16, padding: 14, backgroundColor: "#F1F5F9", borderRadius: 4, alignItems: "center" },
   amount: { fontFamily: "Helvetica-Bold", fontSize: 22, lineHeight: 1.25, color: NAVY, marginVertical: 2 },
 });
 
-function Letterhead({ settings, title, number, status }: { settings: ClinicSettings; title: string; number: string; status?: string }) {
-  const contact = [settings.address, settings.city, settings.phone, settings.email].filter(Boolean).join(SEPARATOR);
-  return (
-    <View>
-      <View style={s.header}>
-        <View style={s.brand}>
-          <Svg width={30} height={30} viewBox="0 0 24 24">
-            <Path d={TOOTH_PATH} stroke={BLUE} strokeWidth={1.6} strokeLinejoin="round" fill="none" />
-          </Svg>
-          <View>
-            <Text style={s.clinicName}>{settings.name}</Text>
-            {settings.tagline && <Text style={s.tagline}>{settings.tagline}</Text>}
-          </View>
-        </View>
-        <View>
-          <Text style={s.docTitle}>{title}</Text>
-          <Text style={s.docNumber}>{number}</Text>
-          {status && <Text style={{ ...s.docNumber, fontFamily: "Helvetica-Bold", color: status === "VOID" || status === "UNPAID" ? DANGER : BLUE }}>{status}</Text>}
-        </View>
-      </View>
-      <Text style={s.contact}>{contact}</Text>
-    </View>
-  );
-}
-
-function Footer({ settings }: { settings: ClinicSettings }) {
-  return (
-    <View style={s.footer} fixed>
-      <Text>{settings.invoiceFooter ?? `${settings.name} - ${settings.phone}`}</Text>
-      <Text render={({ pageNumber, totalPages }) => `Page ${pageNumber} of ${totalPages}`} />
-    </View>
-  );
-}
-
-function Detail({ label, value }: { label: string; value: string }) {
-  return (
-    <View style={s.detailRow}>
-      <Text style={{ color: MUTED }}>{label}</Text>
-      <Text>{value}</Text>
-    </View>
-  );
-}
+const footerText = (settings: ClinicSettings) => settings.invoiceFooter ?? `${settings.name} - ${settings.phone}`;
 
 function TotalRow({ label, value, color }: { label: string; value: string; color?: string }) {
   return (
@@ -111,9 +39,9 @@ function TotalRow({ label, value, color }: { label: string; value: string; color
 function PatientBlock({ invoice }: { invoice: InvoiceDetail }) {
   const p = invoice.patient;
   return (
-    <View style={s.column}>
-      <Text style={s.label}>Billed to</Text>
-      <Text style={s.strong}>{p.fullName}</Text>
+    <View style={base.column}>
+      <Text style={base.label}>Billed to</Text>
+      <Text style={base.strong}>{p.fullName}</Text>
       <Text>Patient ID {p.patientCode}</Text>
       <Text>{p.phone}</Text>
       {(p.address || p.city) && <Text style={{ color: MUTED }}>{[p.address, p.city].filter(Boolean).join(", ")}</Text>}
@@ -130,14 +58,14 @@ export function InvoiceDocument({ invoice, settings }: { invoice: InvoiceDetail;
   const status = isVoid ? "VOID" : invoiceStatusMeta[invoice.status].label.toUpperCase();
   return (
     <Document title={`${invoice.invoiceNumber} - ${settings.name}`} author={settings.name} creator={settings.name} producer={settings.name}>
-      <Page size="A4" style={s.page}>
-        <Letterhead settings={settings} title="INVOICE" number={invoice.invoiceNumber} status={status} />
-        {isVoid && <Text style={s.banner}>VOID - {invoice.voidReason}</Text>}
+      <DocumentPage size="A4" footer={footerText(settings)}>
+        <Letterhead settings={settings} title="INVOICE" number={invoice.invoiceNumber} status={status} statusTone={isVoid || invoice.status === "unpaid" ? "red" : "blue"} />
+        {isVoid && <Text style={base.banner}>VOID - {invoice.voidReason}</Text>}
 
-        <View style={s.columns}>
+        <View style={base.columns}>
           <PatientBlock invoice={invoice} />
-          <View style={s.column}>
-            <Text style={s.label}>Invoice details</Text>
+          <View style={base.column}>
+            <Text style={base.label}>Invoice details</Text>
             <Detail label="Invoice date" value={formatDate(invoice.issueDate, "long")} />
             <Detail label="Due date" value={invoice.dueDate ? formatDate(invoice.dueDate, "long") : "On receipt"} />
             {invoice.dentistName && <Detail label="Dentist" value={invoice.dentistName} />}
@@ -187,10 +115,10 @@ export function InvoiceDocument({ invoice, settings }: { invoice: InvoiceDetail;
         </View>
 
         {payments.length > 0 && (
-          <View style={s.section} wrap={false}>
-            <Text style={s.label}>Payments received</Text>
+          <View style={base.section} wrap={false}>
+            <Text style={base.label}>Payments received</Text>
             {payments.map((p) => (
-              <View key={p.id} style={s.detailRow}>
+              <View key={p.id} style={base.detailRow}>
                 <Text>
                   {[p.receiptNumber, formatDateTime(p.paidAt, settings.timezone), paymentMethodLabels[p.method], p.reference && `Ref ${p.reference}`]
                     .filter(Boolean)
@@ -203,19 +131,18 @@ export function InvoiceDocument({ invoice, settings }: { invoice: InvoiceDetail;
         )}
 
         {invoice.notes && (
-          <View style={s.section} wrap={false}>
-            <Text style={s.label}>Notes</Text>
-            <Text style={s.note}>{invoice.notes}</Text>
+          <View style={base.section} wrap={false}>
+            <Text style={base.label}>Notes</Text>
+            <Text style={base.note}>{invoice.notes}</Text>
           </View>
         )}
         {settings.invoiceTerms && (
-          <View style={s.section} wrap={false}>
-            <Text style={s.label}>Terms</Text>
+          <View style={base.section} wrap={false}>
+            <Text style={base.label}>Terms</Text>
             <Text style={{ fontSize: 8.5, color: MUTED }}>{settings.invoiceTerms}</Text>
           </View>
         )}
-        <Footer settings={settings} />
-      </Page>
+      </DocumentPage>
     </Document>
   );
 }
@@ -230,9 +157,9 @@ export function ReceiptDocument({ invoice, paymentId, settings }: { invoice: Inv
   const balanceAfter = money(invoice.total).minus(paidToDate);
   return (
     <Document title={`${payment.receiptNumber} - ${settings.name}`} author={settings.name} creator={settings.name} producer={settings.name}>
-      <Page size="A5" style={{ ...s.page, paddingHorizontal: 32 }}>
-        <Letterhead settings={settings} title="RECEIPT" number={payment.receiptNumber} status={payment.status === "void" ? "VOID" : undefined} />
-        {payment.status === "void" && <Text style={s.banner}>VOID - {payment.voidReason}</Text>}
+      <DocumentPage size="A5" footer={footerText(settings)}>
+        <Letterhead settings={settings} title="RECEIPT" number={payment.receiptNumber} status={payment.status === "void" ? "VOID" : undefined} statusTone="red" compact />
+        {payment.status === "void" && <Text style={base.banner}>VOID - {payment.voidReason}</Text>}
 
         <View style={s.amountBox}>
           <Text style={{ color: MUTED, fontSize: 8.5 }}>Amount received</Text>
@@ -243,12 +170,12 @@ export function ReceiptDocument({ invoice, paymentId, settings }: { invoice: Inv
           </Text>
         </View>
 
-        <View style={s.columns}>
+        <View style={base.columns}>
           <PatientBlock invoice={invoice} />
         </View>
 
-        <View style={s.section}>
-          <Text style={s.label}>Payment details</Text>
+        <View style={base.section}>
+          <Text style={base.label}>Payment details</Text>
           <Detail label="Received on" value={formatDateTime(payment.paidAt, settings.timezone)} />
           <Detail label="Against invoice" value={`${invoice.invoiceNumber} (${formatDate(invoice.issueDate)})`} />
           <Detail label="Invoice total" value={fm(invoice.total)} />
@@ -260,11 +187,10 @@ export function ReceiptDocument({ invoice, paymentId, settings }: { invoice: Inv
           )}
           {payment.receivedByName && <Detail label="Received by" value={payment.receivedByName} />}
         </View>
-        {payment.notes && <Text style={s.note}>{payment.notes}</Text>}
+        {payment.notes && <Text style={base.note}>{payment.notes}</Text>}
 
         <Text style={{ marginTop: 22, textAlign: "center", color: MUTED, fontSize: 8.5 }}>Thank you. Please keep this receipt for your records.</Text>
-        <Footer settings={settings} />
-      </Page>
+      </DocumentPage>
     </Document>
   );
 }
