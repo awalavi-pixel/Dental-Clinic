@@ -37,7 +37,7 @@ export function PatientMenu({
         </DropdownMenuTrigger>
         <DropdownMenuContent>
           <DropdownMenuItem asChild>
-            <Link href={`/patients/${patientId}/print`} target="_blank">
+            <Link href={`/patients/${patientId}/print`} target="_blank" prefetch={false}>
               <Printer /> Print patient file
             </Link>
           </DropdownMenuItem>

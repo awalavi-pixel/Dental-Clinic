@@ -396,6 +396,13 @@ export async function listPatientAppointments(patientId: string) {
   return appointmentQuery().where(eq(appointments.patientId, patientId)).orderBy(desc(appointments.startsAt)).limit(200);
 }
 
+/** The patient's booked appointments that are still ahead, soonest first. */
+export async function listUpcomingPatientAppointments(patientId: string) {
+  return appointmentQuery()
+    .where(and(eq(appointments.patientId, patientId), gte(appointments.startsAt, sql`now()`), inArray(appointments.status, ["scheduled", "confirmed"])))
+    .orderBy(asc(appointments.startsAt));
+}
+
 export async function getAppointment(id: string) {
   const [row] = await db
     .select({

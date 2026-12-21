@@ -95,8 +95,13 @@ export function toothName(tooth: string): string {
   return `${QUADRANT_NAMES[quadrant]} ${PERMANENT_NAMES[position]}`;
 }
 
+/** Position of a tooth in chart order (upper right to upper left, then lower left to lower right). */
+export function toothOrder(tooth: string): number {
+  return ORDER_INDEX.get(tooth) ?? 999;
+}
+
 export function sortTeeth(teeth: string[]): string[] {
-  return [...teeth].sort((a, b) => (ORDER_INDEX.get(a) ?? 999) - (ORDER_INDEX.get(b) ?? 999));
+  return [...teeth].sort((a, b) => toothOrder(a) - toothOrder(b));
 }
 
 export function formatTeeth(teeth: string[], notation: ToothNotation): string {

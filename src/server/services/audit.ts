@@ -66,12 +66,12 @@ export async function auditDocumentView(actor: Actor, document: { id: string; pa
     )`);
 }
 
-/** A patient's activity history (everything staff did on the file), newest first. Views of the file are an access log, shown only with `includeViews`. */
+/** A patient's activity history (everything staff did on the file), newest first. Opening and printing the file are an access log, shown only with `includeViews`. */
 export async function listPatientTimeline(patientId: string, options: { includeViews: boolean; limit?: number }) {
   return db
     .select({ id: auditLogs.id, at: auditLogs.at, staffName: auditLogs.staffName, action: auditLogs.action, summary: auditLogs.summary })
     .from(auditLogs)
-    .where(sql`${auditLogs.patientId} = ${patientId} ${options.includeViews ? sql`` : sql`and ${auditLogs.action} not in ('patient.view', 'document.view')`}`)
+    .where(sql`${auditLogs.patientId} = ${patientId} ${options.includeViews ? sql`` : sql`and ${auditLogs.action} not in ('patient.view', 'patient.print', 'document.view')`}`)
     .orderBy(sql`${auditLogs.at} desc, ${auditLogs.id} desc`)
     .limit(options.limit ?? 200);
 }
