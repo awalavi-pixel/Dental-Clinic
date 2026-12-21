@@ -100,6 +100,12 @@ export function endOfMonth(date: DateString): DateString {
   return addDays(addMonths(startOfMonth(date), 1), -1);
 }
 
+/** The `count` calendar months ending with the month of `date`, oldest first, as "YYYY-MM". */
+export function lastMonths(date: DateString, count: number): string[] {
+  const first = addMonths(startOfMonth(date), -(count - 1));
+  return Array.from({ length: count }, (_, i) => addMonths(first, i).slice(0, 7));
+}
+
 export function startOfYear(date: DateString): DateString {
   return `${date.slice(0, 4)}-01-01`;
 }
@@ -140,6 +146,7 @@ const dateFormats = {
   day: { weekday: "short", day: "numeric", month: "short" },
   month: { month: "long", year: "numeric" },
   monthShort: { month: "short" },
+  monthYear: { month: "short", year: "numeric" },
   weekday: { weekday: "short" },
 } as const satisfies Record<string, Intl.DateTimeFormatOptions>;
 

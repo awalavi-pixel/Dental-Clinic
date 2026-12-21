@@ -47,3 +47,11 @@ export function describeDevice(userAgent: string | null): string {
               : null;
   return system ? `${browser} on ${system}` : browser;
 }
+
+const HONORIFIC = /^(dr|prof|mr|mrs|ms|miss)\.?$/i;
+
+/** How the dashboard greets someone: "Dr. Abdullah Arfeen" → "Dr. Abdullah", "Hina Siddiqui" → "Hina". */
+export function greetingName(fullName: string): string {
+  const words = fullName.trim().split(/\s+/);
+  return HONORIFIC.test(words[0]) && words.length > 1 ? `${words[0]} ${words[1]}` : words[0];
+}

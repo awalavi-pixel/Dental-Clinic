@@ -13,10 +13,10 @@ import {
   treatmentRecords,
   visits,
 } from "@/lib/db/schema";
-import type { Permission } from "@/lib/permissions";
+import { ROLE_LABELS, type Permission } from "@/lib/permissions";
 import type { SearchResponse, SearchResult } from "@/lib/search-types";
 import { endOfMonth, formatDate, formatDateTime, isDateString, rangeToUtc, toZoned } from "@/lib/dates";
-import { formatMoney } from "@/lib/money";
+import { formatMoney, formatQuantity } from "@/lib/money";
 import { expenseCategoryLabels } from "@/lib/labels";
 
 export function escapeLike(value: string): string {
@@ -132,7 +132,7 @@ export function patientTextCondition(q: string, ctx: PatientSearchContext): SQL 
   return or(...conditions)!;
 }
 
-type Ctx = { permissions: Permission[]; timeZone: string; today: string };
+type Ctx = { permissions: Permission[]; timeZone: string; today: string; currency: string };
 
 export async function searchEverything(rawQuery: string, ctx: Ctx): Promise<SearchResponse> {
   const q = rawQuery.trim().replace(/\s+/g, " ").slice(0, 100);
@@ -260,7 +260,7 @@ export async function searchEverything(rawQuery: string, ctx: Ctx): Promise<Sear
         title: `${t.name}`,
         subtitle: `${t.patientName} · ${t.code}`,
         meta: formatDate(t.on),
-        href: `/patients/${t.patientId}?tab=history`,
+        href: `/patients/${t.patientId}?tab=visits`,
       });
     }
   }
@@ -285,7 +285,7 @@ export async function searchEverything(rawQuery: string, ctx: Ctx): Promise<Sear
         id: i.id,
         group: "Invoices",
         title: `${i.number} · ${i.name}`,
-        subtitle: Number(i.balance) > 0 ? `Outstanding ${formatMoney(i.balance)}` : `Total ${formatMoney(i.total)}`,
+        subtitle: Number(i.balance) > 0 ? `Outstanding ${formatMoney(i.balance, ctx.currency)}` : `Total ${formatMoney(i.total, ctx.currency)}`,
         href: `/billing/invoices/${i.id}`,
       });
     }
@@ -301,7 +301,7 @@ export async function searchEverything(rawQuery: string, ctx: Ctx): Promise<Sear
       results.push({
         id: p.id,
         group: "Payments",
-        title: `${p.receipt} · ${formatMoney(p.amount)}`,
+        title: `${p.receipt} · ${formatMoney(p.amount, ctx.currency)}`,
         subtitle: `${p.name}${p.reference ? ` · Ref ${p.reference}` : ""}`,
         meta: formatDate(toZoned(p.paidAt, ctx.timeZone).date),
         href: `/billing/invoices/${p.invoiceId}`,
@@ -338,7 +338,7 @@ export async function searchEverything(rawQuery: string, ctx: Ctx): Promise<Sear
       .where(and(isNull(staff.deletedAt), or(ilike(staff.fullName, like), ilike(staff.email, like), ilike(staff.phone, like))))
       .limit(4);
     for (const s of rows) {
-      results.push({ id: s.id, group: "Staff", title: s.name, subtitle: s.designation ?? s.role, href: `/staff/${s.id}` });
+      results.push({ id: s.id, group: "Staff", title: s.name, subtitle: s.designation ?? ROLE_LABELS[s.role], href: `/staff/${s.id}` });
       if (can("patients.view")) {
         results.push({ id: `pts-of-${s.id}`, group: "Patients", title: `Patients assigned to ${s.name}`, href: `/patients?dentist=${s.id}` });
       }
@@ -353,7 +353,7 @@ export async function searchEverything(rawQuery: string, ctx: Ctx): Promise<Sear
       .where(or(ilike(inventory.name, like), ilike(inventory.sku, like), ilike(inventory.category, like)))
       .limit(4);
     for (const i of rows) {
-      results.push({ id: i.id, group: "Inventory", title: i.name, subtitle: `${Number(i.stock)} ${i.unit} in stock${i.sku ? ` · ${i.sku}` : ""}`, href: `/inventory/${i.id}` });
+      results.push({ id: i.id, group: "Inventory", title: i.name, subtitle: `${formatQuantity(i.stock)} ${i.unit} in stock${i.sku ? ` · ${i.sku}` : ""}`, href: `/inventory/${i.id}` });
     }
   }
   if (can("expenses.view")) {
@@ -368,7 +368,7 @@ export async function searchEverything(rawQuery: string, ctx: Ctx): Promise<Sear
         id: e.id,
         group: "Expenses",
         title: e.description,
-        subtitle: `${expenseCategoryLabels[e.category]} · ${formatMoney(e.amount)}`,
+        subtitle: `${expenseCategoryLabels[e.category]} · ${formatMoney(e.amount, ctx.currency)}`,
         meta: formatDate(e.date),
         href: `/expenses?q=${encodeURIComponent(q)}`,
       });

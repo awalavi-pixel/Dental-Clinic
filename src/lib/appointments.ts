@@ -18,3 +18,8 @@ export const TRANSITIONS: Record<AppointmentStatus, AppointmentStatus[]> = {
   cancelled: ["scheduled"],
   no_show: ["scheduled"],
 };
+
+/** Who the clinic expects next today (from a day's appointments in time order): anyone already waiting, else the next booking still to come. */
+export function nextPatient<T extends { status: AppointmentStatus; endsAt: Date }>(appointments: T[], now: Date): T | null {
+  return appointments.find((a) => a.status === "arrived") ?? appointments.find((a) => (a.status === "scheduled" || a.status === "confirmed") && a.endsAt > now) ?? null;
+}

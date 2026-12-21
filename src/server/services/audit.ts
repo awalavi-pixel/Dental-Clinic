@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { and, desc, notLike, sql } from "drizzle-orm";
 import { auditLogs } from "@/lib/db/schema";
 import { db, type DbOrTx } from "@/lib/db";
 
@@ -74,4 +74,23 @@ export async function listPatientTimeline(patientId: string, options: { includeV
     .where(sql`${auditLogs.patientId} = ${patientId} ${options.includeViews ? sql`` : sql`and ${auditLogs.action} not in ('patient.view', 'patient.print', 'document.view')`}`)
     .orderBy(sql`${auditLogs.at} desc, ${auditLogs.id} desc`)
     .limit(options.limit ?? 200);
+}
+
+/** The latest changes made anywhere in the clinic, for the dashboard: sign-ins, file openings and prints are left out. */
+export async function listRecentActivity(limit: number) {
+  return db
+    .select({
+      id: auditLogs.id,
+      at: auditLogs.at,
+      staffName: auditLogs.staffName,
+      action: auditLogs.action,
+      entityType: auditLogs.entityType,
+      entityId: auditLogs.entityId,
+      patientId: auditLogs.patientId,
+      summary: auditLogs.summary,
+    })
+    .from(auditLogs)
+    .where(and(notLike(auditLogs.action, "auth.%"), notLike(auditLogs.action, "%.view"), notLike(auditLogs.action, "%.print")))
+    .orderBy(desc(auditLogs.at), desc(auditLogs.id))
+    .limit(limit);
 }

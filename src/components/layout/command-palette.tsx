@@ -5,10 +5,8 @@ import { Command } from "cmdk";
 import { Dialog as D } from "radix-ui";
 import {
   CalendarClock,
-  CalendarPlus,
   CornerDownLeft,
   CreditCard,
-  FileText,
   LoaderCircle,
   Package,
   Pill,
@@ -16,7 +14,6 @@ import {
   Search,
   Stethoscope,
   UserCog,
-  UserPlus,
   Users,
   Wallet,
   type LucideIcon,
@@ -24,6 +21,7 @@ import {
 import { globalSearch } from "@/server/actions/search";
 import { SEARCH_GROUPS, type SearchGroup, type SearchResponse } from "@/lib/search-types";
 import type { Permission } from "@/lib/permissions";
+import { QUICK_ACTIONS } from "@/lib/quick-actions";
 
 const groupIcons: Record<SearchGroup, LucideIcon> = {
   Patients: Users,
@@ -36,14 +34,6 @@ const groupIcons: Record<SearchGroup, LucideIcon> = {
   Inventory: Package,
   Expenses: Wallet,
 };
-
-const quickActions: { label: string; href: string; icon: LucideIcon; permission: Permission }[] = [
-  { label: "Register patient", href: "/patients/new", icon: UserPlus, permission: "patients.create" },
-  { label: "New appointment", href: "/appointments/new", icon: CalendarPlus, permission: "appointments.manage" },
-  { label: "Record treatment", href: "/treatments/record", icon: Stethoscope, permission: "clinical.write" },
-  { label: "Create invoice", href: "/billing/invoices/new", icon: FileText, permission: "billing.create" },
-  { label: "Collect payment", href: "/billing?tab=outstanding", icon: CreditCard, permission: "payments.record" },
-];
 
 export function CommandPalette({ permissions }: { permissions: Permission[] }) {
   const router = useRouter();
@@ -133,7 +123,7 @@ export function CommandPalette({ permissions }: { permissions: Permission[] }) {
               <Command.List className="max-h-[min(60vh,520px)] overflow-y-auto p-2">
                 {query.trim().length < 2 ? (
                   <Command.Group heading="Quick actions" className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground">
-                    {quickActions
+                    {QUICK_ACTIONS
                       .filter((a) => permissions.includes(a.permission))
                       .map((a) => (
                         <PaletteItem key={a.href} value={a.label} onSelect={() => go(a.href)} icon={a.icon} title={a.label} />

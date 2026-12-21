@@ -121,14 +121,22 @@ export function formatAmount(value: MoneyInput | null | undefined): string {
   return `${sign}${numberFormat(decimals).format(v.abs().toNumber())}`;
 }
 
-/** Compact form for chart axes: "PKR 1.2M", "PKR 450K". */
-export function formatMoneyCompact(value: MoneyInput, currency = "PKR"): string {
+/**
+ * Figures for stat tiles and chart axes: in full under 10,000 ("9,500"), compact from there ("12.5K",
+ * "4.2M"). `always` compacts every value from 1,000 up, so all ticks of an axis that reaches 10,000
+ * share one style.
+ */
+export function formatCompact(value: MoneyInput, options: { always?: boolean } = {}): string {
   const n = money(value).toNumber();
   const abs = Math.abs(n);
-  const fmt = (x: number, s: string) => `${currency} ${Number(x.toFixed(x >= 100 ? 0 : 1))}${s}`;
-  if (abs >= 1_000_000) return fmt(n / 1_000_000, "M");
-  if (abs >= 1_000) return fmt(n / 1_000, "K");
-  return `${currency} ${Math.round(n)}`;
+  const sign = n < 0 ? "−" : "";
+  if (abs < 1_000 || (abs < 10_000 && !options.always)) return `${sign}${numberFormat(0).format(Math.round(abs))}`;
+  for (const [unit, suffix] of [[1_000_000, "M"], [1_000, "K"]] as const) {
+    const x = abs / unit;
+    const rounded = Number(x.toFixed(x >= 100 ? 0 : 1));
+    if (rounded >= 1) return `${sign}${rounded}${suffix}`;
+  }
+  throw new Error(`Cannot compact ${n}`);
 }
 
 export function formatNumber(value: number | string): string {
