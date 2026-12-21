@@ -60,6 +60,17 @@ export function NewFollowUpButton({ patient, context, size = "default" }: { pati
 }
 
 function FollowUpFormDialog({ open, onOpenChange, target, context }: { open: boolean; onOpenChange: (open: boolean) => void; target: Target; context: FollowUpFormContext }) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent size="md">
+        <FollowUpForm target={target} context={context} onDone={() => onOpenChange(false)} />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// Rendered inside DialogContent, which unmounts on close: each opening starts from the saved values, without old errors.
+function FollowUpForm({ target, context, onDone }: { target: Target; context: FollowUpFormContext; onDone: () => void }) {
   const initial = target.kind === "edit" ? target.followUp : null;
   const fixedPatient = target.kind === "create" ? target.patient : null;
   const [patient, setPatient] = useState<PickedPatient | null>(fixedPatient);
@@ -69,107 +80,88 @@ function FollowUpFormDialog({ open, onOpenChange, target, context }: { open: boo
   const [dentistId, setDentistId] = useState(initial?.dentistId ?? "");
   const [treatmentId, setTreatmentId] = useState(initial?.treatmentId ?? "");
   const [notes, setNotes] = useState(initial?.notes ?? "");
-
-  const reset = () => {
-    setPatient(fixedPatient);
-    setReason("");
-    setDueDate("");
-    setPriority("normal");
-    setDentistId("");
-    setTreatmentId("");
-    setNotes("");
-  };
   const form = useSubmit(
     (values: { dueDate: string; reason: string; priority: Priority; notes: string; dentistId: string; treatmentId: string }) =>
       target.kind === "edit" ? updateFollowUpAction(target.followUp.id, values) : createFollowUpAction({ ...values, patientId: patient?.id ?? "" }),
-    {
-      onSuccess: () => {
-        onOpenChange(false);
-        if (target.kind === "create") reset();
-      },
-    },
+    { onSuccess: onDone },
   );
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent size="md">
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            form.submit({ dueDate, reason, priority, notes, dentistId, treatmentId });
-          }}
-        >
-          <DialogHeader>
-            <DialogTitle>{target.kind === "edit" ? "Edit follow-up" : "New follow-up"}</DialogTitle>
-            <DialogDescription>
-              {target.kind === "edit"
-                ? `For ${target.followUp.patientName}.`
-                : "A reminder for the clinic to contact the patient. It appears on the follow-up list from its due date."}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogBody className="space-y-4">
-            {target.kind === "create" && (
-              <Field label="Patient" required error={form.error("patientId")}>
-                <PatientPicker value={patient} onChange={setPatient} disabled={!!fixedPatient} invalid={!!form.error("patientId")} autoFocus={!fixedPatient} />
-              </Field>
-            )}
-            <Field label="Reason" htmlFor="fu-reason" required error={form.error("reason")}>
-              <Input id="fu-reason" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Review after root canal treatment" aria-invalid={!!form.error("reason") || undefined} />
-            </Field>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Due date" htmlFor="fu-due" required error={form.error("dueDate")}>
-                <Input id="fu-due" type="date" min={context.today} value={dueDate} onChange={(e) => setDueDate(e.target.value)} aria-invalid={!!form.error("dueDate") || undefined} />
-              </Field>
-              <Field label="Priority" htmlFor="fu-priority" error={form.error("priority")}>
-                <Select id="fu-priority" value={priority} onChange={(e) => setPriority(e.target.value as Priority)}>
-                  {PRIORITIES.map((p) => (
-                    <option key={p} value={p}>
-                      {priorityMeta[p].label}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-            </div>
-            <div className="-mt-2 flex flex-wrap gap-1.5">
-              {DUE_PRESETS.map((preset) => {
-                const date = preset.date(context.today);
-                return (
-                  <Button key={preset.label} variant="outline" size="xs" className={cn(dueDate === date && "border-brand text-brand")} onClick={() => setDueDate(date)}>
-                    In {preset.label}
-                  </Button>
-                );
-              })}
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Dentist" htmlFor="fu-dentist" error={form.error("dentistId")}>
-                <Select id="fu-dentist" value={dentistId} onChange={(e) => setDentistId(e.target.value)}>
-                  <option value="">Any dentist</option>
-                  {context.dentists.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.fullName}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-              <Field label="Treatment" htmlFor="fu-treatment" hint="Used when booking the visit" error={form.error("treatmentId")}>
-                <TreatmentSelect id="fu-treatment" treatments={context.treatments} value={treatmentId} onChange={setTreatmentId} />
-              </Field>
-            </div>
-            <Field label="Notes" htmlFor="fu-notes" error={form.error("notes")}>
-              <Textarea id="fu-notes" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Optional, for the person who calls" />
-            </Field>
-          </DialogBody>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => onOpenChange(false)}>
-              Close
-            </Button>
-            <SubmitButton variant="brand" pending={form.pending}>
-              {target.kind === "edit" ? "Save changes" : "Schedule follow-up"}
-            </SubmitButton>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        form.submit({ dueDate, reason, priority, notes, dentistId, treatmentId });
+      }}
+    >
+      <DialogHeader>
+        <DialogTitle>{target.kind === "edit" ? "Edit follow-up" : "New follow-up"}</DialogTitle>
+        <DialogDescription>
+          {target.kind === "edit"
+            ? `For ${target.followUp.patientName}.`
+            : "A reminder for the clinic to contact the patient. It appears on the follow-up list from its due date."}
+        </DialogDescription>
+      </DialogHeader>
+      <DialogBody className="space-y-4">
+        {target.kind === "create" && (
+          <Field label="Patient" required error={form.error("patientId")}>
+            <PatientPicker value={patient} onChange={setPatient} disabled={!!fixedPatient} invalid={!!form.error("patientId")} autoFocus={!fixedPatient} />
+          </Field>
+        )}
+        <Field label="Reason" htmlFor="fu-reason" required error={form.error("reason")}>
+          <Input id="fu-reason" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Review after root canal treatment" aria-invalid={!!form.error("reason") || undefined} />
+        </Field>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Due date" htmlFor="fu-due" required error={form.error("dueDate")}>
+            <Input id="fu-due" type="date" min={context.today} value={dueDate} onChange={(e) => setDueDate(e.target.value)} aria-invalid={!!form.error("dueDate") || undefined} />
+          </Field>
+          <Field label="Priority" htmlFor="fu-priority" error={form.error("priority")}>
+            <Select id="fu-priority" value={priority} onChange={(e) => setPriority(e.target.value as Priority)}>
+              {PRIORITIES.map((p) => (
+                <option key={p} value={p}>
+                  {priorityMeta[p].label}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        </div>
+        <div className="-mt-2 flex flex-wrap gap-1.5">
+          {DUE_PRESETS.map((preset) => {
+            const date = preset.date(context.today);
+            return (
+              <Button key={preset.label} variant="outline" size="xs" className={cn(dueDate === date && "border-brand text-brand")} onClick={() => setDueDate(date)}>
+                In {preset.label}
+              </Button>
+            );
+          })}
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Dentist" htmlFor="fu-dentist" error={form.error("dentistId")}>
+            <Select id="fu-dentist" value={dentistId} onChange={(e) => setDentistId(e.target.value)}>
+              <option value="">Any dentist</option>
+              {context.dentists.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.fullName}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Treatment" htmlFor="fu-treatment" hint="Used when booking the visit" error={form.error("treatmentId")}>
+            <TreatmentSelect id="fu-treatment" treatments={context.treatments} value={treatmentId} onChange={setTreatmentId} />
+          </Field>
+        </div>
+        <Field label="Notes" htmlFor="fu-notes" error={form.error("notes")}>
+          <Textarea id="fu-notes" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Optional, for the person who calls" />
+        </Field>
+      </DialogBody>
+      <DialogFooter>
+        <Button variant="outline" onClick={onDone}>
+          Close
+        </Button>
+        <SubmitButton variant="brand" pending={form.pending}>
+          {target.kind === "edit" ? "Save changes" : "Schedule follow-up"}
+        </SubmitButton>
+      </DialogFooter>
+    </form>
   );
 }
 
@@ -270,7 +262,7 @@ export function FollowUpRowActions({
           onClose={close}
         />
       </Dialog>
-      <FollowUpFormDialog key={dialog === "edit" ? "editing" : "idle"} open={dialog === "edit"} onOpenChange={openChange("edit")} target={{ kind: "edit", followUp }} context={context} />
+      <FollowUpFormDialog open={dialog === "edit"} onOpenChange={openChange("edit")} target={{ kind: "edit", followUp }} context={context} />
     </div>
   );
 }

@@ -1,12 +1,13 @@
 "use client";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { CalendarClock, CheckCheck, CircleCheck, DoorOpen, Ellipsis, RotateCcw, Stethoscope, UserX, X, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Checkbox, Input, Select, Textarea } from "@/components/ui/input";
+import { Checkbox, Input, Select } from "@/components/ui/input";
 import { Field, SubmitButton, useAction, useActionForm } from "@/components/form";
 import { Alert } from "@/components/alert";
+import { ReasonDialogContent } from "@/components/reason-dialog";
 import { SlotPicker } from "@/components/slot-picker";
 import { TRANSITIONS, type AppointmentStatus } from "@/lib/appointments";
 import { APPOINTMENT_DURATIONS } from "@/lib/labels";
@@ -121,142 +122,138 @@ export function AppointmentRowMenu({ appointment }: { appointment: Props["appoin
 }
 
 function CancelDialog({ appointmentId, open, onOpenChange }: { appointmentId: string; open: boolean; onOpenChange: (open: boolean) => void }) {
-  const [reason, setReason] = useState("");
-  const status = useAction(changeAppointmentStatusAction, { onSuccess: () => onOpenChange(false) });
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent size="sm">
-        <DialogHeader>
-          <DialogTitle>Cancel appointment</DialogTitle>
-          <DialogDescription>The time becomes free for other bookings and pending reminders are stopped.</DialogDescription>
-        </DialogHeader>
-        <DialogBody>
-          <Field label="Reason" htmlFor="cancel-reason" required>
-            <Textarea id="cancel-reason" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Patient asked to cancel by phone" autoFocus />
-          </Field>
-        </DialogBody>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Keep appointment
-          </Button>
-          <Button variant="destructive" disabled={!reason.trim() || status.pending} onClick={() => status.execute(appointmentId, "cancelled", reason)}>
-            Cancel appointment
-          </Button>
-        </DialogFooter>
-      </DialogContent>
+      <ReasonDialogContent
+        title="Cancel appointment"
+        description="The time becomes free for other bookings and pending reminders are stopped."
+        confirmLabel="Cancel appointment"
+        placeholder="e.g. Patient asked to cancel by phone"
+        action={(reason) => changeAppointmentStatusAction(appointmentId, "cancelled", reason)}
+        onClose={() => onOpenChange(false)}
+      />
     </Dialog>
   );
 }
 
 function RescheduleDialog({ appointment, context }: { appointment: Props["appointment"]; context: RescheduleContext }) {
-  const [open, onOpenChange] = useState(false);
-  const [dentistId, setDentistId] = useState(appointment.dentistId);
-  const [date, setDate] = useState(appointment.date < context.today ? context.today : appointment.date);
-  const [time, setTime] = useState(appointment.time);
-  const [duration, setDuration] = useState(appointment.durationMinutes);
-  const [busy, setBusy] = useState<BusySlot[] | null>(null);
-  const [loading, startLoading] = useTransition();
-  const form = useActionForm(rescheduleAppointmentAction.bind(null, appointment.id), { onSuccess: () => onOpenChange(false) });
-
-  const load = (d: string, day: string) => startLoading(async () => setBusy(await busySlots(d, day, appointment.id)));
-  const durations = APPOINTMENT_DURATIONS.includes(duration) ? APPOINTMENT_DURATIONS : [...APPOINTMENT_DURATIONS, duration].sort((a, b) => a - b);
-
+  const [open, setOpen] = useState(false);
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        if (next) load(dentistId, date);
-        onOpenChange(next);
-      }}
-    >
+    <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button variant="outline" size="sm">
           <CalendarClock /> Reschedule
         </Button>
       </DialogTrigger>
       <DialogContent size="lg">
-        <form onSubmit={form.onSubmit}>
-          <DialogHeader>
-            <DialogTitle>Reschedule appointment</DialogTitle>
-            <DialogDescription>Reminders are rescheduled automatically. A confirmed appointment returns to “scheduled”.</DialogDescription>
-          </DialogHeader>
-          <DialogBody className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-4">
-              <Field label="Dentist" htmlFor="rs-dentist" className="sm:col-span-2" error={form.error("dentistId")}>
-                <Select
-                  id="rs-dentist"
-                  name="dentistId"
-                  value={dentistId}
-                  onChange={(e) => {
-                    setDentistId(e.target.value);
-                    load(e.target.value, date);
-                  }}
-                >
-                  {context.dentists.map((d) => (
-                    <option key={d.id} value={d.id} disabled={!d.accepting}>
-                      {d.fullName}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-              <Field label="Date" htmlFor="rs-date" error={form.error("date")}>
-                <Input
-                  id="rs-date"
-                  name="date"
-                  type="date"
-                  min={context.today}
-                  value={date}
-                  onChange={(e) => {
-                    setDate(e.target.value);
-                    setTime("");
-                    if (e.target.value) load(dentistId, e.target.value);
-                  }}
-                />
-              </Field>
-              <Field label="Duration" htmlFor="rs-duration" error={form.error("durationMinutes")}>
-                <Select id="rs-duration" name="durationMinutes" value={duration} onChange={(e) => setDuration(Number(e.target.value))}>
-                  {durations.map((m) => (
-                    <option key={m} value={m}>
-                      {formatDuration(m)}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-            </div>
-            <Field label="Time" htmlFor="rs-time" error={form.error("time")}>
-              <Input id="rs-time" name="time" type="time" step={300} value={time} onChange={(e) => setTime(e.target.value)} className="w-40" />
-            </Field>
-            {date && (
-              <SlotPicker
-                opening={context.hours.opening}
-                closing={context.hours.closing}
-                step={context.hours.step}
-                duration={duration}
-                busy={busy ?? []}
-                value={time}
-                onChange={setTime}
-                earliest={date === context.today ? context.nowMinutes : undefined}
-                loading={loading || busy === null}
-              />
-            )}
-            {form.failureData?.outsideHours && (
-              <Alert variant="warning" title="Outside clinic hours">
-                <label className="mt-1 flex items-center gap-2">
-                  <Checkbox name="allowOutsideHours" /> Reschedule to this time anyway
-                </label>
-              </Alert>
-            )}
-          </DialogBody>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => onOpenChange(false)}>
-              Close
-            </Button>
-            <SubmitButton pending={form.pending} disabled={!time}>
-              Save new time
-            </SubmitButton>
-          </DialogFooter>
-        </form>
+        <RescheduleForm appointment={appointment} context={context} onDone={() => setOpen(false)} />
       </DialogContent>
     </Dialog>
+  );
+}
+
+// Rendered inside DialogContent, which unmounts on close: each opening starts from the appointment's current time, without old errors.
+function RescheduleForm({ appointment, context, onDone }: { appointment: Props["appointment"]; context: RescheduleContext; onDone: () => void }) {
+  const [dentistId, setDentistId] = useState(appointment.dentistId);
+  const [date, setDate] = useState(appointment.date < context.today ? context.today : appointment.date);
+  const [time, setTime] = useState(appointment.time);
+  const [duration, setDuration] = useState(appointment.durationMinutes);
+  const [busy, setBusy] = useState<BusySlot[] | null>(null);
+  const [loading, startLoading] = useTransition();
+  const form = useActionForm(rescheduleAppointmentAction.bind(null, appointment.id), { onSuccess: onDone });
+
+  // The busy slots follow the chosen dentist and day; an answer for an earlier choice is dropped.
+  useEffect(() => {
+    if (!date) return;
+    let current = true;
+    startLoading(async () => {
+      const slots = await busySlots(dentistId, date, appointment.id);
+      if (current) setBusy(slots);
+    });
+    return () => {
+      current = false;
+    };
+  }, [dentistId, date, appointment.id]);
+
+  const durations = APPOINTMENT_DURATIONS.includes(duration) ? APPOINTMENT_DURATIONS : [...APPOINTMENT_DURATIONS, duration].sort((a, b) => a - b);
+
+  return (
+    <form onSubmit={form.onSubmit}>
+      <DialogHeader>
+        <DialogTitle>Reschedule appointment</DialogTitle>
+        <DialogDescription>Reminders are rescheduled automatically. A confirmed appointment returns to “scheduled”.</DialogDescription>
+      </DialogHeader>
+      <DialogBody className="space-y-4">
+        <div className="grid gap-4 sm:grid-cols-4">
+          <Field label="Dentist" htmlFor="rs-dentist" className="sm:col-span-2" error={form.error("dentistId")}>
+            <Select
+              id="rs-dentist"
+              name="dentistId"
+              value={dentistId}
+              onChange={(e) => setDentistId(e.target.value)}
+            >
+              {context.dentists.map((d) => (
+                <option key={d.id} value={d.id} disabled={!d.accepting}>
+                  {d.fullName}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Date" htmlFor="rs-date" error={form.error("date")}>
+            <Input
+              id="rs-date"
+              name="date"
+              type="date"
+              min={context.today}
+              value={date}
+              onChange={(e) => {
+                setDate(e.target.value);
+                setTime("");
+              }}
+            />
+          </Field>
+          <Field label="Duration" htmlFor="rs-duration" error={form.error("durationMinutes")}>
+            <Select id="rs-duration" name="durationMinutes" value={duration} onChange={(e) => setDuration(Number(e.target.value))}>
+              {durations.map((m) => (
+                <option key={m} value={m}>
+                  {formatDuration(m)}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        </div>
+        <Field label="Time" htmlFor="rs-time" error={form.error("time")}>
+          <Input id="rs-time" name="time" type="time" step={300} value={time} onChange={(e) => setTime(e.target.value)} className="w-40" />
+        </Field>
+        {date && (
+          <SlotPicker
+            opening={context.hours.opening}
+            closing={context.hours.closing}
+            step={context.hours.step}
+            duration={duration}
+            busy={busy ?? []}
+            value={time}
+            onChange={setTime}
+            earliest={date === context.today ? context.nowMinutes : undefined}
+            loading={loading || busy === null}
+          />
+        )}
+        {form.failureData?.outsideHours && (
+          <Alert variant="warning" title="Outside clinic hours">
+            <label className="mt-1 flex items-center gap-2">
+              <Checkbox name="allowOutsideHours" /> Reschedule to this time anyway
+            </label>
+          </Alert>
+        )}
+      </DialogBody>
+      <DialogFooter>
+        <Button variant="outline" onClick={onDone}>
+          Close
+        </Button>
+        <SubmitButton pending={form.pending} disabled={!time}>
+          Save new time
+        </SubmitButton>
+      </DialogFooter>
+    </form>
   );
 }

@@ -31,16 +31,20 @@ export function ReasonDialog({ children, ...props }: ReasonProps & { children: R
 }
 
 /** The dialog itself, for a `<Dialog>` the caller controls (e.g. one opened from a menu item). */
-export function ReasonDialogContent({ title, description, confirmLabel, label = "Reason", destructive = true, placeholder, action, onClose }: ReasonProps & { onClose: () => void }) {
-  const [reason, setReason] = useState("");
-  const run = useAction(action, {
-    onSuccess: () => {
-      onClose();
-      setReason("");
-    },
-  });
+export function ReasonDialogContent(props: ReasonProps & { onClose: () => void }) {
   return (
     <DialogContent size="sm">
+      <ReasonForm {...props} />
+    </DialogContent>
+  );
+}
+
+// Rendered inside DialogContent, which unmounts on close: each opening starts with an empty note.
+function ReasonForm({ title, description, confirmLabel, label = "Reason", destructive = true, placeholder, action, onClose }: ReasonProps & { onClose: () => void }) {
+  const [reason, setReason] = useState("");
+  const run = useAction(action, { onSuccess: onClose });
+  return (
+    <>
       <DialogHeader>
         <DialogTitle>{title}</DialogTitle>
         <DialogDescription>{description}</DialogDescription>
@@ -52,12 +56,12 @@ export function ReasonDialogContent({ title, description, confirmLabel, label = 
       </DialogBody>
       <DialogFooter>
         <Button variant="outline" onClick={onClose}>
-          Cancel
+          Close
         </Button>
         <Button variant={destructive ? "destructive" : "brand"} disabled={!reason.trim() || run.pending} onClick={() => run.execute(reason.trim())}>
           {confirmLabel}
         </Button>
       </DialogFooter>
-    </DialogContent>
+    </>
   );
 }

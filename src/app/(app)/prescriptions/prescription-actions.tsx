@@ -26,16 +26,11 @@ export function CancelPrescriptionButton({ id, rxNumber }: { id: string; rxNumbe
   );
 }
 
+type TemplateContent = Omit<TemplateFormInput, "name">;
+
 /** Saves the prescription's medicines, diagnosis and advice as a template under a new name. */
-export function SaveAsTemplateButton({ content }: { content: Omit<TemplateFormInput, "name"> }) {
+export function SaveAsTemplateButton({ content }: { content: TemplateContent }) {
   const [open, setOpen] = useState(false);
-  const [name, setName] = useState("");
-  const form = useSubmit(saveAsTemplateAction, {
-    onSuccess: () => {
-      setOpen(false);
-      setName("");
-    },
-  });
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
@@ -44,32 +39,41 @@ export function SaveAsTemplateButton({ content }: { content: Omit<TemplateFormIn
         </Button>
       </DialogTrigger>
       <DialogContent size="sm">
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            form.submit({ ...content, name });
-          }}
-        >
-          <DialogHeader>
-            <DialogTitle>Save as template</DialogTitle>
-            <DialogDescription>The medicines, diagnosis and advice can then be added to new prescriptions in one step.</DialogDescription>
-          </DialogHeader>
-          <DialogBody>
-            <Field label="Template name" htmlFor="template-name" required error={form.error("name")}>
-              <Input id="template-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. After extraction" autoFocus />
-            </Field>
-          </DialogBody>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setOpen(false)}>
-              Close
-            </Button>
-            <SubmitButton variant="brand" pending={form.pending}>
-              Save template
-            </SubmitButton>
-          </DialogFooter>
-        </form>
+        <TemplateNameForm content={content} onDone={() => setOpen(false)} />
       </DialogContent>
     </Dialog>
+  );
+}
+
+// Rendered inside DialogContent, which unmounts on close: each opening starts empty, without old errors.
+function TemplateNameForm({ content, onDone }: { content: TemplateContent; onDone: () => void }) {
+  const [name, setName] = useState("");
+  const form = useSubmit(saveAsTemplateAction, { onSuccess: onDone });
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        form.submit({ ...content, name });
+      }}
+    >
+      <DialogHeader>
+        <DialogTitle>Save as template</DialogTitle>
+        <DialogDescription>The medicines, diagnosis and advice can then be added to new prescriptions in one step.</DialogDescription>
+      </DialogHeader>
+      <DialogBody>
+        <Field label="Template name" htmlFor="template-name" required error={form.error("name")}>
+          <Input id="template-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. After extraction" autoFocus />
+        </Field>
+      </DialogBody>
+      <DialogFooter>
+        <Button variant="outline" onClick={onDone}>
+          Close
+        </Button>
+        <SubmitButton variant="brand" pending={form.pending}>
+          Save template
+        </SubmitButton>
+      </DialogFooter>
+    </form>
   );
 }
 

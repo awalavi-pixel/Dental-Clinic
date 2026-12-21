@@ -25,7 +25,6 @@ export function PatientMenu({
   canMerge: boolean;
 }) {
   const [archiveOpen, setArchiveOpen] = useState(false);
-  const archive = useActionForm(archivePatientAction.bind(null, patientId));
   const restore = useAction(restorePatientAction);
 
   return (
@@ -68,30 +67,38 @@ export function PatientMenu({
 
       <Dialog open={archiveOpen} onOpenChange={setArchiveOpen}>
         <DialogContent size="sm">
-          <form onSubmit={archive.onSubmit}>
-            <DialogHeader>
-              <DialogTitle>Archive {patientName}?</DialogTitle>
-              <DialogDescription>
-                The file is hidden from searches and lists but nothing is deleted — visits, invoices and payments stay in the records and reports. It can
-                be restored at any time.
-              </DialogDescription>
-            </DialogHeader>
-            <DialogBody>
-              <Field label="Reason" htmlFor="archive-reason" required error={archive.error("reason")}>
-                <Textarea id="archive-reason" name="reason" rows={3} placeholder="e.g. Duplicate registration, moved abroad" autoFocus />
-              </Field>
-            </DialogBody>
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setArchiveOpen(false)}>
-                Cancel
-              </Button>
-              <SubmitButton variant="destructive" pending={archive.pending}>
-                Archive patient
-              </SubmitButton>
-            </DialogFooter>
-          </form>
+          <ArchiveForm patientId={patientId} patientName={patientName} onCancel={() => setArchiveOpen(false)} />
         </DialogContent>
       </Dialog>
     </>
+  );
+}
+
+// Rendered inside DialogContent, which unmounts on close: each opening starts empty, without old errors. Archiving redirects to the archived list.
+function ArchiveForm({ patientId, patientName, onCancel }: { patientId: string; patientName: string; onCancel: () => void }) {
+  const archive = useActionForm(archivePatientAction.bind(null, patientId));
+  return (
+    <form onSubmit={archive.onSubmit}>
+      <DialogHeader>
+        <DialogTitle>Archive {patientName}?</DialogTitle>
+        <DialogDescription>
+          The file is hidden from searches and lists but nothing is deleted — visits, invoices and payments stay in the records and reports. It can be
+          restored at any time.
+        </DialogDescription>
+      </DialogHeader>
+      <DialogBody>
+        <Field label="Reason" htmlFor="archive-reason" required error={archive.error("reason")}>
+          <Textarea id="archive-reason" name="reason" rows={3} placeholder="e.g. Duplicate registration, moved abroad" autoFocus />
+        </Field>
+      </DialogBody>
+      <DialogFooter>
+        <Button variant="outline" onClick={onCancel}>
+          Cancel
+        </Button>
+        <SubmitButton variant="destructive" pending={archive.pending}>
+          Archive patient
+        </SubmitButton>
+      </DialogFooter>
+    </form>
   );
 }
