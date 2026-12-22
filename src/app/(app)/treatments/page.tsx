@@ -74,8 +74,12 @@ export default async function TreatmentsPage({ searchParams }: PageProps<"/treat
       </div>
 
       <Card className="overflow-hidden">
-        <div className="flex flex-col gap-2 border-b border-border p-4 lg:flex-row lg:items-center">
-          <SearchParamInput placeholder="Patient or treatment" className="lg:max-w-xs" />
+        <div className="flex flex-col gap-2 border-b border-border p-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <SearchParamInput placeholder="Patient or treatment" />
+            <DateParam name="from" label="From" applied={period.from} />
+            <DateParam name="to" label="to" applied={period.to} />
+          </div>
           <div className="flex flex-wrap items-center gap-2">
             <SelectParam name="treatment" placeholder="All treatments" options={treatments.map((t) => ({ value: t.id, label: t.name }))} />
             <SelectParam name="dentist" placeholder="All dentists" options={dentists.map((d) => ({ value: d.id, label: d.fullName }))} />
@@ -88,8 +92,6 @@ export default async function TreatmentsPage({ searchParams }: PageProps<"/treat
               ]}
             />
             {billing && <SelectParam name="invoice" placeholder="Invoiced or not" options={[{ value: "none", label: "Not invoiced yet" }]} />}
-            <DateParam name="from" label="From" applied={period.from} />
-            <DateParam name="to" label="to" applied={period.to} />
             <ClearFilters keys={["q", "treatment", "dentist", "status", "invoice", "from", "to"]} />
           </div>
         </div>

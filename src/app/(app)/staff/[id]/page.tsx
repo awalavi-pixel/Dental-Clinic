@@ -79,7 +79,7 @@ export default async function StaffProfilePage({ params }: PageProps<"/staff/[id
             </Button>
           )}
         </div>
-        <dl className="grid grid-cols-1 gap-px border-t border-border bg-border sm:grid-cols-3 [&>div]:bg-card [&>div]:px-5 [&>div]:py-4 sm:[&>div]:px-6">
+        <dl className="grid grid-cols-1 gap-px overflow-hidden rounded-b-2xl border-t border-border bg-border sm:grid-cols-3 [&>div]:bg-card [&>div]:px-5 [&>div]:py-4 sm:[&>div]:px-6">
           <Detail label="Phone" value={member.phone} />
           <Detail label="Email" value={member.email} />
           <Detail label="Joined" value={member.joiningDate ? formatDate(member.joiningDate) : null} />

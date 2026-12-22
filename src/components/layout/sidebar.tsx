@@ -43,7 +43,8 @@ export function SidebarContent({ clinicName, logo, permissions, badges, hours, i
                   onClick={onNavigate}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "group relative flex h-10 items-center gap-3 rounded-xl px-3 text-[13.5px] font-medium text-sidebar-foreground transition-colors hover:bg-sidebar-active/70 hover:text-sidebar-active-foreground",
+                    // Lower rows in the window of a small laptop, so that the last pages of the menu need no scrolling.
+                    "group relative flex h-10 items-center gap-3 rounded-xl px-3 text-[13.5px] font-medium text-sidebar-foreground transition-colors hover:bg-sidebar-active/70 hover:text-sidebar-active-foreground lg:[@media(max-height:740px)]:h-[34px]",
                     active &&
                       "bg-sidebar-active text-sidebar-active-foreground shadow-[inset_0_0_0_1px_var(--sidebar-border)] before:absolute before:left-0 before:top-2 before:bottom-2 before:w-[3px] before:rounded-full before:bg-brand",
                   )}
@@ -61,7 +62,8 @@ export function SidebarContent({ clinicName, logo, permissions, badges, hours, i
           })}
         </ul>
       </nav>
-      <div className="shrink-0 p-4">
+      {/* Only where the whole menu fits above it. */}
+      <div className="hidden shrink-0 p-4 [@media(min-height:910px)]:block">
         <div className="relative overflow-hidden rounded-2xl border border-sidebar-border bg-gradient-to-br from-[#12325a] via-[#0f2747] to-[#0b1a30] p-4 text-white">
           <svg viewBox="0 0 120 120" className="pointer-events-none absolute -right-6 -top-6 size-28 text-white/[0.07]" aria-hidden>
             <path

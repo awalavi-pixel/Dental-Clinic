@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { Sidebar } from "@/components/layout/sidebar";
 import { MobileNav } from "@/components/layout/mobile-nav";
 import { CommandPalette } from "@/components/layout/command-palette";
+import { ConnectionStatus } from "@/components/layout/connection-status";
 import { LoadingBar } from "@/components/layout/loading-bar";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { NotificationBell } from "@/components/layout/notification-bell";
@@ -52,10 +53,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </header>
         <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">{children}</main>
         <footer className="no-print flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-3 text-xs text-muted-foreground sm:px-6 lg:px-8">
-          <span className="inline-flex items-center gap-2">
-            <span className="size-2 rounded-full bg-success shadow-[0_0_0_3px_color-mix(in_srgb,var(--success)_20%,transparent)]" />
-            System online
-          </span>
+          <ConnectionStatus />
           <span>
             © {day.slice(0, 4)} {settings.name}. All rights reserved.
           </span>

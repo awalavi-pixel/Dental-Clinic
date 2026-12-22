@@ -11,10 +11,13 @@ test("without a connection nothing typed is lost, and it can be saved once the c
   const save = page.getByRole("button", { name: "Register patient" });
   await page.goto("/patients/new");
   await fillIn(page, { "Full name": patient.name, Phone: patient.phone });
+  await expect(page.getByText("System online")).toBeVisible();
   await context.setOffline(true);
+  await expect(page.getByText("No connection. Nothing can be saved")).toBeVisible();
   await save.click();
   await expect(page.getByText(UNREACHABLE)).toBeVisible();
   await context.setOffline(false);
+  await expect(page.getByText("System online")).toBeVisible();
   await save.click();
   await expect(page.getByRole("heading", { level: 1, name: patient.name })).toBeVisible();
 });
