@@ -31,7 +31,7 @@ export const IMAGE_ACCEPT = Object.keys(UPLOAD_TYPES).filter(isImage).join(",");
 export const UPLOAD_TYPES_TEXT = "a JPEG, PNG or WebP image, or a PDF";
 export const IMAGE_TYPES_TEXT = "a JPEG, PNG or WebP image";
 
-function startsWith(head: Uint8Array, bytes: number[], offset = 0): boolean {
+export function startsWith(head: Uint8Array, bytes: number[], offset = 0): boolean {
   return bytes.every((byte, i) => head[offset + i] === byte);
 }
 

@@ -6,7 +6,7 @@ describe("dates typed into the search box", () => {
     expect(parseMonth(text)).toEqual({ from: "2026-12-01", to: "2026-12-31", label: "December 2026" });
   });
 
-  it.each(["22/12/2026", "22-12-2026", "22 Dec 2026", "2026-12-22"])("finds the day in %j, day first", (text) => {
+  it.each(["22/12/2026", "22-12-2026", "22 Dec 2026", "22-Dec-2026", "22 December, 2026", "2026-12-22"])("finds the day in %j, day first", (text) => {
     expect(parseDay(text)).toBe("2026-12-22");
   });
 

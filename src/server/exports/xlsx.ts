@@ -16,7 +16,7 @@ const FORMATS: Record<ColumnKind, string | undefined> = {
   datetime: "yyyy-mm-dd hh:mm",
 };
 
-const HEADER_FILL: ExcelJS.Fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFEAF2FB" } };
+export const HEADER_FILL: ExcelJS.Fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFEAF2FB" } };
 const MAX_WIDTH = 60;
 
 /** Sheet names: at most 31 characters, none of []:*?/\ and no repeats. */

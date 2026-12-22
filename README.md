@@ -18,7 +18,7 @@ The clinic's management system: patients, appointments, treatment records, billi
 
 | Area | |
 |---|---|
-| Patients | Registration with a permanent patient number, medical history, allergy alerts wherever they matter, a warning before someone is registered twice, merging of duplicates, a printable patient file, and a timeline of everything that happened |
+| Patients | Registration with a permanent patient number, medical history, allergy alerts wherever they matter, a warning before someone is registered twice, merging of duplicates, an import of the list the clinic already has, a printable patient file, and a timeline of everything that happened |
 | Appointments | Day, week and month calendar, free times, no double booking, public holidays and dentists' leave, and each visit from check-in to completion |
 | Treatment | Visit notes, an interactive dental chart for adult and primary teeth with its history, treatment plans, prescriptions |
 | Lab work | Crowns, dentures and other work made by a dental laboratory: what is out, what is late, and what is back while the patient has no visit booked, with a slip to send along |
@@ -162,6 +162,7 @@ This starts three containers: the app, a web server that gets and renews the HTT
 6. **Messages.** Read the texts of the WhatsApp messages and change them to the clinic's wording.
 7. **Privacy policy and terms.** Enter the addresses of the two pages in the clinic profile. The app then links to them at the bottom of every page.
 8. **Backups.** Set them up before the first patient is registered, and bring one back as a trial.
+9. **Existing patients.** *Settings → Import patients* takes the clinic's list from Excel or CSV, in the template or with headings of its own. Before anything is saved it shows how it understood every column, which rows have mistakes, and who is registered already; those are left out, so a corrected list can simply be imported again. What somebody owes from before goes in as an invoice with a line such as "Balance from before".
 
 ### Reminders
 
@@ -250,6 +251,7 @@ src/lib/db/schema.ts     the tables
 src/server/services      everything that reads or writes records, with its validation
 src/server/actions       what a form calls: checks the permission and the input, then calls a service
 src/server/pdf           invoices, receipts, prescriptions, lab slips and reports
+src/server/exports       Excel and CSV files of reports and records; src/server/imports reads the clinic's own list
 drizzle                  migrations, including the triggers and constraints written by hand
 scripts                  migrate, seed, demo data, backup, restore
 ```
@@ -291,6 +293,6 @@ Both need `TEST_DATABASE_URL`, a PostgreSQL server where they may create databas
 
 - **Not yet tried with the real services.** WhatsApp, SMS and Supabase were built from their documentation and tested against stand-ins, because they need the clinic's own accounts. Try each with your own phone and a test patient first.
 - Replies that patients send to an automatic message are not shown in the app, so its text should ask them to call.
-- There is no import for an existing list of patients.
+- An imported list says who the patients are. Their earlier visits, treatments and invoices are not part of it.
 - One installation serves one clinic.
 - The printed documents have no letters for scripts other than Latin, Urdu and Pashto. Such letters appear as question marks.

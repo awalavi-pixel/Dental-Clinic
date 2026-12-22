@@ -121,7 +121,7 @@ test("exports and reports follow the role, also when asked for by address", asyn
 });
 
 test("nothing of the clinic opens without signing in", async ({ request }) => {
-  for (const path of ["/", "/patients", "/billing", "/settings/export/download?data=all&format=xlsx", `/documents/${crypto.randomUUID()}`, `/billing/invoices/${crypto.randomUUID()}/pdf`]) {
+  for (const path of ["/", "/patients", "/billing", "/settings/export/download?data=all&format=xlsx", "/settings/import/template", `/documents/${crypto.randomUUID()}`, `/billing/invoices/${crypto.randomUUID()}/pdf`]) {
     const response = await request.get(path, { maxRedirects: 0 });
     expect(response.status(), path).toBe(307);
     expect(response.headers().location, path).toContain("/login");

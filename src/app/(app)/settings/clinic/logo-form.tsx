@@ -1,6 +1,6 @@
 "use client";
 import { ConfirmDialog } from "@/components/confirm-dialog";
-import { DATABASE_STORAGE, FileField } from "@/components/file-field";
+import { NO_STORAGE_NEEDED, FileField } from "@/components/file-field";
 import { Form, FormSection, SubmitButton, useAction, useActionForm } from "@/components/form";
 import { Logo } from "@/components/brand";
 import { Button } from "@/components/ui/button";
@@ -23,7 +23,7 @@ export function LogoForm({ logo, clinicName }: { logo: string | null; clinicName
           what="logos"
           hint="PNG with a transparent or white background looks best. Without a logo the tooth mark is used."
           error={form.error("logo")}
-          storage={DATABASE_STORAGE}
+          storage={NO_STORAGE_NEEDED}
           accept={IMAGE_ACCEPT}
           className="sm:col-span-2"
         />

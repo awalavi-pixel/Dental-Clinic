@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { GitMerge, Plus, SearchX, Users } from "lucide-react";
+import { FileUp, GitMerge, Plus, SearchX, Users } from "lucide-react";
 import { can, getSettings, requireUser } from "@/server/auth";
 import { listDentists, listPatients, PATIENTS_PAGE_SIZE, type PatientListFilters } from "@/server/services/patients";
 import { listTreatmentOptions } from "@/server/services/treatments";
@@ -136,11 +136,20 @@ export default async function PatientsPage({ searchParams }: PageProps<"/patient
               description="Registered patients appear here with their visits, balances and next appointments."
               action={
                 can(user, "patients.create") && (
-                  <Button variant="brand" asChild>
-                    <Link href="/patients/new">
-                      <Plus /> Register the first patient
-                    </Link>
-                  </Button>
+                  <div className="flex flex-wrap justify-center gap-2">
+                    <Button variant="brand" asChild>
+                      <Link href="/patients/new">
+                        <Plus /> Register the first patient
+                      </Link>
+                    </Button>
+                    {can(user, "settings.manage") && (
+                      <Button variant="outline" asChild>
+                        <Link href="/settings/import">
+                          <FileUp /> Import an existing list
+                        </Link>
+                      </Button>
+                    )}
+                  </div>
                 )
               }
             />

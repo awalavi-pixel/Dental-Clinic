@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, not, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { db, type DbOrTx, type Transaction } from "@/lib/db";
@@ -24,7 +25,7 @@ import {
 } from "@/lib/db/schema";
 import { UserError } from "@/lib/action-result";
 import { fieldWords } from "@/lib/audit";
-import { addMonths, ageOn } from "@/lib/dates";
+import { addMonths, ageOn, type DateString } from "@/lib/dates";
 import {
   checkbox,
   optionalCnic,
@@ -195,19 +196,27 @@ export async function insertPatient(
   today: string,
 ): Promise<{ id: string; patientCode: string }> {
   if (input.referredByPatientId) await assertPatientExists(tx, input.referredByPatientId);
-  const [created] = await tx
-    .insert(patients)
-    .values({ ...toRow(input, today), createdById: actor.id })
-    .returning({ id: patients.id, patientCode: patients.patientCode });
-  await tx.insert(patientMedicalHistory).values({ patientId: created.id, ...medical, updatedById: actor.id });
-  await audit(tx, actor, {
-    action: "patient.create",
-    entityType: "patient",
-    entityId: created.id,
-    patientId: created.id,
-    summary: `Registered patient ${input.fullName} (${created.patientCode})`,
-  });
+  const [created] = await insertPatients(tx, actor, [{ input, medical, today }]);
   return created;
+}
+
+/** `today` is the day an age was given on. */
+export type NewPatient = { input: PatientInput; medical: MedicalInput; today: DateString };
+
+/** Registers several patients at once, such as a whole list. */
+export async function insertPatients(tx: Transaction, actor: Actor, entries: NewPatient[]): Promise<{ id: string; patientCode: string }[]> {
+  const rows = entries.map(({ input, medical, today }) => ({ id: randomUUID(), medical, details: toRow(input, today) }));
+  const created = await tx
+    .insert(patients)
+    .values(rows.map(({ id, details }) => ({ id, ...details, createdById: actor.id })))
+    .returning({ id: patients.id, fullName: patients.fullName, patientCode: patients.patientCode });
+  await tx.insert(patientMedicalHistory).values(rows.map(({ id, medical }) => ({ patientId: id, ...medical, updatedById: actor.id })));
+  await audit(
+    tx,
+    actor,
+    ...created.map(({ id, fullName, patientCode }) => ({ action: "patient.create", entityType: "patient" as const, entityId: id, patientId: id, summary: `Registered patient ${fullName} (${patientCode})` })),
+  );
+  return created.map(({ id, patientCode }) => ({ id, patientCode }));
 }
 
 /** Saves a patient's details, and their medical history unless it is null (the form leaves it out for who may not see it). */

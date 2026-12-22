@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Bell, Building2, Clock, Download, FileText, MessageCircle, ReceiptText, ScrollText, ShieldCheck, Stethoscope, TriangleAlert, Users, type LucideIcon } from "lucide-react";
+import { Bell, Building2, Clock, Download, FileText, FileUp, MessageCircle, ReceiptText, ScrollText, ShieldCheck, Stethoscope, TriangleAlert, Users, type LucideIcon } from "lucide-react";
 import { can, getSettings, requireUser } from "@/server/auth";
 import { messagingStatus } from "@/server/messaging";
 import { countUnsentReminders } from "@/server/services/reminders";
@@ -92,6 +92,7 @@ export default async function SettingsPage() {
           show: manage,
         },
         { href: "/settings/audit", icon: ScrollText, title: "Audit log", state: "Who changed, opened and exported what", show: can(user, "audit.view") },
+        { href: "/settings/import", icon: FileUp, title: "Import patients", state: "The clinic's existing list, from Excel or CSV", show: manage },
         { href: "/settings/export", icon: Download, title: "Export data", state: "Records as Excel and CSV files", show: can(user, "data.export") },
       ],
     },

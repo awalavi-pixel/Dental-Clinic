@@ -8,7 +8,7 @@ export type Upload = { bytes: Uint8Array; type: UploadType; name: string; size: 
 export type UploadResult = { ok: true; upload: Upload | null } | { ok: false; error: string };
 
 /** The name as shown to staff: without folders or control characters. */
-function displayName(name: string): string {
+export function displayName(name: string): string {
   const base = name.split(/[\\/]/).pop() ?? "";
   const clean = base.replace(/[\u0000-\u001f\u007f]/g, "").replace(/\s+/g, " ").trim();
   return clean.slice(-120) || "file";

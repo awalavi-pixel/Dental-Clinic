@@ -92,3 +92,48 @@ test("someone new gets their own sign-in, and loses it the moment they leave", a
   });
   await context.close();
 });
+
+test("the clinic's existing patients come in from its own list, and nobody twice", async ({ page }) => {
+  const [mother, son] = [someone("Naheed"), someone("Zohaib")];
+  // The son has no number of his own, and a spreadsheet has dropped the zero of hers.
+  const rows = [
+    "Patient name,Mobile no.,Sex,DOB,Registration date,Allergy,File no.",
+    `${mother.name},${mother.phone.replace(/\D/g, "").slice(1)},F,03/05/1990,02/11/2021,Penicillin,17`,
+    `${son.name},${mother.phone},M,14/08/2015,02/11/2021,,18`,
+    `${mother.name},${mother.phone},F,,,,17`,
+    "Wrong Number,12,M,,,,19",
+  ];
+  const list = (lines: string[]) => ({ name: "patients.csv", mimeType: "text/csv", buffer: Buffer.from(lines.join("\r\n")) });
+
+  await test.step("the list is checked before anything is saved", async () => {
+    await page.goto("/settings");
+    await page.getByRole("link", { name: /^Import patients/ }).click();
+    const template = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Download template" }).click();
+    expect((await template).suggestedFilename()).toBe("patient-list.xlsx");
+    await field(page, "File").setInputFiles(list(rows));
+    await page.getByRole("button", { name: "Check the list" }).click();
+    await expect(page.getByRole("row", { name: /^DOB/ })).toContainText("03/05/1990 → 3 May 1990");
+    await expect(page.getByRole("row", { name: /^File no\./ })).toContainText("Not imported");
+    await expect(page.getByRole("row", { name: /^4 / })).toContainText("Row 2 of this list");
+    await expect(page.getByRole("row", { name: /Wrong Number/ })).toContainText("Phone “12”: Enter a valid phone number.");
+  });
+
+  await test.step("the others are registered", async () => {
+    await page.getByRole("button", { name: "Import 2 patients" }).click();
+    await expect(page.getByText("2 patients are registered")).toBeVisible();
+    await page.goto(`/patients?q=${encodeURIComponent(mother.phone)}`);
+    await expect(page.getByRole("row").filter({ hasText: son.name })).toContainText("2 Nov 2021");
+    await page.getByRole("link", { name: mother.name }).first().click();
+    await expect(page.getByRole("heading", { level: 1, name: mother.name })).toBeVisible();
+    await expect(page.getByText("Penicillin").first()).toBeVisible();
+  });
+
+  await test.step("the corrected list brings in only who was missing", async () => {
+    await page.goto("/settings/import");
+    await field(page, "File").setInputFiles(list([...rows.slice(0, 4), `Right Number,${son.phone},M,,,,19`]));
+    await page.getByRole("button", { name: "Check the list" }).click();
+    await page.getByRole("button", { name: "Import 1 patient", exact: true }).click();
+    await expect(page.getByText("1 patient is registered")).toBeVisible();
+  });
+});

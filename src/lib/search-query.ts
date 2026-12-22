@@ -43,7 +43,7 @@ export function parseMonth(q: string): { from: string; to: string; label: string
   return { from, to: endOfMonth(from), label: formatDate(from, "month") };
 }
 
-/** Recognises "2026-12-20", "20/12/2026" and "20 Dec 2026". */
+/** Recognises "2026-12-20", "20/12/2026", "20 Dec 2026" and "20-Dec-2026". */
 export function parseDay(q: string): string | null {
   const s = q.trim().toLowerCase();
   if (isDateString(s)) return s;
@@ -52,7 +52,7 @@ export function parseDay(q: string): string | null {
     const d = `${dmy[3]}-${dmy[2].padStart(2, "0")}-${dmy[1].padStart(2, "0")}`;
     return isDateString(d) ? d : null;
   }
-  const named = /^(\d{1,2})\s+([a-z]{3,9})\.?\s+(\d{4})$/.exec(s);
+  const named = /^(\d{1,2})[\s-]+([a-z]{3,9})\.?[\s,-]+(\d{4})$/.exec(s);
   if (named) {
     const idx = monthIndex(named[2]);
     if (idx < 0) return null;

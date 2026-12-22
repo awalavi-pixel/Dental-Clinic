@@ -16,18 +16,20 @@ export type AuditEntry = {
   changes?: unknown;
 };
 
-export async function audit(conn: DbOrTx, actor: Actor | null, entry: AuditEntry): Promise<void> {
-  await conn.insert(auditLogs).values({
-    staffId: actor?.id ?? null,
-    staffName: actor?.name ?? "System",
-    action: entry.action,
-    entityType: entry.entityType,
-    entityId: entry.entityId ?? null,
-    patientId: entry.patientId ?? null,
-    summary: entry.summary,
-    changes: entry.changes ?? null,
-    ipAddress: actor?.ip ?? null,
-  });
+export async function audit(conn: DbOrTx, actor: Actor | null, ...entries: AuditEntry[]): Promise<void> {
+  await conn.insert(auditLogs).values(
+    entries.map((entry) => ({
+      staffId: actor?.id ?? null,
+      staffName: actor?.name ?? "System",
+      action: entry.action,
+      entityType: entry.entityType,
+      entityId: entry.entityId ?? null,
+      patientId: entry.patientId ?? null,
+      summary: entry.summary,
+      changes: entry.changes ?? null,
+      ipAddress: actor?.ip ?? null,
+    })),
+  );
 }
 
 /** Field-level before/after for the fields that actually changed. */
