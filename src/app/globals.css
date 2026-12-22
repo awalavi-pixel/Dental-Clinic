@@ -184,6 +184,11 @@
 }
 
 @layer components {
+  /* Below their first breakpoint, grids have one column. By default it grows to its widest content and
+     pushes the page off the side of a phone; this lets it shrink so text can wrap or truncate instead. */
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .skeleton {
     background: linear-gradient(90deg, var(--muted) 0%, color-mix(in srgb, var(--muted) 55%, var(--card)) 50%, var(--muted) 100%);
     background-size: 800px 100%;

@@ -15,6 +15,9 @@ function createDatabase(): { db: Database; pool: Pool } {
     max: Number(process.env.DATABASE_POOL_MAX ?? 10),
     idleTimeoutMillis: 30_000,
   });
+  // When the server drops an idle connection (restart, failover, pooler recycling) the pool discards it and
+  // the next query opens a new one. Without a listener, Node would treat the event as fatal and exit.
+  pool.on("error", (error) => console.error("Lost an idle database connection:", error.message));
   return { db: drizzle(pool, { schema }), pool };
 }
 
