@@ -76,7 +76,7 @@ export async function listPatientTimeline(patientId: string, options: { includeV
     .limit(options.limit ?? 200);
 }
 
-/** The latest changes made anywhere in the clinic, for the dashboard: sign-ins, file openings and prints are left out. */
+/** The latest changes made anywhere in the clinic, for the dashboard: sign-ins, file openings, prints and exports are left out. */
 export async function listRecentActivity(limit: number) {
   return db
     .select({
@@ -90,7 +90,7 @@ export async function listRecentActivity(limit: number) {
       summary: auditLogs.summary,
     })
     .from(auditLogs)
-    .where(and(notLike(auditLogs.action, "auth.%"), notLike(auditLogs.action, "%.view"), notLike(auditLogs.action, "%.print")))
+    .where(and(notLike(auditLogs.action, "auth.%"), notLike(auditLogs.action, "%.view"), notLike(auditLogs.action, "%.print"), notLike(auditLogs.action, "%.export")))
     .orderBy(desc(auditLogs.at), desc(auditLogs.id))
     .limit(limit);
 }

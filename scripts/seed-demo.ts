@@ -19,6 +19,7 @@ import { expenseCategoryLabels, paymentMethodLabels } from "../src/lib/labels";
 import { calculateInvoice, formatMoney, money, paymentState, sum, toDb, type DiscountInput } from "../src/lib/money";
 import { sortTeeth, SURFACE_CONDITIONS, type Surface } from "../src/lib/teeth";
 import { fillTemplate } from "../src/lib/utils";
+import { describeDifference } from "../src/server/services/closing";
 import { loadSettings } from "../src/server/services/settings";
 
 /* ------------------------------------------------------------- randomness */
@@ -284,7 +285,7 @@ async function main() {
         category: weighted([["regular", 86], ["vip", 5], ["corporate", 5], ["staff_family", 2], ["charity", 2]]),
         registrationSource,
         referredByPatientId: referrer?.id ?? null,
-        referredByName: registrationSource === "referral" && !referrer ? "Another patient" : null,
+        referredByName: registrationSource === "referral" && !referrer ? `${pick(chance(0.5) ? MALE : FEMALE)} ${pick(SURNAMES)}` : null,
         assignedDentistId: null,
         dentist: chance(0.6) ? owner : maryam,
         createdById: hina.id,
@@ -719,6 +720,21 @@ async function main() {
     if (m === 7) spend(day(17), "equipment", 95_000, "Curing light and handpieces (demo)", "Demo Dental Supplies");
   }
 
+  // The cash was counted each evening for the past two months; yesterday's count is still to be done.
+  const closings: (typeof schema.dailyClosings.$inferInsert)[] = [];
+  const cashFloat = money(15_000);
+  const closing = minutesOfDay(settings.closingTime);
+  const surprises = new Map<number, [string, string | null]>([[9, ["-500", "Change given from the drawer, not recorded as an expense"]], [23, ["100", "Counted twice; a patient left the change"]], [41, ["-200", "Counted twice; no explanation found"]]]);
+  for (let daysAgo = 60; daysAgo >= 2; daysAgo--) {
+    const day = addDays(today, -daysAgo);
+    const received = payments.filter((p) => p.status !== "void" && p.method === "cash" && toZoned(p.paidAt, tz).date === day).map((p) => p.amount);
+    const paidOut = expenses.filter((e) => e.paymentMethod === "cash" && e.expenseDate === day).map((e) => e.amount);
+    if (!received.length && !paidOut.length) continue;
+    const expected = cashFloat.plus(sum(received)).minus(sum(paidOut));
+    const [difference, notes] = surprises.get(daysAgo) ?? ["0", null];
+    closings.push({ closingDate: day, openingCash: toDb(cashFloat), expectedCash: toDb(expected), countedCash: toDb(expected.plus(difference)), difference: toDb(money(difference)), notes, closedById: kamran.id, closedAt: at(day, closing + 20) });
+  }
+
   const suppliers = ["Demo Dental Supplies", "Sample Medical Traders"].map((name, i) => ({ id: randomUUID(), name, phone: `0300-000002${i}`, address: "Karachi", createdAt: at(joined, 740) }));
   const stockItems: (typeof schema.inventory.$inferInsert)[] = [];
   const movements: (typeof schema.inventoryMovements.$inferInsert)[] = [];
@@ -805,6 +821,7 @@ async function main() {
     );
     await insertAll(tx, schema.communications, messages);
     await insertAll(tx, schema.expenses, expenses);
+    await insertAll(tx, schema.dailyClosings, closings);
     await insertAll(tx, schema.suppliers, suppliers);
     await insertAll(tx, schema.inventory, stockItems);
     await insertAll(tx, schema.inventoryMovements, movements);
@@ -833,6 +850,9 @@ async function main() {
       ...payments.filter((p) => p.status === "void").map((p) => entry(p.voidedAt!, owner, "payment.void", "payment", p.id, p.patientId, `Voided receipt ${receiptNumbers.get(p.id)} of ${formatMoney(p.amount, currency)} on ${invoiceNumbers.get(p.invoiceId)} — ${p.voidReason}`)),
       ...prescriptions.map((p) => entry(p.at, by(p.dentistId), "prescription.create", "prescription", p.id, p.patientId, `Issued prescription ${rxNumbers.get(p.id)} to ${label(p.patientId)}: Sample tablet A, Sample mouthwash B`)),
       ...expenses.map((e) => entry(e.createdAt!, kamran, "expense.create", "expense", e.id, null, `Recorded an expense: ${expenseCategoryLabels[e.category]}, ${formatMoney(e.amount, currency)} on ${formatDate(e.expenseDate)}: ${e.description}`)),
+      ...closings.map((c) =>
+        entry(c.closedAt!, kamran, "closing.close", "closing", c.closingDate, null, `Closed ${formatDate(c.closingDate)}: counted ${formatMoney(c.countedCash, currency)} in cash, ${describeDifference(c.difference, currency)}`),
+      ),
     ];
     await insertAll(tx, schema.auditLogs, log.sort((a, b) => a.at!.getTime() - b.at!.getTime()));
   });

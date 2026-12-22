@@ -14,7 +14,7 @@ import { EmptyState } from "@/components/empty-state";
 import { Pagination } from "@/components/pagination";
 import { SortableTH, Table, TBody, TD, TH, THead, TR } from "@/components/table";
 import { ClearFilters, DateParam, SearchParamInput, SelectParam } from "@/components/url-filters";
-import { formatDate, formatDateTime, today } from "@/lib/dates";
+import { addMonths, formatDate, formatDateTime, today } from "@/lib/dates";
 import { formatMoney, money } from "@/lib/money";
 import { genderLabels, patientCategoryLabels } from "@/lib/labels";
 import { flatParams, readDate, readEnum, readPage, readParam, readUuid } from "@/lib/search-params";
@@ -44,7 +44,7 @@ export default async function PatientsPage({ searchParams }: PageProps<"/patient
     page: readPage(sp),
   };
   const now = today(settings.timezone);
-  const [{ rows, total, page }, dentists, treatmentOptions] = await Promise.all([listPatients(filters, { today: now, timeZone: settings.timezone }), listDentists(), listTreatmentOptions()]);
+  const [{ rows, total, page }, dentists, treatmentOptions] = await Promise.all([listPatients(filters, { today: now, timeZone: settings.timezone, inactiveSince: addMonths(now, -settings.inactivePatientMonths) }), listDentists(), listTreatmentOptions()]);
   const params = flatParams(sp);
   const filtered = FILTER_KEYS.some((k) => params[k]);
 
@@ -82,10 +82,10 @@ export default async function PatientsPage({ searchParams }: PageProps<"/patient
               placeholder="Active & inactive"
               options={[
                 { value: "active", label: "Active" },
-                { value: "inactive", label: "Inactive" },
+                { value: "inactive", label: `Inactive (or not seen for ${settings.inactivePatientMonths} months)` },
                 { value: "archived", label: "Archived" },
               ]}
-              className="sm:w-40"
+              className="sm:w-48"
             />
             <SelectParam name="dentist" placeholder="Any dentist" options={dentists.map((d) => ({ value: d.id, label: d.fullName }))} className="sm:w-44" />
             <SelectParam name="treatment" placeholder="Any treatment" options={treatmentOptions.map((t) => ({ value: t.id, label: t.name }))} className="sm:w-48" />

@@ -143,6 +143,18 @@ export function formatNumber(value: number | string): string {
   return numberFormat(0).format(Number(value));
 }
 
+/** A share between 0 and 1 (or a change, which may be negative) as a whole percentage; tiny shares show as "<1%". */
+export function formatPercent(share: number): string {
+  if (share > 0 && share < 0.005) return "<1%";
+  return `${share < 0 ? "−" : ""}${numberFormat(0).format(Math.round(Math.abs(share) * 100))}%`;
+}
+
+/** The change from `previous` to `current` as a share of `previous`; null when there was nothing to compare with. */
+export function relativeChange(current: MoneyInput, previous: MoneyInput): number | null {
+  const before = money(previous);
+  return before.greaterThan(0) ? money(current).minus(before).dividedBy(before).toNumber() : null;
+}
+
 const quantityFormat = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
 
 /** Stock quantities: up to 2 decimal places, without trailing zeros ("12", "2.5"). */

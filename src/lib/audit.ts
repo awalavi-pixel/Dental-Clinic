@@ -6,6 +6,7 @@ const ENTITY_PAGES: Record<string, (id: string) => string> = {
   inventory: (id) => `/inventory/${id}`,
   prescription: (id) => `/prescriptions/${id}`,
   staff: (id) => `/staff/${id}`,
+  closing: (day) => `/reports?tab=closing&date=${day}`,
 };
 
 /** The record's own page, else the patient's file for patient-related entries. */

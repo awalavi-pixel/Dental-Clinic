@@ -14,7 +14,7 @@ import { LinkTabs } from "@/components/link-tabs";
 import { Pagination } from "@/components/pagination";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/table";
 import { ClearFilters, DateParam, SearchParamInput, SelectParam } from "@/components/url-filters";
-import { APPOINTMENT_STATUSES } from "@/lib/appointments";
+import { APPOINTMENT_FILTERS, APPOINTMENT_STATUSES } from "@/lib/appointments";
 import { appointmentSourceLabels, appointmentStatusMeta } from "@/lib/labels";
 import { addDays, formatClock, formatDate, startOfWeek, toZoned } from "@/lib/dates";
 import { flatParams, readDate, readEnum, readPage, readParam, readUuid } from "@/lib/search-params";
@@ -59,7 +59,7 @@ export default async function AppointmentsPage({ searchParams }: PageProps<"/app
       from,
       to,
       dentistId: readUuid(sp, "dentist"),
-      status: readEnum(sp, "status", APPOINTMENT_STATUSES),
+      status: readEnum(sp, "status", APPOINTMENT_FILTERS),
       q: readParam(sp, "q")?.slice(0, 100),
       page,
     },
@@ -110,7 +110,7 @@ export default async function AppointmentsPage({ searchParams }: PageProps<"/app
             <SearchParamInput placeholder="Patient name, ID or phone" className="lg:max-w-sm" />
             <div className="flex flex-wrap items-center gap-2">
               <SelectParam name="dentist" placeholder="All dentists" options={dentists.map((d) => ({ value: d.id, label: d.fullName }))} />
-              <SelectParam name="status" placeholder="All statuses" options={APPOINTMENT_STATUSES.map((s) => ({ value: s, label: appointmentStatusMeta[s].label }))} />
+              <SelectParam name="status" placeholder="All statuses" options={[{ value: "open", label: "Still open" }, ...APPOINTMENT_STATUSES.map((s) => ({ value: s, label: appointmentStatusMeta[s].label }))]} />
               <DateParam name="from" label="From" />
               <DateParam name="to" label="to" />
               <ClearFilters keys={["q", "dentist", "status", "from", "to"]} />

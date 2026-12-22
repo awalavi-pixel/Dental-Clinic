@@ -11,13 +11,13 @@ export type SparkPoint = { label: string; value: number; display: string };
  * current period in the accent. Each column names its period and value on hover.
  */
 export function SparkBars({ points, label }: { points: SparkPoint[]; label: string }) {
-  const width = 84;
+  const width = 68;
   const height = 32;
   const gap = 2;
   const bar = (width - gap * (points.length - 1)) / points.length;
   const max = Math.max(0, ...points.map((p) => p.value));
   return (
-    <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label} className="shrink-0">
+    <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="xMaxYMax meet" role="img" aria-label={label} className="block h-8 w-full">
       {points.map((p, i) => {
         const h = max > 0 && p.value > 0 ? Math.max((p.value / max) * (height - 1), 2) : 0;
         const x = i * (bar + gap);

@@ -26,13 +26,14 @@ export const PERMISSIONS = {
   "inventory.manage": "Manage inventory, stock and suppliers",
   "expenses.view": "View expenses",
   "expenses.manage": "Record and edit expenses",
+  "closing.manage": "Count the cash and close the day",
   "reports.financial": "View revenue, collections and financial reports",
   "reports.operational": "View patient and appointment analytics",
   "staff.view": "View staff directory",
   "staff.manage": "Manage staff accounts",
   "settings.manage": "Change clinic settings",
   "audit.view": "View the audit log",
-  "data.export": "Export clinic data",
+  "data.export": "Export all clinic data (patients, invoices, payments…)",
 } as const;
 
 export type Permission = keyof typeof PERMISSIONS;
@@ -58,7 +59,7 @@ export const PERMISSION_GROUPS: { label: string; permissions: Permission[] }[] =
     label: "Billing",
     permissions: ["billing.view", "billing.create", "payments.record", "payments.void", "discounts.authorize"],
   },
-  { label: "Operations", permissions: ["inventory.view", "inventory.manage", "expenses.view", "expenses.manage"] },
+  { label: "Operations", permissions: ["inventory.view", "inventory.manage", "expenses.view", "expenses.manage", "closing.manage"] },
   { label: "Insights", permissions: ["reports.financial", "reports.operational"] },
   { label: "Administration", permissions: ["staff.view", "staff.manage", "settings.manage", "audit.view", "data.export"] },
 ];
@@ -107,6 +108,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<ConfigurableRole, Permission[]> = 
     "payments.void",
     "expenses.view",
     "expenses.manage",
+    "closing.manage",
     "inventory.view",
     "reports.financial",
     "reports.operational",
@@ -133,6 +135,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<ConfigurableRole, Permission[]> = 
     "inventory.manage",
     "expenses.view",
     "expenses.manage",
+    "closing.manage",
     "reports.financial",
     "reports.operational",
     "staff.view",

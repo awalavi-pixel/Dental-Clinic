@@ -1,20 +1,28 @@
 import Link from "next/link";
-import { ArrowRight, CalendarPlus, CalendarX2, History, Stethoscope, TriangleAlert, UserRound } from "lucide-react";
+import { ArrowRight, BellRing, CalendarPlus, CalendarX2, CircleCheck, ListChecks, Stethoscope, TriangleAlert, UserRound, Wallet } from "lucide-react";
 import { can, type CurrentUser } from "@/server/auth";
 import type { AppointmentRow } from "@/server/services/appointments";
-import type { PatientRecord, PatientStats } from "@/server/services/patients";
-import type { listRecentActivity } from "@/server/services/audit";
+import { listRecentActivity } from "@/server/services/audit";
+import { listOutstanding, listRecentPayments } from "@/server/services/billing-reads";
+import { treatmentsPerformed } from "@/server/services/clinic-analytics";
+import { listFollowUps } from "@/server/services/followups";
+import { listNewestPatients, type PatientRecord, type PatientStats } from "@/server/services/patients";
+import type { ClinicSettings } from "@/server/services/settings";
+import { listPendingTasks } from "@/server/services/tasks";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { StatusBadge } from "@/components/ui/badge";
+import { Badge, StatusBadge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Avatar } from "@/components/avatar";
 import { EmptyState } from "@/components/empty-state";
-import { RankedBars, type RankedItem } from "@/components/charts/ranked-bars";
+import { RankedBars } from "@/components/charts/ranked-bars";
 import { HeroTooth } from "@/components/hero-tooth";
+import { canOpenPage } from "@/components/layout/nav-items";
+import { scheduleWindow } from "@/lib/appointments";
 import { auditHref } from "@/lib/audit";
-import { ageOn, formatClock, formatDate, formatRelative, toZoned } from "@/lib/dates";
-import { appointmentStatusMeta, genderLabels } from "@/lib/labels";
-import { formatMoney, money } from "@/lib/money";
+import { addDays, ageOn, formatClock, formatDate, formatRelative, toZoned, type DateString } from "@/lib/dates";
+import { appointmentStatusMeta, genderLabels, paymentMethodLabels, registrationSourceLabels } from "@/lib/labels";
+import { formatMoney, formatNumber, money } from "@/lib/money";
 import { QUICK_ACTIONS } from "@/lib/quick-actions";
 import { cn, pluralize } from "@/lib/utils";
 
@@ -40,8 +48,10 @@ export function Hero({ greeting, date, summary, tagline }: { greeting: string; d
 
 /* --------------------------------------------------------- today's schedule */
 
+const SCHEDULE_ROWS = 8;
+
 export function TodaySchedule({ rows, timeZone, canBook }: { rows: AppointmentRow[]; timeZone: string; canBook: boolean }) {
-  const shown = rows.slice(0, 8);
+  const shown = scheduleWindow(rows, SCHEDULE_ROWS);
   return (
     <Card>
       <CardHeader className="pb-4">
@@ -73,23 +83,45 @@ export function TodaySchedule({ rows, timeZone, canBook }: { rows: AppointmentRo
         />
       ) : (
         <ul className="border-t border-border">
-          {shown.map((a) => (
-            <li key={a.id} className="border-b border-border last:border-0">
-              <Link href={`/appointments/${a.id}`} className="flex items-center gap-3 px-5 py-3 transition-colors hover:bg-accent/50">
-                <span className="w-[68px] shrink-0 text-[13px] font-medium tabular-nums">{formatClock(toZoned(a.startsAt, timeZone).time)}</span>
-                <Avatar name={a.patientName} size="sm" />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium">{a.patientName}</span>
-                  <span className="block truncate text-xs text-muted-foreground">{a.treatmentName ?? "Consultation"}</span>
+          {shown.map((a) => {
+            const lost = a.status === "cancelled" || a.status === "no_show";
+            return (
+              // The patient's name links to the appointment and covers the row; the phone number stays its own link.
+              <li
+                key={a.id}
+                className="relative grid grid-cols-[64px_minmax(0,1fr)_auto] items-center gap-x-3 border-b border-border px-5 py-3 transition-colors last:border-0 hover:bg-accent/50 lg:grid-cols-[68px_minmax(0,1.3fr)_minmax(0,1fr)_7rem]"
+              >
+                <span className={cn("text-[13px] font-medium tabular-nums", lost && "text-muted-foreground line-through")}>{formatClock(toZoned(a.startsAt, timeZone).time)}</span>
+                <span className="flex min-w-0 items-center gap-3">
+                  <Avatar name={a.patientName} size="sm" className="hidden sm:grid" />
+                  <span className="min-w-0">
+                    <Link href={`/appointments/${a.id}`} className="block truncate text-sm font-medium after:absolute after:inset-0">
+                      {a.patientName}
+                    </Link>
+                    <span className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
+                      <span className="font-mono">{a.patientCode}</span>
+                      <a href={`tel:${a.patientPhone}`} className="relative z-10 whitespace-nowrap hover:text-brand hover:underline">
+                        {a.patientPhone}
+                      </a>
+                    </span>
+                    <span className="mt-0.5 block truncate text-xs text-muted-foreground lg:hidden">
+                      {a.treatmentName ?? "Consultation"}, {a.dentistName}
+                    </span>
+                  </span>
                 </span>
-                <span className="hidden shrink-0 items-center gap-2 text-xs text-muted-foreground md:inline-flex">
-                  <span className="size-2 rounded-full" style={{ backgroundColor: a.dentistColor ?? undefined }} />
-                  {a.dentistName}
+                <span className="hidden min-w-0 lg:block">
+                  <span className="block truncate text-[13px]">{a.treatmentName ?? "Consultation"}</span>
+                  <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: a.dentistColor ?? undefined }} />
+                    <span className="truncate">{a.dentistName}</span>
+                  </span>
                 </span>
-                <StatusBadge meta={appointmentStatusMeta} value={a.status} />
-              </Link>
-            </li>
-          ))}
+                <span className="justify-self-end">
+                  <StatusBadge meta={appointmentStatusMeta} value={a.status} />
+                </span>
+              </li>
+            );
+          })}
         </ul>
       )}
       {rows.length > shown.length && (
@@ -208,75 +240,275 @@ export function QuickActionsCard({ user }: { user: CurrentUser }) {
   );
 }
 
-/* --------------------------------------------------------- treatments mix */
+/* ----------------------------------------------------------- pending tasks */
 
-export function TreatmentsByCategoryCard({ items, total }: { items: RankedItem[]; total: number }) {
+export async function PendingTasksCard({ user, settings, today }: { user: CurrentUser; settings: ClinicSettings; today: DateString }) {
+  const tasks = await listPendingTasks(user.permissions, settings, today);
   return (
     <Card>
       <CardHeader>
         <div>
-          <CardTitle>Treatments by category</CardTitle>
-          <CardDescription>Last 30 days · {pluralize(total, "treatment")}</CardDescription>
+          <CardTitle>Pending tasks</CardTitle>
+          <CardDescription>{tasks.length ? "Waiting for someone to act" : "Up to date"}</CardDescription>
         </div>
-        <Stethoscope className="size-4 text-muted-foreground" />
+        <ListChecks className="size-4 text-muted-foreground" />
       </CardHeader>
-      <CardContent>
-        {items.length ? (
-          <RankedBars items={items} />
-        ) : (
-          <p className="py-6 text-center text-[13px] text-muted-foreground">No treatments recorded in the last 30 days.</p>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
-
-/* --------------------------------------------------------- recent activity */
-
-type ActivityEntry = Awaited<ReturnType<typeof listRecentActivity>>[number];
-
-export function RecentActivityCard({ entries, timeZone, now }: { entries: ActivityEntry[]; timeZone: string; now: Date }) {
-  return (
-    <Card>
-      <CardHeader className="pb-4">
-        <div>
-          <CardTitle>Recent activity</CardTitle>
-          <CardDescription>Latest changes across the clinic</CardDescription>
-        </div>
-        <History className="size-4 text-muted-foreground" />
-      </CardHeader>
-      {entries.length === 0 ? (
-        <p className="border-t border-border px-5 py-8 text-center text-[13px] text-muted-foreground">Nothing has been recorded yet.</p>
+      {tasks.length === 0 ? (
+        <EmptyState compact icon={CircleCheck} title="Nothing is waiting" description="Follow-ups, unfinished appointments, stock and unpaid invoices that need attention will show here." />
       ) : (
-        <ul className="border-t border-border">
-          {entries.map((e) => {
-            const href = auditHref(e);
-            const body = (
-              <>
-                <Avatar name={e.staffName ?? "System"} size="sm" />
-                <span className="min-w-0 flex-1">
-                  <span className="line-clamp-2 text-[13px]">{e.summary}</span>
-                  <span className="mt-0.5 block text-xs text-muted-foreground">
-                    {e.staffName ?? "System"} · {formatRelative(e.at, timeZone, now)}
-                  </span>
+        <ul className="mt-4 border-t border-border">
+          {tasks.map((t) => (
+            <li key={t.key} className="border-b border-border last:border-0">
+              <Link href={t.href} className="flex items-center gap-3 px-5 py-2.5 transition-colors hover:bg-accent/50">
+                <span
+                  className={cn(
+                    "grid h-7 min-w-7 shrink-0 place-items-center rounded-md px-1.5 text-[13px] font-semibold tabular-nums",
+                    t.urgent ? "bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300" : "bg-muted text-foreground",
+                  )}
+                >
+                  {t.count}
                 </span>
-              </>
-            );
-            return (
-              <li key={e.id} className="border-b border-border last:border-0">
-                {href ? (
-                  <Link href={href} className="flex items-start gap-3 px-5 py-3 transition-colors hover:bg-accent/50">
-                    {body}
-                  </Link>
-                ) : (
-                  <div className="flex items-start gap-3 px-5 py-3">{body}</div>
-                )}
-              </li>
-            );
-          })}
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[13px] font-medium">{t.label}</span>
+                  <span className="block text-xs text-muted-foreground">{t.detail}</span>
+                </span>
+                {t.urgent && <TriangleAlert className="size-4 shrink-0 text-amber-600 dark:text-amber-400" aria-label="Urgent" />}
+              </Link>
+            </li>
+          ))}
         </ul>
       )}
     </Card>
   );
 }
 
+/* ------------------------------------------------------------------ recent */
+
+function ListLink({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <CardFooter>
+      <Link href={href} className="inline-flex items-center gap-1 text-[13px] font-medium text-brand hover:underline">
+        {children} <ArrowRight className="size-3.5" />
+      </Link>
+    </CardFooter>
+  );
+}
+
+function EmptyLine({ children }: { children: React.ReactNode }) {
+  return <p className="border-t border-border px-5 py-8 text-center text-[13px] text-muted-foreground">{children}</p>;
+}
+
+/** One line of a dashboard list: opens its record when there is one to open. */
+function Row({ href, children }: { href: string | null; children: React.ReactNode }) {
+  const className = "flex items-center gap-3 px-5 py-3";
+  return (
+    <li className="border-b border-border last:border-0">
+      {href ? (
+        <Link href={href} className={cn(className, "transition-colors hover:bg-accent/50")}>
+          {children}
+        </Link>
+      ) : (
+        <div className={className}>{children}</div>
+      )}
+    </li>
+  );
+}
+
+const RECENT = 6;
+
+/** The latest payments, registrations and changes, each on its own tab for the roles that may see them. */
+export async function RecentCard({ user, settings, now }: { user: CurrentUser; settings: ClinicSettings; now: Date }) {
+  const { currency, timezone } = settings;
+  const [payments, patients, activity] = await Promise.all([
+    can(user, "billing.view") ? listRecentPayments(RECENT) : null,
+    can(user, "patients.view") ? listNewestPatients(RECENT) : null,
+    can(user, "audit.view") ? listRecentActivity(RECENT) : null,
+  ]);
+  const tabs = [
+    payments && {
+      key: "payments",
+      label: "Payments",
+      content: (
+        <>
+          {payments.length === 0 && <EmptyLine>No payments have been received yet.</EmptyLine>}
+          <ul className={cn(payments.length > 0 && "border-t border-border")}>
+            {payments.map((p) => (
+              <Row key={p.id} href={`/billing/invoices/${p.invoiceId}`}>
+                <Avatar name={p.patientName} size="sm" />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium">{p.patientName}</span>
+                  <span className="block truncate text-xs text-muted-foreground">
+                    {p.receiptNumber}, {paymentMethodLabels[p.method]}, {formatRelative(p.paidAt, timezone, now)}
+                  </span>
+                </span>
+                {p.status === "void" && <Badge tone="neutral">Void</Badge>}
+                <span className={cn("whitespace-nowrap text-sm font-semibold tabular-nums", p.status === "void" && "font-normal text-muted-foreground line-through")}>{formatMoney(p.amount, currency)}</span>
+              </Row>
+            ))}
+          </ul>
+          <ListLink href="/billing?tab=payments">All payments</ListLink>
+        </>
+      ),
+    },
+    patients && {
+      key: "patients",
+      label: "New patients",
+      content: (
+        <>
+          {patients.length === 0 && <EmptyLine>No patients are registered yet.</EmptyLine>}
+          <ul className={cn(patients.length > 0 && "border-t border-border")}>
+            {patients.map((p) => (
+              <Row key={p.id} href={`/patients/${p.id}`}>
+                <Avatar name={p.fullName} size="sm" photo={p.photoKey ? `/patients/${p.id}/photo?v=${p.updatedAt.getTime()}` : null} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium">{p.fullName}</span>
+                  <span className="block truncate text-xs text-muted-foreground">
+                    <span className="font-mono">{p.patientCode}</span>, {registrationSourceLabels[p.registrationSource]}
+                  </span>
+                </span>
+                <span className="whitespace-nowrap text-xs text-muted-foreground">{formatDate(p.registrationDate)}</span>
+              </Row>
+            ))}
+          </ul>
+          <ListLink href="/patients?sort=registered&dir=desc">All patients</ListLink>
+        </>
+      ),
+    },
+    activity && {
+      key: "activity",
+      label: "Activity",
+      content: (
+        <>
+          {activity.length === 0 && <EmptyLine>Nothing has been recorded yet.</EmptyLine>}
+          <ul className={cn(activity.length > 0 && "border-t border-border")}>
+            {activity.map((e) => {
+              const href = auditHref(e);
+              return (
+                <Row key={e.id} href={href && canOpenPage(user.permissions, href) ? href : null}>
+                  <Avatar name={e.staffName ?? "System"} size="sm" />
+                  <span className="min-w-0 flex-1">
+                    <span className="line-clamp-2 text-[13px]">{e.summary}</span>
+                    <span className="mt-0.5 block text-xs text-muted-foreground">
+                      {e.staffName ?? "System"}, {formatRelative(e.at, timezone, now)}
+                    </span>
+                  </span>
+                </Row>
+              );
+            })}
+          </ul>
+        </>
+      ),
+    },
+  ].filter((t) => !!t);
+  if (!tabs.length) return null;
+  return (
+    <Card>
+      <Tabs defaultValue={tabs[0].key}>
+        <CardHeader className="flex-wrap pb-4">
+          <CardTitle className="py-2">Recent</CardTitle>
+          <TabsList aria-label="Recent">
+            {tabs.map((t) => (
+              <TabsTrigger key={t.key} value={t.key}>
+                {t.label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </CardHeader>
+        {tabs.map((t) => (
+          <TabsContent key={t.key} value={t.key}>
+            {t.content}
+          </TabsContent>
+        ))}
+      </Tabs>
+    </Card>
+  );
+}
+
+/* ------------------------------------------------- follow-ups and balances */
+
+const LISTED = 5;
+
+export async function UpcomingFollowUpsCard({ today }: { today: DateString }) {
+  const { rows, total } = await listFollowUps({ view: "upcoming", page: 1 }, today);
+  return (
+    <Card>
+      <CardHeader className="pb-4">
+        <div>
+          <CardTitle>Upcoming follow-ups</CardTitle>
+          <CardDescription>{total ? `${pluralize(total, "patient")} to contact after today` : "After today"}</CardDescription>
+        </div>
+        <BellRing className="size-4 text-muted-foreground" />
+      </CardHeader>
+      {rows.length === 0 && <EmptyLine>No follow-ups are planned.</EmptyLine>}
+      <ul className={cn(rows.length > 0 && "border-t border-border")}>
+        {rows.slice(0, LISTED).map((f) => (
+          <Row key={f.id} href={`/patients/${f.patientId}?tab=follow-ups`}>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-medium">{f.patientName}</span>
+              <span className="block truncate text-xs text-muted-foreground">{f.reason}</span>
+            </span>
+            <span className="whitespace-nowrap text-xs text-muted-foreground">{formatDate(f.dueDate, "day")}</span>
+          </Row>
+        ))}
+      </ul>
+      <ListLink href="/follow-ups?view=upcoming">All follow-ups</ListLink>
+    </Card>
+  );
+}
+
+export async function OutstandingBalancesCard({ currency, today }: { currency: string; today: DateString }) {
+  const { rows, summary } = await listOutstanding({ page: 1 }, today);
+  return (
+    <Card>
+      <CardHeader className="pb-4">
+        <div>
+          <CardTitle>Outstanding balances</CardTitle>
+          <CardDescription>{summary.patients ? `Largest of ${pluralize(summary.patients, "patient")}` : "What patients owe"}</CardDescription>
+        </div>
+        <Wallet className="size-4 text-muted-foreground" />
+      </CardHeader>
+      {rows.length === 0 && <EmptyLine>No patient owes anything.</EmptyLine>}
+      <ul className={cn(rows.length > 0 && "border-t border-border")}>
+        {rows.slice(0, LISTED).map((r) => (
+          <Row key={r.patientId} href={`/patients/${r.patientId}?tab=billing`}>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-medium">{r.patientName}</span>
+              <span className="block truncate text-xs text-muted-foreground">
+                <span className="font-mono">{r.patientCode}</span>, since {formatDate(r.oldest)}
+              </span>
+            </span>
+            <span className="whitespace-nowrap text-sm font-semibold tabular-nums">{formatMoney(r.balance, currency)}</span>
+          </Row>
+        ))}
+      </ul>
+      <ListLink href="/billing?tab=outstanding">All balances</ListLink>
+    </Card>
+  );
+}
+
+/* --------------------------------------------- most performed treatments */
+
+export async function TopTreatmentsCard({ today }: { today: DateString }) {
+  const range = { from: addDays(today, -29), to: today };
+  const rows = await treatmentsPerformed(range);
+  const total = rows.reduce((n, r) => n + r.count, 0);
+  return (
+    <Card>
+      <CardHeader>
+        <div>
+          <CardTitle>Most performed treatments</CardTitle>
+          <CardDescription>Last 30 days, {pluralize(total, "treatment")}</CardDescription>
+        </div>
+        <Stethoscope className="size-4 text-muted-foreground" />
+      </CardHeader>
+      <CardContent>
+        {rows.length ? (
+          <RankedBars items={rows.slice(0, 6).map((r) => ({ label: r.name, value: r.count, display: formatNumber(r.count) }))} />
+        ) : (
+          <p className="py-6 text-center text-[13px] text-muted-foreground">No treatments were recorded in the last 30 days.</p>
+        )}
+      </CardContent>
+      <ListLink href={`/reports?tab=patients&from=${range.from}&to=${range.to}`}>Patient report</ListLink>
+    </Card>
+  );
+}

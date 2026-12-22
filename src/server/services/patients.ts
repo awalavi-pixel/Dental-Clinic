@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, not, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { db, type DbOrTx, type Transaction } from "@/lib/db";
 import {
@@ -446,16 +446,25 @@ export type PatientListFilters = {
 
 export const PATIENTS_PAGE_SIZE = 25;
 
+/**
+ * Marked inactive, or not seen since the given date (counted from registration for a patient who never
+ * came) with nothing booked. The date comes from the "inactive after" setting.
+ */
+export function inactivePatient(since: string): SQL {
+  return sql`(${patients.status} = 'inactive' or greatest(${patients.registrationDate}, coalesce((select max(v.visit_date) from ${visits} v where v.patient_id = ${patients.id}), ${patients.registrationDate})) < ${since}
+    and not exists (select 1 from ${appointments} a where a.patient_id = ${patients.id} and a.starts_at >= now() and a.status in ('scheduled', 'confirmed')))`;
+}
+
 const lastVisitSql = sql<string | null>`(select max(v.visit_date) from ${visits} v where v.patient_id = ${patients.id})`;
 const balanceSql = sql<string>`(select coalesce(sum(i.balance), 0) from ${invoices} i where i.patient_id = ${patients.id} and i.status <> 'void')`;
 const nextAppointmentSql = sql<Date | null>`(select min(a.starts_at) from ${appointments} a where a.patient_id = ${patients.id} and a.starts_at >= now() and a.status in ('scheduled','confirmed'))`;
 
-export async function listPatients(filters: PatientListFilters, ctx: PatientSearchContext) {
+export async function listPatients(filters: PatientListFilters, ctx: PatientSearchContext & { inactiveSince: string }) {
   const conditions: (SQL | undefined)[] = [];
   if (filters.status === "archived") conditions.push(isNotNull(patients.deletedAt), isNull(patients.mergedIntoId));
   else {
     conditions.push(activeOrExactCode(filters.q));
-    if (filters.status) conditions.push(eq(patients.status, filters.status));
+    if (filters.status) conditions.push(filters.status === "inactive" ? inactivePatient(ctx.inactiveSince) : not(inactivePatient(ctx.inactiveSince)));
   }
   if (filters.q) conditions.push(patientTextCondition(filters.q, ctx));
   if (filters.regFrom) conditions.push(sql`${patients.registrationDate} >= ${filters.regFrom}`);
@@ -517,6 +526,25 @@ export async function listPatients(filters: PatientListFilters, ctx: PatientSear
     total,
     page,
   };
+}
+
+/** The patients registered last, for the dashboard. */
+export async function listNewestPatients(limit: number) {
+  return db
+    .select({
+      id: patients.id,
+      fullName: patients.fullName,
+      patientCode: patients.patientCode,
+      phone: patients.phone,
+      registrationDate: patients.registrationDate,
+      registrationSource: patients.registrationSource,
+      photoKey: patients.photoKey,
+      updatedAt: patients.updatedAt,
+    })
+    .from(patients)
+    .where(isNull(patients.deletedAt))
+    .orderBy(desc(patients.registrationDate), desc(patients.createdAt))
+    .limit(limit);
 }
 
 export async function getPatient(id: string) {

@@ -1,0 +1,3 @@
+ALTER TABLE "daily_closings" ADD COLUMN "opening_cash" numeric(14, 2) DEFAULT '0' NOT NULL;--> statement-breakpoint
+ALTER TABLE "daily_closings" ADD CONSTRAINT "daily_closings_amounts_valid" CHECK ("daily_closings"."opening_cash" >= 0 and "daily_closings"."counted_cash" >= 0);--> statement-breakpoint
+ALTER TABLE "daily_closings" ADD CONSTRAINT "daily_closings_difference_consistent" CHECK ("daily_closings"."difference" = "daily_closings"."counted_cash" - "daily_closings"."expected_cash");

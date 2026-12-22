@@ -8,16 +8,11 @@ import { StatCard } from "@/components/stat-card";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/table";
 import { endOfMonth } from "@/lib/dates";
 import { expenseCategoryLabels } from "@/lib/labels";
-import { formatAmount, formatMoney, money } from "@/lib/money";
+import { formatAmount, formatMoney, formatPercent, money } from "@/lib/money";
 import { cn, pluralize } from "@/lib/utils";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-
-function percent(share: number): string {
-  if (share > 0 && share < 0.005) return "<1%";
-  return `${Math.round(share * 100)}%`;
-}
 
 function monthRange(year: number, month: number): string {
   const first = `${year}-${String(month).padStart(2, "0")}-01`;
@@ -59,7 +54,7 @@ export async function ExpenseReportView({ year, today, currency }: { year: numbe
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard label={`Spent in ${year}`} value={formatMoney(report.amount, currency)} hint={pluralize(report.count, "expense")} />
         <StatCard label="Monthly average" value={formatMoney(money(report.amount).div(monthsCounted), currency)} hint={`Over ${pluralize(monthsCounted, "month")}`} />
-        <StatCard label="Largest category" value={top ? expenseCategoryLabels[top.category] : "—"} hint={top ? `${formatMoney(top.amount, currency)} · ${percent(top.share)} of the year` : undefined} />
+        <StatCard label="Largest category" value={top ? expenseCategoryLabels[top.category] : "—"} hint={top ? `${formatMoney(top.amount, currency)} · ${formatPercent(top.share)} of the year` : undefined} />
         <StatCard label="Highest month" value={report.count ? MONTH_NAMES[busiest.month - 1] : "—"} hint={report.count ? formatMoney(busiest.amount, currency) : undefined} />
       </div>
 
@@ -105,7 +100,7 @@ export async function ExpenseReportView({ year, today, currency }: { year: numbe
                     );
                   })}
                   <TD className="whitespace-nowrap text-right font-semibold tabular-nums">{formatAmount(c.amount)}</TD>
-                  <TD className="whitespace-nowrap text-right tabular-nums text-muted-foreground">{percent(c.share)}</TD>
+                  <TD className="whitespace-nowrap text-right tabular-nums text-muted-foreground">{formatPercent(c.share)}</TD>
                 </TR>
               ))}
             </TBody>
@@ -168,7 +163,7 @@ export async function ExpenseReportView({ year, today, currency }: { year: numbe
                     <TD className="text-right font-medium tabular-nums">{formatAmount(y.amount)}</TD>
                     <TD className="text-right tabular-nums">{formatAmount(money(y.amount).div(y.year < currentYear ? 12 : Number(today.slice(5, 7))))}</TD>
                     <TD className={cn("text-right tabular-nums", change !== null && (change > 0 ? "text-danger" : "text-success"))}>
-                      {change === null ? <span className="text-muted-foreground">—</span> : `${change > 0 ? "+" : change < 0 ? "−" : ""}${percent(Math.abs(change))}`}
+                      {change === null ? <span className="text-muted-foreground">—</span> : `${change > 0 ? "+" : change < 0 ? "−" : ""}${formatPercent(Math.abs(change))}`}
                     </TD>
                   </TR>
                 );

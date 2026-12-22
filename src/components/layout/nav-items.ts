@@ -27,6 +27,13 @@ export type NavItem = {
   badgeKey?: "appointments" | "followUps";
 };
 
+/** Whether a page opens for someone with these permissions, judged by the section it belongs to. Keeps links to closed pages off the screen. */
+export function canOpenPage(permissions: Permission[], href: string): boolean {
+  const path = href.split("?")[0];
+  const section = NAV_ITEMS.find((item) => item.href !== "/" && (path === item.href || path.startsWith(`${item.href}/`)));
+  return !section?.permission || section.permission.some((p) => permissions.includes(p));
+}
+
 export const NAV_ITEMS: NavItem[] = [
   { href: "/", label: "Dashboard", icon: House, permission: null },
   { href: "/patients", label: "Patients", icon: Users, permission: ["patients.view"] },
@@ -40,7 +47,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/gallery", label: "Before & After", icon: Images, permission: ["documents.view"] },
   { href: "/inventory", label: "Inventory", icon: Package, permission: ["inventory.view"] },
   { href: "/expenses", label: "Expenses", icon: Wallet, permission: ["expenses.view"] },
-  { href: "/reports", label: "Reports & Analytics", icon: ChartColumn, permission: ["reports.operational", "reports.financial"] },
+  { href: "/reports", label: "Reports & Analytics", icon: ChartColumn, permission: ["reports.operational", "reports.financial", "closing.manage"] },
   { href: "/staff", label: "Staff & Doctors", icon: UserCog, permission: ["staff.view"] },
   { href: "/settings", label: "Settings", icon: Settings, permission: ["settings.manage", "audit.view", "data.export"] },
 ];

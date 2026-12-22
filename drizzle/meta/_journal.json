@@ -29,6 +29,13 @@
       "when": 1797868306749,
       "tag": "0003_documents_consents",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797918930339,
+      "tag": "0004_daily_closing_cash",
+      "breakpoints": true
     }
   ]
 }

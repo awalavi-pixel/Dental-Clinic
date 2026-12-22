@@ -344,6 +344,10 @@ const recordInvoice = sql<{ id: string; number: string; status: string } | null>
   where ii.treatment_record_id = ${treatmentRecords.id} and i.status <> 'void'
   limit 1)`;
 
+/** A charged treatment that is on no valid invoice yet. */
+export const awaitingInvoice = sql`(${treatmentRecords.cost} > 0 and not exists (
+  select 1 from ${invoiceItems} ii join ${invoices} i on i.id = ii.invoice_id where ii.treatment_record_id = ${treatmentRecords.id} and i.status <> 'void'))`;
+
 export type TreatmentRecordFilters = {
   q?: string;
   from?: string;
@@ -351,6 +355,8 @@ export type TreatmentRecordFilters = {
   dentistId?: string;
   treatmentId?: string;
   status?: "completed" | "in_progress";
+  /** Only treatments still to be invoiced. */
+  awaitingInvoice: boolean;
   page: number;
 };
 
@@ -367,6 +373,7 @@ export async function listTreatmentRecords(filters: TreatmentRecordFilters, ctx:
   if (filters.dentistId) conditions.push(eq(treatmentRecords.dentistId, filters.dentistId));
   if (filters.treatmentId) conditions.push(eq(treatmentRecords.treatmentId, filters.treatmentId));
   if (filters.status) conditions.push(eq(treatmentRecords.status, filters.status));
+  if (filters.awaitingInvoice) conditions.push(awaitingInvoice);
   const where = conditions.length ? and(...conditions) : undefined;
   const [rows, [summary]] = await Promise.all([
     db

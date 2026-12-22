@@ -16,7 +16,7 @@ import { Pagination } from "@/components/pagination";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/table";
 import { ClearFilters, DateParam, SearchParamInput, SelectParam } from "@/components/url-filters";
 import { formatDate, startOfMonth, today as todayIn } from "@/lib/dates";
-import { formatMoney } from "@/lib/money";
+import { formatMoney, money } from "@/lib/money";
 import { treatmentRecordStatusMeta } from "@/lib/labels";
 import { flatParams, readDate, readEnum, readPage, readParam, readUuid } from "@/lib/search-params";
 import { formatTeeth, type ToothNotation } from "@/lib/teeth";
@@ -29,7 +29,10 @@ export default async function TreatmentsPage({ searchParams }: PageProps<"/treat
   if (!can(user, "medical.view")) return <NoAccess what="treatment records" />;
   const [settings, sp, dentists, treatments] = await Promise.all([getSettings(), searchParams, listDentists(), listTreatmentOptions()]);
   const today = todayIn(settings.timezone);
-  const from = readDate(sp, "from") ?? (readParam(sp, "q") ? undefined : startOfMonth(today));
+  const billing = can(user, "billing.view");
+  const awaitingInvoice = billing && readParam(sp, "invoice") === "none";
+  // Searching or looking for treatments to invoice spans all dates; otherwise the list starts at this month.
+  const from = readDate(sp, "from") ?? (readParam(sp, "q") || awaitingInvoice ? undefined : startOfMonth(today));
   const to = readDate(sp, "to");
   const page = readPage(sp);
   const { rows, summary } = await listTreatmentRecords(
@@ -40,12 +43,12 @@ export default async function TreatmentsPage({ searchParams }: PageProps<"/treat
       dentistId: readUuid(sp, "dentist"),
       treatmentId: readUuid(sp, "treatment"),
       status: readEnum(sp, "status", ["completed", "in_progress"] as const),
+      awaitingInvoice,
       page,
     },
     { today, timeZone: settings.timezone },
   );
   const notation = settings.toothNumbering as ToothNotation;
-  const billing = can(user, "billing.view");
   const period = from ? `${formatDate(from)} – ${formatDate(to ?? today)}` : "All dates";
 
   return (
@@ -86,9 +89,10 @@ export default async function TreatmentsPage({ searchParams }: PageProps<"/treat
                 { value: "in_progress", label: "In progress" },
               ]}
             />
+            {billing && <SelectParam name="invoice" placeholder="Invoiced or not" options={[{ value: "none", label: "Not invoiced yet" }]} />}
             <DateParam name="from" label="From" />
             <DateParam name="to" label="to" />
-            <ClearFilters keys={["q", "treatment", "dentist", "status", "from", "to"]} />
+            <ClearFilters keys={["q", "treatment", "dentist", "status", "invoice", "from", "to"]} />
           </div>
         </div>
         {rows.length === 0 ? (
@@ -136,8 +140,10 @@ export default async function TreatmentsPage({ searchParams }: PageProps<"/treat
                           <Link href={`/billing/invoices/${r.invoice.id}`} className="text-xs font-medium text-brand hover:underline">
                             {r.invoice.number}
                           </Link>
-                        ) : (
+                        ) : money(r.cost).greaterThan(0) ? (
                           <Badge tone="amber">Not invoiced</Badge>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">No charge</span>
                         )}
                       </TD>
                     )}

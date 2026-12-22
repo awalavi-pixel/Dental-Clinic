@@ -9,6 +9,8 @@ import { TZDate } from "@date-fns/tz";
  */
 
 export type DateString = string; // YYYY-MM-DD
+/** Calendar dates, both included. */
+export type DateRange = { from: DateString; to: DateString };
 
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?$/;
@@ -110,6 +112,10 @@ export function startOfYear(date: DateString): DateString {
   return `${date.slice(0, 4)}-01-01`;
 }
 
+export function endOfYear(date: DateString): DateString {
+  return `${date.slice(0, 4)}-12-31`;
+}
+
 /** Monday-based week start. */
 export function startOfWeek(date: DateString): DateString {
   const dow = weekday(date);
@@ -148,6 +154,7 @@ const dateFormats = {
   monthShort: { month: "short" },
   monthYear: { month: "short", year: "numeric" },
   weekday: { weekday: "short" },
+  weekdayLong: { weekday: "long" },
 } as const satisfies Record<string, Intl.DateTimeFormatOptions>;
 
 export type DateStyle = keyof typeof dateFormats;
@@ -156,6 +163,16 @@ export type DateStyle = keyof typeof dateFormats;
 export function formatDate(date: DateString | null | undefined, style: DateStyle = "medium"): string {
   if (!date) return "—";
   return new Intl.DateTimeFormat("en-GB", { ...dateFormats[style], timeZone: "UTC" }).format(parseDate(date));
+}
+
+/** "22 Dec 2026", "December 2026", "2026", "1 – 22 Dec 2026", "1 Nov – 22 Dec 2026" or "1 Nov 2025 – 22 Dec 2026". */
+export function formatRange({ from, to }: DateRange): string {
+  if (from === to) return formatDate(from);
+  if (from === startOfYear(from) && to === endOfYear(from)) return from.slice(0, 4);
+  if (from === startOfMonth(from) && to === endOfMonth(from)) return formatDate(from, "month");
+  if (from.slice(0, 7) === to.slice(0, 7)) return `${Number(from.slice(8))} – ${formatDate(to)}`;
+  if (from.slice(0, 4) === to.slice(0, 4)) return `${formatDate(from, "short")} – ${formatDate(to)}`;
+  return `${formatDate(from)} – ${formatDate(to)}`;
 }
 
 /** "2:30 PM" in the clinic's zone (plain ASCII, so it also prints in PDFs). */

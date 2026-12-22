@@ -265,22 +265,49 @@ export async function listPayments(filters: PaymentFilters, timeZone: string) {
   return { rows, byMethod, summary };
 }
 
+/** The latest payments, void ones included, for the dashboard. */
+export async function listRecentPayments(limit: number) {
+  return db
+    .select({
+      id: payments.id,
+      receiptNumber: payments.receiptNumber,
+      paidAt: payments.paidAt,
+      amount: payments.amount,
+      method: payments.method,
+      status: payments.status,
+      invoiceId: payments.invoiceId,
+      patientName: patients.fullName,
+      patientCode: patients.patientCode,
+    })
+    .from(payments)
+    .innerJoin(patients, eq(patients.id, payments.patientId))
+    .orderBy(desc(payments.paidAt), desc(payments.createdAt))
+    .limit(limit);
+}
+
 /* ------------------------------------------------------------- outstanding */
 
 export const OUTSTANDING_PAGE_SIZE = 50;
 
+export const openInvoices = and(ne(invoices.status, "void"), gt(invoices.balance, "0"));
+
+/** The balance and number of open invoices by age in days since they were issued. */
+export function agedBalances(today: string) {
+  const aged = (fromDays: number, toDays: number | null) =>
+    sql`${invoices.issueDate} <= ${addDays(today, -fromDays)}${toDays === null ? sql`` : sql` and ${invoices.issueDate} >= ${addDays(today, -toDays)}`}`;
+  const amount = (age: SQL) => sql<string>`coalesce(sum(${invoices.balance}) filter (where ${age}), 0)`;
+  const count = (age: SQL) => sql<number>`(count(*) filter (where ${age}))::int`;
+  const ages = { current: aged(0, 30), days31to60: aged(31, 60), days61to90: aged(61, 90), over90: aged(91, null) };
+  return {
+    amounts: { current: amount(ages.current), days31to60: amount(ages.days31to60), days61to90: amount(ages.days61to90), over90: amount(ages.over90) },
+    counts: { current: count(ages.current), days31to60: count(ages.days31to60), days61to90: count(ages.days61to90), over90: count(ages.over90) },
+  };
+}
+
 /** Patients who owe money, with the balance aged by invoice date. */
 export async function listOutstanding(filters: { q?: string; page: number }, today: string) {
-  const open = and(ne(invoices.status, "void"), gt(invoices.balance, "0"));
-  const where = and(open, filters.q ? or(...patientMatch(filters.q)) : undefined);
-  const age = (fromDays: number, toDays: number | null) =>
-    sql<string>`coalesce(sum(${invoices.balance}) filter (where ${invoices.issueDate} <= ${addDays(today, -fromDays)}${toDays === null ? sql`` : sql` and ${invoices.issueDate} > ${addDays(today, -toDays - 1)}`}), 0)`;
-  const buckets = {
-    current: age(0, 30),
-    days31to60: age(31, 60),
-    days61to90: age(61, 90),
-    over90: age(91, null),
-  };
+  const where = and(openInvoices, filters.q ? or(...patientMatch(filters.q)) : undefined);
+  const buckets = agedBalances(today).amounts;
   const [rows, [summary]] = await Promise.all([
     db
       .select({

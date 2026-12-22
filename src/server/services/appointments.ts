@@ -15,7 +15,7 @@ import {
 import { UserError } from "@/lib/action-result";
 import { formatClock, formatDate, minutesOfDay, rangeToUtc, toZoned, today as todayIn, weekday, zonedToUtc } from "@/lib/dates";
 import { checkbox, optionalText, optionalUuid, requiredDate, requiredTime, uuid } from "@/lib/validation";
-import { ACTIVE_STATUSES, APPOINTMENT_SOURCES, TRANSITIONS, type AppointmentStatus } from "@/lib/appointments";
+import { ACTIVE_STATUSES, APPOINTMENT_SOURCES, OPEN_STATUSES, TRANSITIONS, type AppointmentFilter, type AppointmentStatus } from "@/lib/appointments";
 import { audit, type Actor } from "./audit";
 import { patientTextCondition } from "./search";
 import { requireActivePatient } from "./patients";
@@ -360,7 +360,7 @@ export type AppointmentListFilters = {
   from: string;
   to: string;
   dentistId?: string;
-  status?: AppointmentStatus;
+  status?: AppointmentFilter;
   q?: string;
   page: number;
 };
@@ -373,7 +373,7 @@ export async function listAppointments(filters: AppointmentListFilters, settings
     gte(appointments.startsAt, start),
     lt(appointments.startsAt, end),
     filters.dentistId ? eq(appointments.dentistId, filters.dentistId) : undefined,
-    filters.status ? eq(appointments.status, filters.status) : undefined,
+    filters.status === "open" ? inArray(appointments.status, OPEN_STATUSES) : filters.status ? eq(appointments.status, filters.status) : undefined,
     filters.q ? patientTextCondition(filters.q, { today: todayIn(settings.timezone), timeZone: settings.timezone }) : undefined,
   ];
   const where = and(...conditions);

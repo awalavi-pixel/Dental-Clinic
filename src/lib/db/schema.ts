@@ -761,15 +761,24 @@ export const payments = pgTable(
   ],
 );
 
-export const dailyClosings = pgTable("daily_closings", {
-  closingDate: date("closing_date").primaryKey(),
-  expectedCash: money("expected_cash").notNull(),
-  countedCash: money("counted_cash").notNull(),
-  difference: money("difference").notNull(),
-  notes: text("notes"),
-  closedById: uuid("closed_by_id").references(() => staff.id),
-  closedAt: timestamp("closed_at", { withTimezone: true }).defaultNow().notNull(),
-});
+/** The cash count at the end of a day. Expected cash is the opening cash plus cash payments minus cash expenses. */
+export const dailyClosings = pgTable(
+  "daily_closings",
+  {
+    closingDate: date("closing_date").primaryKey(),
+    openingCash: money("opening_cash").notNull().default("0"),
+    expectedCash: money("expected_cash").notNull(),
+    countedCash: money("counted_cash").notNull(),
+    difference: money("difference").notNull(),
+    notes: text("notes"),
+    closedById: uuid("closed_by_id").references(() => staff.id),
+    closedAt: timestamp("closed_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    check("daily_closings_amounts_valid", sql`${t.openingCash} >= 0 and ${t.countedCash} >= 0`),
+    check("daily_closings_difference_consistent", sql`${t.difference} = ${t.countedCash} - ${t.expectedCash}`),
+  ],
+);
 
 /* ------------------------------------------------------------ follow-ups */
 
