@@ -157,6 +157,13 @@
     -webkit-text-size-adjust: 100%;
     text-rendering: optimizeLegibility;
   }
+  /* What staff type can be in Urdu: each line runs in the direction of its own language. */
+  input,
+  textarea,
+  .whitespace-pre-line,
+  .whitespace-pre-wrap {
+    unicode-bidi: plaintext;
+  }
   body {
     background: var(--background);
     color: var(--foreground);

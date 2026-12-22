@@ -176,8 +176,16 @@ describe("clinic settings", () => {
     expect(profileSchema.safeParse({ name: "عارفین", address: "C-1", phone: "0334-3538315", facilities: "" }).success).toBe(false);
   });
 
+  const profile = (change: object) => profileSchema.safeParse({ name: "Test Clinic", address: "C-1", phone: "0334-3538315", facilities: "", ...change });
+
+  it("takes only text that the printed documents can show: a letterhead in English, a tagline also in Urdu", () => {
+    expect(profile({ tagline: "صحت مند مسکراہٹ" }).success).toBe(true);
+    expect(profile({ name: "عارفین ڈینٹل کیئر" }).error?.issues[0].message).toBe("English letters and common symbols only");
+    expect(profile({ tagline: "Healthy smile 🙂" }).error?.issues[0].message).toMatch(/support English, Urdu/);
+  });
+
   it("links legal pages only by a whole web address", () => {
-    const privacyPolicy = (address: string) => profileSchema.safeParse({ name: "Test Clinic", address: "C-1", phone: "0334-3538315", facilities: "", privacyPolicyUrl: address });
+    const privacyPolicy = (address: string) => profile({ privacyPolicyUrl: address });
     expect(privacyPolicy("https://example.com/privacy").data?.privacyPolicyUrl).toBe("https://example.com/privacy");
     expect(privacyPolicy("").data?.privacyPolicyUrl).toBeNull();
     for (const address of ["example.com/privacy", "javascript:alert(1)", "https://"]) {

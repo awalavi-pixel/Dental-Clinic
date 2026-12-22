@@ -131,7 +131,7 @@ export default async function AppointmentPage({ params, searchParams }: PageProp
             <span className="text-muted-foreground">Booked via</span>
             <span>{appointmentSourceLabels[appt.source] ?? appt.source}</span>
             <span className="text-muted-foreground">Notes</span>
-            <span className="whitespace-pre-wrap">{appt.notes ?? "—"}</span>
+            <span className="whitespace-pre-wrap text-left">{appt.notes ?? "—"}</span>
           </div>
         )}
       </section>

@@ -202,7 +202,7 @@ export function InvoiceForm(props: Props) {
       <div className="min-w-0 space-y-6">
         {records.length > 0 && (
           <Card>
-            <CardHeader>
+            <CardHeader className="pb-4">
               <div>
                 <CardTitle>Treatments to bill</CardTitle>
                 <CardDescription>Recorded treatments not yet on an invoice. Ticked treatments are added as items at their recorded cost.</CardDescription>

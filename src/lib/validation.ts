@@ -101,10 +101,6 @@ export const stockLevel = () => stockNumber("Enter a quantity (0 or more)");
 /** A group of checkboxes with one name: none, one or several values. */
 export const listOf = <T extends z.ZodType>(item: T) => z.preprocess((v) => (v == null ? [] : Array.isArray(v) ? v : [v]), z.array(item));
 
-/** Whether the fonts of the PDF documents have every character: they cover Western European letters only, so no Urdu and no emoji. */
-export const isPrintable = (text: string) => /^[\n\r\t\x20-\x7e\xa0-\xff€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ]*$/.test(text);
-export const UNPRINTABLE = "Printed on documents, which support English letters and common symbols only";
-
 export const checkbox = () => z.preprocess((v) => v === "on" || v === "true" || v === true, z.boolean());
 
 /** Converts FormData to a plain object; repeated keys become arrays. */

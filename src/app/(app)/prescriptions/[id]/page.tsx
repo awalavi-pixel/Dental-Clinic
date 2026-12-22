@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -15,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ageOn, formatDate, formatDateTime } from "@/lib/dates";
 import { genderLabels } from "@/lib/labels";
+import { directions } from "@/lib/prescriptions";
 import { readParam } from "@/lib/search-params";
 import { CancelPrescriptionButton, SaveAsTemplateButton } from "../prescription-actions";
 
@@ -137,8 +139,20 @@ export default async function PrescriptionPage({ params, searchParams }: PagePro
                     <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold tabular-nums">{i + 1}</span>
                     <div className="min-w-0">
                       <p className="font-medium">{item.medicine}</p>
-                      <p className="text-[13px] text-muted-foreground">{[item.dosage, item.frequency, item.duration && `for ${item.duration}`].filter(Boolean).join(" · ") || "No directions recorded"}</p>
-                      {item.instructions && <p className="text-[13px]">{item.instructions}</p>}
+                      <p className="text-[13px] text-muted-foreground">
+                        {directions(item).map((part, j) => (
+                          <Fragment key={j}>
+                            {j > 0 && " · "}
+                            <bdi>{part}</bdi>
+                          </Fragment>
+                        ))}
+                        {directions(item).length === 0 && "No directions recorded"}
+                      </p>
+                      {item.instructions && (
+                        <p className="text-[13px]">
+                          <bdi>{item.instructions}</bdi>
+                        </p>
+                      )}
                     </div>
                   </li>
                 ))}

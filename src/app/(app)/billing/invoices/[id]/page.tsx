@@ -136,7 +136,7 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0 space-y-6">
           <Card className="overflow-hidden">
-            <CardHeader>
+            <CardHeader className="pb-4">
               <CardTitle>Items</CardTitle>
             </CardHeader>
             <Table>
@@ -201,11 +201,11 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
 
         <div className="space-y-6">
           <Card>
-            <CardHeader>
+            <CardHeader className="pb-4">
               <CardTitle>Payments</CardTitle>
             </CardHeader>
             {invoice.payments.length === 0 ? (
-              <CardContent>
+              <CardContent className="pt-0">
                 <p className="text-[13px] text-muted-foreground">No payments recorded yet.</p>
               </CardContent>
             ) : (
@@ -295,7 +295,7 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
 function DiscountRegister({ invoice, currency, timeZone }: { invoice: InvoiceDetail; currency: string; timeZone: string }) {
   return (
     <Card className="overflow-hidden">
-      <CardHeader>
+      <CardHeader className="pb-4">
         <div>
           <CardTitle>Discount approvals</CardTitle>
           <CardDescription>Every discount on this invoice, who authorised it and why. Replaced entries are kept for the record.</CardDescription>

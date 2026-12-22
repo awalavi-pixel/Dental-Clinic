@@ -59,7 +59,7 @@ export async function ExpenseReportView({ year, today, currency }: { year: numbe
       </div>
 
       <Card className="overflow-hidden">
-        <CardHeader>
+        <CardHeader className="pb-4">
           <div>
             <CardTitle>Month by month</CardTitle>
             <CardDescription>
@@ -127,7 +127,7 @@ export async function ExpenseReportView({ year, today, currency }: { year: numbe
       </Card>
 
       <Card className="overflow-hidden">
-        <CardHeader>
+        <CardHeader className="pb-4">
           <div>
             <CardTitle>Year by year</CardTitle>
             <CardDescription>The change is shown for complete years only.</CardDescription>

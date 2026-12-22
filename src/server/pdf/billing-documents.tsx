@@ -1,18 +1,18 @@
 import "server-only";
-import { Document, StyleSheet, Text, View } from "@react-pdf/renderer";
+import { Document, StyleSheet, View } from "@react-pdf/renderer";
 import type { InvoiceDetail } from "../services/billing-reads";
 import type { DocumentSettings } from "../services/settings";
 import { formatDate, formatDateTime } from "@/lib/dates";
 import { formatMoney, money, sum } from "@/lib/money";
 import { invoiceStatusMeta, paymentMethodLabels } from "@/lib/labels";
 import { formatTeeth, type ToothNotation } from "@/lib/teeth";
-import { base, BLUE, DANGER, Detail, DocumentPage, LINE, Letterhead, MUTED, NAVY, SEPARATOR } from "./common";
+import { base, BLUE, BOLD, DANGER, Detail, DocumentPage, LINE, Letterhead, MUTED, NAVY, SEPARATOR, Text, Written } from "./common";
 
 /** Printable invoice (A4) and payment receipt (A5). */
 
 const s = StyleSheet.create({
   table: { marginTop: 18 },
-  th: { flexDirection: "row", backgroundColor: "#F1F5F9", paddingVertical: 5, paddingHorizontal: 6, fontFamily: "Helvetica-Bold", fontSize: 8, color: MUTED },
+  th: { flexDirection: "row", backgroundColor: "#F1F5F9", paddingVertical: 5, paddingHorizontal: 6, fontFamily: BOLD, fontSize: 8, color: MUTED },
   tr: { flexDirection: "row", paddingVertical: 6, paddingHorizontal: 6, borderBottomWidth: 1, borderBottomColor: LINE },
   cDesc: { flex: 1, paddingRight: 8 },
   cQty: { width: 34, textAlign: "right" },
@@ -20,9 +20,9 @@ const s = StyleSheet.create({
   sub: { fontSize: 8, color: MUTED, marginTop: 1 },
   totals: { marginTop: 10, marginLeft: "auto", width: 230 },
   totalRow: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 2 },
-  grandTotal: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 5, marginTop: 3, borderTopWidth: 1, borderTopColor: NAVY, fontFamily: "Helvetica-Bold", fontSize: 11 },
+  grandTotal: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 5, marginTop: 3, borderTopWidth: 1, borderTopColor: NAVY, fontFamily: BOLD, fontSize: 11 },
   amountBox: { marginTop: 16, padding: 14, backgroundColor: "#F1F5F9", borderRadius: 4, alignItems: "center" },
-  amount: { fontFamily: "Helvetica-Bold", fontSize: 22, lineHeight: 1.25, color: NAVY, marginVertical: 2 },
+  amount: { fontFamily: BOLD, fontSize: 22, lineHeight: 1.25, color: NAVY, marginVertical: 2 },
 });
 
 const footerText = (settings: DocumentSettings) => settings.invoiceFooter ?? `${settings.name} - ${settings.phone}`;
@@ -31,7 +31,7 @@ function TotalRow({ label, value, color }: { label: string; value: string; color
   return (
     <View style={s.totalRow}>
       <Text style={{ color: MUTED }}>{label}</Text>
-      <Text style={color ? { color, fontFamily: "Helvetica-Bold" } : undefined}>{value}</Text>
+      <Text style={color ? { color, fontFamily: BOLD } : undefined}>{value}</Text>
     </View>
   );
 }
@@ -133,13 +133,13 @@ export function InvoiceDocument({ invoice, settings }: { invoice: InvoiceDetail;
         {invoice.notes && (
           <View style={base.section} wrap={false}>
             <Text style={base.label}>Notes</Text>
-            <Text style={base.note}>{invoice.notes}</Text>
+            <Written style={base.note}>{invoice.notes}</Written>
           </View>
         )}
         {settings.invoiceTerms && (
           <View style={base.section} wrap={false}>
             <Text style={base.label}>Terms</Text>
-            <Text style={{ fontSize: 8.5, color: MUTED }}>{settings.invoiceTerms}</Text>
+            <Written style={{ fontSize: 8.5, color: MUTED }}>{settings.invoiceTerms}</Written>
           </View>
         )}
       </DocumentPage>
@@ -187,7 +187,7 @@ export function ReceiptDocument({ invoice, paymentId, settings }: { invoice: Inv
           )}
           {payment.receivedByName && <Detail label="Received by" value={payment.receivedByName} />}
         </View>
-        {payment.notes && <Text style={base.note}>{payment.notes}</Text>}
+        {payment.notes && <Written style={base.note}>{payment.notes}</Written>}
 
         <Text style={{ marginTop: 22, textAlign: "center", color: MUTED, fontSize: 8.5 }}>Thank you. Please keep this receipt for your records.</Text>
       </DocumentPage>

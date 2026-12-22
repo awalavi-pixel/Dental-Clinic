@@ -1,36 +1,33 @@
 import "server-only";
-import { Document, StyleSheet, Text, View } from "@react-pdf/renderer";
+import { Document, StyleSheet, View } from "@react-pdf/renderer";
 import { formatDateTime } from "@/lib/dates";
 import { formatCell, formatRow, isNumericColumn, type ColumnKind, type ReportTable } from "@/lib/reports";
 import type { ExportedReport } from "../services/reports";
 import type { DocumentSettings } from "../services/settings";
-import { base, DocumentPage, LINE, Letterhead, MUTED, NAVY } from "./common";
+import { base, BOLD, DocumentPage, LINE, Letterhead, MUTED, NAVY, Text } from "./common";
 
 /** A printable report: the clinic's letterhead, then every table of the report (A4). */
 
 const s = StyleSheet.create({
   meta: { marginTop: 10, fontSize: 8.5, color: MUTED },
   section: { marginTop: 16 },
-  title: { fontFamily: "Helvetica-Bold", fontSize: 11, lineHeight: 1.3, color: NAVY },
+  title: { fontFamily: BOLD, fontSize: 11, lineHeight: 1.3, color: NAVY },
   note: { fontSize: 8, color: MUTED, marginTop: 1 },
-  header: { flexDirection: "row", marginTop: 5, backgroundColor: "#F1F5F9", paddingVertical: 4, paddingHorizontal: 6, fontFamily: "Helvetica-Bold", fontSize: 7.5, color: MUTED },
+  header: { flexDirection: "row", marginTop: 5, backgroundColor: "#F1F5F9", paddingVertical: 4, paddingHorizontal: 6, fontFamily: BOLD, fontSize: 7.5, color: MUTED },
   row: { flexDirection: "row", paddingVertical: 3.5, paddingHorizontal: 6, borderBottomWidth: 0.75, borderBottomColor: LINE, fontSize: 8.5 },
-  total: { flexDirection: "row", paddingVertical: 4, paddingHorizontal: 6, fontFamily: "Helvetica-Bold", fontSize: 8.5 },
+  total: { flexDirection: "row", paddingVertical: 4, paddingHorizontal: 6, fontFamily: BOLD, fontSize: 8.5 },
   first: { flex: 1, paddingRight: 8 },
   empty: { fontSize: 8.5, color: MUTED, paddingVertical: 5, paddingHorizontal: 6 },
 });
 
 const WIDTHS: Record<ColumnKind, number> = { text: 100, money: 66, count: 52, decimal: 52, percent: 44, quantity: 52, date: 60, datetime: 90 };
 
-/** The PDF's standard fonts have no minus sign, so negative amounts use a hyphen. */
-const printable = (text: string) => text.replace(/−/g, "-");
-
 function TableSection({ table, currency }: { table: ReportTable; currency: string }) {
   const columnStyle = (i: number) => ({ width: WIDTHS[table.columns[i].kind], textAlign: isNumericColumn(table, i) ? ("right" as const) : ("left" as const), paddingLeft: 4 });
   const cells = (texts: string[]) =>
     texts.map((text, i) => (
       <Text key={i} style={i === 0 ? s.first : columnStyle(i)}>
-        {printable(text)}
+        {text}
       </Text>
     ));
   return (
@@ -38,7 +35,7 @@ function TableSection({ table, currency }: { table: ReportTable; currency: strin
       {/* Moves to the next page unless the headings and two rows fit below it. */}
       <View style={s.section} wrap={false} minPresenceAhead={60}>
         <Text style={s.title}>{table.title}</Text>
-        {table.note && <Text style={s.note}>{printable(table.note)}</Text>}
+        {table.note && <Text style={s.note}>{table.note}</Text>}
       </View>
       <View>
         {/* `fixed` repeats the headings on every page the table continues on. */}

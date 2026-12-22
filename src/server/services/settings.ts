@@ -8,6 +8,7 @@ import { minutesOfDay } from "@/lib/dates";
 import { APPOINTMENT_DURATIONS } from "@/lib/labels";
 import { STAFF_ALERT_KEYS } from "@/lib/notifications";
 import { ALL_PERMISSIONS, CONFIGURABLE_ROLES, DEFAULT_ROLE_PERMISSIONS, PERMISSIONS, permissionsForRole, ROLE_LABELS, unmetNeed, type ConfigurableRole, type Permission } from "@/lib/permissions";
+import { isEnglish, isPrintable, NOT_ENGLISH, NOT_PRINTABLE } from "@/lib/print-text";
 import {
   CURRENCY_CODES,
   formatLeadTime,
@@ -24,7 +25,7 @@ import {
 } from "@/lib/settings";
 import { TOOTH_NOTATIONS } from "@/lib/teeth";
 import { formatList } from "@/lib/utils";
-import { checkbox, isPrintable, listOf, optionalEmail, optionalHours, optionalText, phone, requiredText, requiredTime, UNPRINTABLE } from "@/lib/validation";
+import { checkbox, listOf, optionalEmail, optionalHours, optionalText, phone, requiredText, requiredTime } from "@/lib/validation";
 import { messagingStatus } from "../messaging";
 import { audit, diff, type Actor } from "./audit";
 import { planReminders } from "./reminders";
@@ -39,20 +40,21 @@ export async function loadSettings(conn: DbOrTx = db): Promise<ClinicSettings> {
 
 /* ------------------------------------------------------------- validation */
 
-// Text on invoices, prescriptions and reports is limited to what their fonts can print.
-const printed = (max: number) => requiredText(max).refine(isPrintable, UNPRINTABLE);
-const optionalPrinted = (max: number) => optionalText(max).refine((v) => v === null || isPrintable(v), UNPRINTABLE);
+// The letterhead (name, address) is in English; other text of the documents can be in Urdu too.
+const english = (max: number) => requiredText(max).refine(isEnglish, NOT_ENGLISH);
+const optionalEnglish = (max: number) => optionalText(max).refine((v) => v === null || isEnglish(v), NOT_ENGLISH);
+const optionalPrinted = (max: number) => optionalText(max).refine((v) => v === null || isPrintable(v), NOT_PRINTABLE);
 
 const optionalLink = () => optionalText(300).refine((v) => v === null || z.url({ protocol: /^https?$/ }).safeParse(v).success, "Enter the whole address, starting with https://");
 
 const FACILITIES_MAX = 12;
 
 export const profileSchema = z.object({
-  name: printed(80),
+  name: english(80),
   tagline: optionalPrinted(120),
-  address: printed(200),
-  city: optionalPrinted(80),
-  country: optionalPrinted(80),
+  address: english(200),
+  city: optionalEnglish(80),
+  country: optionalEnglish(80),
   phone: phone(),
   email: optionalEmail(),
   website: optionalText(200).refine((v) => v === null || /^(https?:\/\/)?([\w-]+\.)+[a-z]{2,}(\/\S*)?$/i.test(v), "Enter a web address, e.g. www.example.com"),

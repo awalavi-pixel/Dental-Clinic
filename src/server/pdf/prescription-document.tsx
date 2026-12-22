@@ -1,10 +1,12 @@
 import "server-only";
-import { Document, StyleSheet, Text, View } from "@react-pdf/renderer";
+import { Fragment } from "react";
+import { Document, StyleSheet, View } from "@react-pdf/renderer";
 import type { PrescriptionDetail } from "../services/prescriptions";
 import type { DocumentSettings } from "../services/settings";
 import { ageOn, formatDate } from "@/lib/dates";
 import { genderLabels } from "@/lib/labels";
-import { base, DANGER, Detail, DocumentPage, LINE, Letterhead, MUTED, NAVY, SEPARATOR } from "./common";
+import { directions } from "@/lib/prescriptions";
+import { base, BOLD, DANGER, Detail, DocumentPage, LINE, Letterhead, MUTED, NAVY, SEPARATOR, Text, Written } from "./common";
 
 /** Printable prescription (A5). */
 
@@ -13,9 +15,10 @@ const s = StyleSheet.create({
   section: { marginTop: 12 },
   rx: { fontFamily: "Times-BoldItalic", fontSize: 20, lineHeight: 1.2, color: NAVY, marginTop: 12 },
   item: { flexDirection: "row", paddingVertical: 4, borderBottomWidth: 1, borderBottomColor: LINE },
-  itemNumber: { width: 16, fontFamily: "Helvetica-Bold", color: MUTED },
-  medicine: { fontFamily: "Helvetica-Bold", fontSize: 10.5, lineHeight: 1.3 },
-  directions: { marginTop: 1 },
+  itemNumber: { width: 16, fontFamily: BOLD, color: MUTED },
+  medicine: { fontFamily: BOLD, fontSize: 10.5, lineHeight: 1.3 },
+  directions: { flexDirection: "row", flexWrap: "wrap", marginTop: 1 },
+  separator: { marginHorizontal: 3 },
   instructions: { color: MUTED },
   signature: { marginTop: 28, marginLeft: "auto", width: 170, alignItems: "center" },
   signatureLine: { alignSelf: "stretch", borderTopWidth: 1, borderTopColor: "#94A3B8", marginBottom: 4 },
@@ -56,35 +59,30 @@ export function PrescriptionDocument({ prescription, settings }: { prescription:
         {prescription.diagnosis && (
           <View style={s.section} wrap={false}>
             <Text style={base.label}>Diagnosis</Text>
-            <Text>{prescription.diagnosis}</Text>
+            <Written>{prescription.diagnosis}</Written>
           </View>
         )}
 
         {prescription.items.length > 0 && (
           <View>
             <Text style={s.rx}>Rx</Text>
-            {prescription.items.map((item, i) => {
-              const directions = [item.dosage, item.frequency, item.duration && `for ${item.duration}`].filter(Boolean).join(SEPARATOR);
-              return (
-                <View key={item.id} style={s.item} wrap={false}>
-                  <Text style={s.itemNumber}>{i + 1}.</Text>
-                  <View style={{ flex: 1 }}>
-                    <Text style={s.medicine}>{item.medicine}</Text>
-                    {(directions || item.instructions) && (
-                      <Text style={s.directions}>
-                        {directions}
-                        {item.instructions && (
-                          <Text style={s.instructions}>
-                            {directions && SEPARATOR}
-                            {item.instructions}
-                          </Text>
-                        )}
-                      </Text>
-                    )}
+            {prescription.items.map((item, i) => (
+              <View key={item.id} style={s.item} wrap={false}>
+                <Text style={s.itemNumber}>{i + 1}.</Text>
+                <View style={{ flex: 1 }}>
+                  <Text style={s.medicine}>{item.medicine}</Text>
+                  <View style={s.directions}>
+                    {directions(item).map((part, j) => (
+                      <Fragment key={j}>
+                        {j > 0 && <Text style={s.separator}>|</Text>}
+                        <Text>{part}</Text>
+                      </Fragment>
+                    ))}
                   </View>
+                  {item.instructions && <Text style={s.instructions}>{item.instructions}</Text>}
                 </View>
-              );
-            })}
+              </View>
+            ))}
           </View>
         )}
 
@@ -93,7 +91,7 @@ export function PrescriptionDocument({ prescription, settings }: { prescription:
           {prescription.advice && (
             <View style={s.section}>
               <Text style={base.label}>Advice</Text>
-              <Text>{prescription.advice}</Text>
+              <Written>{prescription.advice}</Written>
             </View>
           )}
           {!cancelled && (

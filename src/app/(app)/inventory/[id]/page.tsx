@@ -100,7 +100,7 @@ export default async function InventoryItemPage({ params, searchParams }: PagePr
       </section>
 
       <Card className="overflow-hidden">
-        <CardHeader>
+        <CardHeader className="pb-4">
           <CardTitle>Stock history</CardTitle>
         </CardHeader>
         {rows.length === 0 ? (

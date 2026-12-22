@@ -161,7 +161,7 @@ function Details({ rows }: { rows: [string, React.ReactNode][] }) {
       {rows.map(([label, value]) => (
         <div key={label} className="grid grid-cols-[150px_1fr] gap-3 py-2.5 text-[13px] first:pt-0 last:pb-0">
           <dt className="text-muted-foreground">{label}</dt>
-          <dd className="min-w-0 whitespace-pre-wrap break-words">{value || <span className="text-muted-foreground/70">—</span>}</dd>
+          <dd className="min-w-0 whitespace-pre-wrap break-words text-left">{value || <span className="text-muted-foreground/70">—</span>}</dd>
         </div>
       ))}
     </dl>

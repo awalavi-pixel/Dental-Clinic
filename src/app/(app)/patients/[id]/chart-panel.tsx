@@ -119,7 +119,7 @@ export function ChartPanel({ patientId, chart, history, planned, treatments, cat
       </Card>
 
       <Card className="h-fit min-w-0 overflow-hidden">
-        <CardHeader className="justify-start">
+        <CardHeader className="justify-start pb-4">
           <History className="size-4 text-muted-foreground" />
           <CardTitle>Chart history</CardTitle>
         </CardHeader>

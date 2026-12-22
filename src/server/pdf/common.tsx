@@ -1,15 +1,24 @@
 import "server-only";
-import { Image, Page, Path, StyleSheet, Svg, Text, View } from "@react-pdf/renderer";
+import path from "node:path";
+import { Children, type PropsWithChildren } from "react";
+import { Font, Image, Page, Path, StyleSheet, Svg, Text as PdfText, View, type TextProps, type ViewProps } from "@react-pdf/renderer";
 import { TOOTH_PATH } from "@/components/brand";
+import { printable, startsInUrdu } from "@/lib/print-text";
 import { fullAddress } from "@/lib/settings";
 import type { DocumentSettings } from "../services/settings";
 
 /**
- * Letterhead, footer and shared styles of the clinic's printed documents. They use the PDF standard
- * fonts (Helvetica), so text is kept to Latin characters: hyphens instead of minus signs, no arrows.
+ * Letterhead, footer, text and shared styles of the clinic's printed documents.
  * Separators are joined with single spaces: react-pdf treats a run of spaces as part of the word
  * before it and hyphenates there.
  */
+
+// Helvetica is one of the PDF's standard fonts and has no Urdu letters; those come from Vazirmatn.
+const FONTS = path.join(process.cwd(), "src/server/pdf/fonts");
+Font.register({ family: "Vazirmatn", src: path.join(FONTS, "vazirmatn-regular.woff") });
+Font.register({ family: "Vazirmatn-Bold", src: path.join(FONTS, "vazirmatn-bold.woff") });
+export const REGULAR = ["Helvetica", "Vazirmatn"];
+export const BOLD = ["Helvetica-Bold", "Vazirmatn-Bold"];
 
 export const SEPARATOR = " | ";
 
@@ -23,7 +32,7 @@ export const DANGER = "#B42318";
 export const base = StyleSheet.create({
   // No lineHeight on the page: react-pdf resolves an inherited lineHeight a second time when it lays out
   // the page numbers, multiplying it by the font size again, and the numbers drop off the page.
-  page: { paddingTop: 36, paddingBottom: 56, paddingHorizontal: 40, fontFamily: "Helvetica", fontSize: 9.5, color: TEXT },
+  page: { paddingTop: 36, paddingBottom: 56, paddingHorizontal: 40, fontFamily: REGULAR, fontSize: 9.5, color: TEXT },
   pageA5: { paddingHorizontal: 32 },
   // A unitless lineHeight is resolved against the element's own fontSize and inherited as an absolute size,
   // so the body sets both and larger text sets its own lineHeight.
@@ -34,23 +43,50 @@ export const base = StyleSheet.create({
   brandText: { flex: 1 },
   logo: { height: 34, maxWidth: 96, objectFit: "contain", objectPosition: "left" },
   titleBlock: { flexShrink: 0, alignItems: "flex-end" },
-  clinicName: { fontFamily: "Helvetica-Bold", fontSize: 15, lineHeight: 1.2, color: NAVY, letterSpacing: 0.6 },
+  clinicName: { fontFamily: BOLD, fontSize: 15, lineHeight: 1.2, color: NAVY, letterSpacing: 0.6 },
   tagline: { fontSize: 8.5, color: MUTED, marginTop: 1 },
-  docTitle: { fontFamily: "Helvetica-Bold", fontSize: 18, lineHeight: 1.2, color: NAVY, letterSpacing: 2 },
+  docTitle: { fontFamily: BOLD, fontSize: 18, lineHeight: 1.2, color: NAVY, letterSpacing: 2 },
   docTitleCompact: { fontSize: 13, letterSpacing: 1.2 },
   docNumber: { fontSize: 10, marginTop: 2 },
   contact: { fontSize: 8.5, color: MUTED, marginTop: 10, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: LINE },
   columns: { flexDirection: "row", gap: 24, marginTop: 14 },
   column: { flex: 1 },
   label: { fontSize: 7.5, color: MUTED, textTransform: "uppercase", letterSpacing: 0.8, marginBottom: 3 },
-  strong: { fontFamily: "Helvetica-Bold" },
+  strong: { fontFamily: BOLD },
+  urdu: { direction: "rtl", textAlign: "left" },
   detailRow: { flexDirection: "row", justifyContent: "space-between", marginBottom: 1.5 },
   section: { marginTop: 18 },
   note: { marginTop: 4, padding: 8, backgroundColor: "#F8FAFC", borderRadius: 3, fontSize: 8.5, color: MUTED },
-  banner: { marginTop: 12, padding: 8, borderWidth: 1, borderColor: DANGER, color: DANGER, borderRadius: 3, fontFamily: "Helvetica-Bold", textAlign: "center" },
+  banner: { marginTop: 12, padding: 8, borderWidth: 1, borderColor: DANGER, color: DANGER, borderRadius: 3, fontFamily: BOLD, textAlign: "center" },
   footer: { position: "absolute", bottom: 24, left: 40, right: 40, flexDirection: "row", justifyContent: "space-between", fontSize: 7.5, color: MUTED, borderTopWidth: 1, borderTopColor: LINE, paddingTop: 6 },
   footerA5: { left: 32, right: 32 },
 });
+
+/**
+ * Text with only the characters the fonts have, which reads from right to left when it is in Urdu. It stays at
+ * the left margin like the text around it. The documents use this instead of react-pdf's own.
+ */
+export function Text({ children, style, ...props }: PropsWithChildren<TextProps>) {
+  const isUrdu = typeof children === "string" && startsInUrdu(children);
+  return (
+    <PdfText {...props} style={isUrdu ? [base.urdu, style] : style}>
+      {Children.map(children, (child) => (typeof child === "string" ? printable(child) : child))}
+    </PdfText>
+  );
+}
+
+/** Notes and advice as they were typed: every line starts at the margin of its language. */
+export function Written({ children, style }: { children: string; style?: ViewProps["style"] }) {
+  return (
+    <View style={style}>
+      {children.split("\n").map((line, i) => (
+        <Text key={i} style={{ textAlign: startsInUrdu(line) ? "right" : "left" }}>
+          {line || " "}
+        </Text>
+      ))}
+    </View>
+  );
+}
 
 /**
  * Clinic name, tagline and contact line, with the document's title, number and status on the right.
@@ -92,7 +128,7 @@ export function Letterhead({
         <View style={base.titleBlock}>
           <Text style={compact ? [base.docTitle, base.docTitleCompact] : base.docTitle}>{title}</Text>
           <Text style={base.docNumber}>{number}</Text>
-          {status && <Text style={{ ...base.docNumber, fontFamily: "Helvetica-Bold", color: statusTone === "red" ? DANGER : BLUE }}>{status}</Text>}
+          {status && <Text style={{ ...base.docNumber, fontFamily: BOLD, color: statusTone === "red" ? DANGER : BLUE }}>{status}</Text>}
         </View>
       </View>
       <Text style={base.contact}>{contact}</Text>

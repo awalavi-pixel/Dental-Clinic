@@ -396,7 +396,7 @@ function Fields({ rows, compact = false, hideEmpty = false }: { rows: [string, s
       {shown.map(([label, value]) => (
         <div key={label} className="contents">
           <dt className="text-slate-500">{label}</dt>
-          <dd className="min-w-0 whitespace-pre-line break-words">{value || "—"}</dd>
+          <dd className="min-w-0 whitespace-pre-line break-words text-left">{value || "—"}</dd>
         </div>
       ))}
     </dl>

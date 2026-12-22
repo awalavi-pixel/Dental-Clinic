@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { amount, checkbox, formToObject, isPrintable, listOf, optionalAmount, optionalEmail, optionalPhone, optionalText, phone, quantity, refineLineDiscount, requiredDate, requiredText, requiredTime, stockLevel, stockQuantity } from "@/lib/validation";
+import { amount, checkbox, formToObject, listOf, optionalAmount, optionalEmail, optionalPhone, optionalText, phone, quantity, refineLineDiscount, requiredDate, requiredText, requiredTime, stockLevel, stockQuantity } from "@/lib/validation";
 
 const accepts = (schema: z.ZodType, value: unknown) => schema.safeParse(value).success;
 
@@ -59,11 +59,6 @@ describe("text, contact details and dates", () => {
   it("refuses dates and times that do not exist", () => {
     expect(accepts(requiredDate(), "2026-02-30")).toBe(false);
     expect(accepts(requiredTime(), "25:00")).toBe(false);
-  });
-
-  it("knows which characters the printed documents have", () => {
-    expect(isPrintable("Müller & Söhne – “café” €5\nline two")).toBe(true);
-    expect(["عارفین", "🙂", "→", "−5"].some(isPrintable)).toBe(false);
   });
 });
 

@@ -58,7 +58,7 @@ export async function BillingTab({
       )}
 
       <Card className="overflow-hidden">
-        <CardHeader className="flex flex-row items-center justify-between gap-3">
+        <CardHeader className="items-center pb-4">
           <CardTitle>Invoices</CardTitle>
           <div className="flex gap-2">
             {active && can(user, "payments.record") && outstanding.greaterThan(0) && (
@@ -127,7 +127,7 @@ export async function BillingTab({
       </Card>
 
       <Card className="overflow-hidden">
-        <CardHeader>
+        <CardHeader className="pb-4">
           <CardTitle>Payments</CardTitle>
         </CardHeader>
         {payments.length === 0 ? (
