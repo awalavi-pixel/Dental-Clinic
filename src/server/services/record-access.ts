@@ -2,7 +2,7 @@ import { sql, type SQL } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { UserError } from "@/lib/action-result";
 import type { DbOrTx } from "@/lib/db";
-import { appointments, patients, prescriptions, treatmentRecords, visits } from "@/lib/db/schema";
+import { appointments, labOrders, patients, prescriptions, treatmentRecords, visits } from "@/lib/db/schema";
 import type { Permission } from "@/lib/permissions";
 import type { Actor } from "./audit";
 
@@ -23,7 +23,8 @@ export const patientsOf = (dentistId: string | SQL): SQL => sql`(
   union all select a.patient_id from ${appointments} a where a.dentist_id = ${dentistId} and a.status <> 'cancelled'
   union all select v.patient_id from ${visits} v where v.dentist_id = ${dentistId}
   union all select t.patient_id from ${treatmentRecords} t where t.dentist_id = ${dentistId}
-  union all select r.patient_id from ${prescriptions} r where r.dentist_id = ${dentistId})`;
+  union all select r.patient_id from ${prescriptions} r where r.dentist_id = ${dentistId}
+  union all select l.patient_id from ${labOrders} l where l.dentist_id = ${dentistId} and l.cancelled_at is null)`;
 
 /** For lists: the record belongs to a patient the reader may open. Undefined when that is everyone. */
 export function isOpenTo(reader: RecordReader, patientId: AnyPgColumn | SQL): SQL | undefined {

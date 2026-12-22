@@ -13,6 +13,7 @@ import { audit, type Actor } from "./audit";
 import { insertInvoice, insertPayment, normalizeDiscount } from "./billing";
 import { applyChartChange, describeChartChange } from "./dental-chart";
 import { followUpDetailsSchema, insertFollowUp } from "./followups";
+import { fitLabWork } from "./lab";
 import { requireActivePatient } from "./patients";
 import { isOpenTo, requireOpenRecord, type RecordActor, type RecordReader } from "./record-access";
 import { requireDentist } from "./staff";
@@ -62,6 +63,8 @@ export const recordSchema = z.object({
   procedures: z.array(procedureSchema).min(1, "Add at least one procedure").max(20, "At most 20 procedures"),
   billing: billingSchema.nullable(),
   followUp: followUpDetailsSchema.nullable(),
+  /** Lab orders whose work was fitted at this visit. */
+  fittedLabOrders: z.array(uuid()).max(20).default([]),
   completeVisit: z.boolean(),
 });
 
@@ -108,8 +111,8 @@ async function resolveVisit(tx: Transaction, actor: Actor, input: RecordInput, c
 
 /**
  * Records a visit's treatment in one transaction: the treatment records, dental chart changes,
- * treatment-plan progress, the invoice (with any authorised discounts) and payment received, a
- * follow-up, and checking the patient out. Either everything is saved or nothing is.
+ * treatment-plan progress, the lab work fitted, the invoice (with any authorised discounts) and payment
+ * received, a follow-up, and checking the patient out. Either everything is saved or nothing is.
  */
 export async function recordTreatment(actor: RecordActor, input: RecordInput, settings: ClinicSettings, submissionId: string): Promise<{ visitId: string; invoiceId: string | null }> {
   const clinicToday = todayIn(settings.timezone);
@@ -210,6 +213,7 @@ export async function recordTreatment(actor: RecordActor, input: RecordInput, se
       });
     }
     for (const planId of new Set(planItems.map((p) => p.planId))) await refreshPlanStatus(tx, planId);
+    for (const orderId of input.fittedLabOrders) await fitLabWork(tx, actor, orderId, visit.visitDate, input.patientId);
 
     await tx
       .update(visits)

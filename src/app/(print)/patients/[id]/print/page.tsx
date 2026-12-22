@@ -7,6 +7,7 @@ import { listPatientVisits } from "@/server/services/clinical";
 import { getChart } from "@/server/services/dental-chart";
 import { listPatientPlans } from "@/server/services/treatment-plans";
 import { listPatientPrescriptions } from "@/server/services/prescriptions";
+import { listPatientLabOrders, type PatientLabOrder } from "@/server/services/lab";
 import { listPatientInvoices, listPatientPayments } from "@/server/services/billing-reads";
 import { listPatientAppointments, listUpcomingPatientAppointments } from "@/server/services/appointments";
 import { audit } from "@/server/services/audit";
@@ -28,6 +29,7 @@ import {
   treatmentRecordStatusMeta,
   visitStatusMeta,
 } from "@/lib/labels";
+import { labStage, labWorkName } from "@/lib/lab";
 import { fullAddress, logoUrl } from "@/lib/settings";
 import { formatSurfaces, formatTeeth, toothLabel, toothOrder, type ToothNotation } from "@/lib/teeth";
 import { cn } from "@/lib/utils";
@@ -54,12 +56,13 @@ export default async function PrintPatientPage({ params }: PageProps<"/patients/
   const clinical = can(user, "medical.view");
   const billing = can(user, "billing.view");
   const scheduling = can(user, "appointments.view");
-  const [stats, visits, chart, plans, prescriptions, invoices, payments, upcoming, appointments] = await Promise.all([
+  const [stats, visits, chart, plans, prescriptions, labOrders, invoices, payments, upcoming, appointments] = await Promise.all([
     getPatientStats(id),
     clinical ? listPatientVisits(id) : null,
     clinical ? getChart(id) : null,
     clinical ? listPatientPlans(id) : null,
     clinical ? listPatientPrescriptions(id) : null,
+    can(user, "lab.manage") ? listPatientLabOrders(id) : [],
     billing ? listPatientInvoices(id) : null,
     billing ? listPatientPayments(id) : null,
     scheduling ? listUpcomingPatientAppointments(id) : null,
@@ -291,6 +294,22 @@ export default async function PrintPatientPage({ params }: PageProps<"/patients/
             </Section>
           )}
 
+          {labOrders.length > 0 && (
+            <Section title="Lab work">
+              <Table head={["Sent", "Work", "Shade", "Laboratory", "Progress"]}>
+                {labOrders.map((order) => (
+                  <tr key={order.id}>
+                    <td className="whitespace-nowrap">{formatDate(order.sentOn)}</td>
+                    <td className="font-medium">{labWorkName(order, notation)}</td>
+                    <td>{order.shade ?? "—"}</td>
+                    <td>{order.laboratory}</td>
+                    <td>{labProgress(order)}</td>
+                  </tr>
+                ))}
+              </Table>
+            </Section>
+          )}
+
           {scheduling && upcoming && history && (
             <Section
               title="Appointments"
@@ -368,6 +387,20 @@ export default async function PrintPatientPage({ params }: PageProps<"/patients/
       </div>
     </>
   );
+}
+
+/** What a piece of lab work has come to, in words. */
+function labProgress(order: PatientLabOrder): string {
+  switch (labStage(order)) {
+    case "at_lab":
+      return `At the laboratory, due ${formatDate(order.dueOn)}`;
+    case "back":
+      return `Ready to fit since ${formatDate(order.receivedOn)}`;
+    case "fitted":
+      return `Fitted ${formatDate(order.fittedOn)}`;
+    case "cancelled":
+      return `Cancelled: ${order.cancelReason}`;
+  }
 }
 
 function countBy(values: string[]): Record<string, number> {

@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { Archive, ArchiveRestore, Ellipsis, GitMerge, Printer } from "lucide-react";
+import { Archive, ArchiveRestore, Ellipsis, FlaskConical, GitMerge, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -14,6 +14,7 @@ export function PatientMenu({
   patientName,
   archived,
   merged,
+  canOrderLabWork,
   canDelete,
   canMerge,
 }: {
@@ -21,6 +22,7 @@ export function PatientMenu({
   patientName: string;
   archived: boolean;
   merged: boolean;
+  canOrderLabWork: boolean;
   canDelete: boolean;
   canMerge: boolean;
 }) {
@@ -36,6 +38,13 @@ export function PatientMenu({
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent>
+          {canOrderLabWork && !archived && (
+            <DropdownMenuItem asChild>
+              <Link href={`/lab/new?patient=${patientId}`}>
+                <FlaskConical /> Order lab work
+              </Link>
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem asChild>
             <Link href={`/patients/${patientId}/print`} target="_blank" prefetch={false}>
               <Printer /> Print patient file

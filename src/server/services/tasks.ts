@@ -10,6 +10,7 @@ import { listDaysToClose } from "./closing";
 import { countBookedOnDaysOff, listDaysOff } from "./days-off";
 import { followUpSummary } from "./followups";
 import { inventorySummary } from "./inventory";
+import { labSummary } from "./lab";
 import { isOpenTo, type RecordReader } from "./record-access";
 import type { ClinicSettings } from "./settings";
 
@@ -48,8 +49,9 @@ export async function overdueInvoices(today: DateString): Promise<{ count: numbe
 export async function listPendingTasks(person: RecordReader, settings: ClinicSettings, today: DateString): Promise<PendingTask[]> {
   const has = (p: Permission) => person.permissions.includes(p);
   const tz = settings.timezone;
-  const [followUps, onDaysOff, notReminded, unfinished, unconfirmed, daysToClose, overdue, [toInvoice], stock] = await Promise.all([
+  const [followUps, lab, onDaysOff, notReminded, unfinished, unconfirmed, daysToClose, overdue, [toInvoice], stock] = await Promise.all([
     has("followups.manage") ? followUpSummary(today, tz) : null,
+    has("lab.manage") ? labSummary(person, { today, timeZone: tz }) : null,
     has("appointments.manage") ? countBookedOnDaysOff(tz) : 0,
     has("appointments.manage") ? countAppointments(today, addDays(today, 30), "not_reminded", tz) : 0,
     has("appointments.manage") ? countAppointments(addDays(today, -30), addDays(today, -1), "open", tz) : 0,
@@ -69,6 +71,14 @@ export async function listPendingTasks(person: RecordReader, settings: ClinicSet
       detail: followUps?.overdue ? `${followUps.overdue} overdue` : "Due today",
       href: "/follow-ups",
       urgent: !!followUps?.overdue,
+    },
+    {
+      key: "lab",
+      count: lab ? lab.late + lab.toBook : 0,
+      label: "Lab work to follow up",
+      detail: [lab?.late && `${lab.late} late from the laboratory`, lab?.toBook && `${lab.toBook} back without a visit booked`].filter(Boolean).join(", "),
+      href: "/lab",
+      urgent: !!lab?.late,
     },
     { key: "daysOff", count: onDaysOff, label: "Appointments on days off", detail: "Move them to another day", href: "/calendar/days-off", urgent: true },
     { key: "notReminded", count: notReminded, label: "Reminders that did not arrive", detail: "Call the patients about their appointment", href: "/appointments?range=upcoming&status=not_reminded", urgent: true },

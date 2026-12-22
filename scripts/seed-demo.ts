@@ -15,6 +15,7 @@ import { db, pool, schema, type Transaction } from "../src/lib/db";
 import { hashPassword, temporaryPassword } from "../src/lib/auth/password";
 import type { PaymentMethod } from "../src/lib/billing";
 import { addDays, addMonths, clockFromMinutes, endOfMonth, formatClock, formatDate, minutesOfDay, startOfMonth, today as todayIn, toZoned, weekday, zonedToUtc } from "../src/lib/dates";
+import { labWorkName } from "../src/lib/lab";
 import { expenseCategoryLabels, paymentMethodLabels } from "../src/lib/labels";
 import { calculateInvoice, formatMoney, money, paymentState, sum, toDb, type DiscountInput } from "../src/lib/money";
 import { sortTeeth, SURFACE_CONDITIONS, type Surface } from "../src/lib/teeth";
@@ -150,6 +151,18 @@ type CourseName = keyof typeof COURSES;
 const CHILD_MIX: [CourseName, number][] = [["child", 6], ["childFilling", 5]];
 const ADULT_MIX: [CourseName, number][] = [["checkup", 14], ["cleaning", 22], ["filling", 20], ["rootCanal", 15], ["extraction", 11], ["whitening", 5], ["veneers", 2], ["braces", 5], ["implant", 3]];
 const SENIOR_MIX: [CourseName, number][] = [["checkup", 14], ["cleaning", 16], ["filling", 14], ["rootCanal", 12], ["extraction", 20], ["implant", 5], ["dentures", 8]];
+
+/** What a laboratory makes for these treatments, and what a patient who still has to come for it is followed up for. */
+const LAB_WORK: Record<string, string[]> = { "Dental Crowns": ["PFM crown", "Zirconia crown"], "Veneers": ["Porcelain veneers"], "Dentures": ["Complete denture", "Partial denture"] };
+const FITTINGS = ["Crown after root canal", "Crown on implant", "Veneers", "Fit dentures"];
+/** Work outside a treatment plan, so that something is at every stage today: sent and due in days from today, and whether it is back. */
+const OTHER_LAB_WORK = [
+  { work: "Night guard", sent: -2, due: 5, back: false },
+  { work: "Study models", sent: -4, due: 3, back: false },
+  { work: "Retainer", sent: -9, due: -2, back: false },
+  { work: "Partial denture", sent: -11, due: -1, back: true },
+  { work: "Denture repair", sent: -6, due: -2, back: true },
+];
 
 /** Illustrative amounts for the demo's invoices only (per tooth where a tooth applies). */
 const DEMO_AMOUNTS: Record<string, number> = {
@@ -769,6 +782,36 @@ async function main() {
     stockItems.push({ id: itemId, name: item.name, category: item.category, unit: item.unit, currentStock: toDb(money(balance)), minStock: toDb(money(item.min)), purchasePrice: toDb(money(item.cost)), supplierId: supplier.id, lastPurchaseDate, expiryDate: "expires" in item ? addDays(today, item.expires!) : null, createdAt: at(start, opening) });
   }
 
+  /* -------------------------------------------------------------- lab work */
+
+  const laboratory: typeof schema.suppliers.$inferInsert & { id: string } = { id: randomUUID(), name: "Demo Dental Laboratory", contactPerson: "Demo technician", phone: "0300-0000022", address: "Karachi", createdAt: at(joined, 740) };
+  const labOrders: (typeof schema.labOrders.$inferInsert & { id: string; sentAt: Date })[] = [];
+  function send(patientId: string, order: Pick<typeof schema.labOrders.$inferInsert, "work" | "toothNumbers" | "shade" | "sentOn" | "dueOn" | "receivedOn" | "fittedOn">) {
+    const dentistId = patients.find((p) => p.id === patientId)!.dentist.id;
+    const sentAt = at(order.sentOn, closing - 30);
+    labOrders.push({ ...order, id: randomUUID(), patientId, dentistId, supplierId: laboratory.id, instructions: chance(0.4) ? "Demo instructions: check contacts and bite." : null, createdById: dentistId, createdAt: sentAt, updatedAt: sentAt, sentAt });
+  }
+
+  // Planned crowns, veneers and dentures were made between the visit before and the fitting.
+  for (const item of planItems.filter((i) => LAB_WORK[i.description])) {
+    const { patientId } = plans.find((p) => p.id === item.planId)!;
+    const fitted = records.find((r) => r.planItemId === item.id)?.performedOn;
+    const booked = appointments.find((a) => a.patientId === patientId && a.treatmentId === item.treatmentId && (a.status === "scheduled" || a.status === "confirmed" || a.status === "arrived"));
+    const fitting = fitted ?? (booked ? toZoned(booked.startsAt, tz).date : followUps.find((f) => f.patientId === patientId && f.status === "pending" && FITTINGS.includes(f.reason))?.dueDate);
+    if (!fitting) continue;
+    const seen = visits.filter((v) => v.patientId === patientId && v.visitDate < fitting).map((v) => v.visitDate).sort();
+    const sentOn = [seen[seen.length - 1], addDays(fitting, -14)].sort()[1];
+    if (sentOn >= today) continue;
+    const dueOn = [sentOn, addDays(fitting, -int(1, 3))].sort()[1];
+    const shade = item.description === "Dentures" ? null : pick(["A1", "A2", "A3", "B2"]);
+    send(patientId, { work: pick(LAB_WORK[item.description]), toothNumbers: item.toothNumbers, shade, sentOn, dueOn, receivedOn: fitted || dueOn < today ? dueOn : null, fittedOn: fitted ?? null });
+  }
+  for (const { work, sent, due, back } of OTHER_LAB_WORK) {
+    const adults = new Set(patients.filter((p) => p.age >= 18 && !labOrders.some((o) => o.patientId === p.id)).map((p) => p.id));
+    const visit = visits.filter((v) => v.visitDate <= addDays(today, sent) && adults.has(v.patientId)).sort((a, b) => b.visitDate.localeCompare(a.visitDate))[0];
+    send(visit.patientId, { work, shade: null, sentOn: visit.visitDate, dueOn: addDays(today, due), receivedOn: back ? addDays(today, due) : null, fittedOn: null });
+  }
+
   /* ----------------------------------------------------------------- write */
 
   await db.transaction(async (tx) => {
@@ -832,7 +875,8 @@ async function main() {
     await insertAll(tx, schema.communications, messages);
     await insertAll(tx, schema.expenses, expenses);
     await insertAll(tx, schema.dailyClosings, closings);
-    await insertAll(tx, schema.suppliers, suppliers);
+    await insertAll(tx, schema.suppliers, [...suppliers, laboratory]);
+    await insertAll(tx, schema.labOrders, labOrders);
     await insertAll(tx, schema.inventory, stockItems);
     await insertAll(tx, schema.inventoryMovements, movements);
 
@@ -859,6 +903,16 @@ async function main() {
       ...invoices.filter((i) => i.status === "void").map((i) => entry(i.voidedAt!, owner, "invoice.void", "invoice", i.id, i.patientId, `Voided invoice ${invoiceNumbers.get(i.id)} of ${formatMoney(i.total, currency)} — ${i.voidReason}`)),
       ...payments.filter((p) => p.status === "void").map((p) => entry(p.voidedAt!, owner, "payment.void", "payment", p.id, p.patientId, `Voided receipt ${receiptNumbers.get(p.id)} of ${formatMoney(p.amount, currency)} on ${invoiceNumbers.get(p.invoiceId)} — ${p.voidReason}`)),
       ...prescriptions.map((p) => entry(p.at, by(p.dentistId), "prescription.create", "prescription", p.id, p.patientId, `Issued prescription ${rxNumbers.get(p.id)} to ${label(p.patientId)}: Sample tablet A, Sample mouthwash B`)),
+      ...labOrders.flatMap((o) => {
+        const work = labWorkName({ work: o.work, toothNumbers: o.toothNumbers ?? [] }, "FDI");
+        const name = patients.find((p) => p.id === o.patientId)!.fullName;
+        const dentist = by(o.dentistId);
+        return [
+          entry(o.sentAt, dentist, "lab.create", "lab_order", o.id, o.patientId, `Ordered ${work} for ${label(o.patientId)} from ${laboratory.name}, due back ${formatDate(o.dueOn)}`),
+          ...(o.receivedOn ? [entry(at(o.receivedOn, opening + 45), hina, "lab.receive", "lab_order", o.id, o.patientId, `Received ${work} for ${name} from ${laboratory.name}`)] : []),
+          ...(o.fittedOn ? [entry(at(o.fittedOn, closing - 15), dentist, "lab.fit", "lab_order", o.id, o.patientId, `Fitted ${work} for ${name}`)] : []),
+        ];
+      }),
       ...expenses.map((e) => entry(e.createdAt!, kamran, "expense.create", "expense", e.id, null, `Recorded an expense: ${expenseCategoryLabels[e.category]}, ${formatMoney(e.amount, currency)} on ${formatDate(e.expenseDate)}: ${e.description}`)),
       ...closings.map((c) =>
         entry(c.closedAt!, kamran, "closing.close", "closing", c.closingDate, null, `Closed ${formatDate(c.closingDate)}: counted ${formatMoney(c.countedCash, currency)} in cash, ${describeDifference(c.difference, currency)}`),

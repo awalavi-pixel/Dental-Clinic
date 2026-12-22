@@ -51,6 +51,8 @@ type Props = {
   planItems: OpenPlanItem[];
   initialPlanItemId: string | null;
   chart: Record<string, ToothState>;
+  /** The patient's work that is back from the laboratory. */
+  labWork: { id: string; name: string }[];
   notation: ToothNotation;
   defaultDentition: Dentition;
   billing: {
@@ -139,6 +141,7 @@ export function RecordForm(props: Props) {
   const backDated = performedOn < props.today;
   const visitOpen = !visit || visit.status === "in_progress";
   const [completeVisit, setCompleteVisit] = useState(true);
+  const [fitted, setFitted] = useState<string[]>([]);
 
   const form = useSubmit(recordTreatmentAction);
 
@@ -220,6 +223,7 @@ export function RecordForm(props: Props) {
           }
         : null,
       followUp: followUpOn ? { dueDate: followUpDate, reason: followUpReason || (firstTreatment ? `Review after ${firstTreatment.name}` : ""), priority: followUpPriority, notes: "" } : null,
+      fittedLabOrders: fitted,
       completeVisit: visitOpen && (completeVisit || backDated),
     };
     form.submit(input);
@@ -523,6 +527,15 @@ export function RecordForm(props: Props) {
 
         <Card>
           <CardContent className="space-y-4 pt-5">
+            {props.labWork.map(({ id, name }) => (
+              <label key={id} className="flex cursor-pointer items-start gap-2.5 text-[13px]">
+                <Checkbox className="mt-0.5" checked={fitted.includes(id)} onChange={(e) => setFitted((ids) => (e.target.checked ? [...ids, id] : ids.filter((x) => x !== id)))} />
+                <span>
+                  <span className="font-medium">{name} fitted at this visit</span>
+                  <span className="block text-muted-foreground">It is back from the laboratory.</span>
+                </span>
+              </label>
+            ))}
             {visitOpen && !backDated && (
               <label className="flex cursor-pointer items-start gap-2.5 text-[13px]">
                 <Checkbox className="mt-0.5" checked={completeVisit} onChange={(e) => setCompleteVisit(e.target.checked)} />

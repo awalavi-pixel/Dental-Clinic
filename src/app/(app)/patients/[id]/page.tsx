@@ -228,6 +228,7 @@ function PatientHeader({ patient, stats, user, settings }: { patient: PatientRec
             patientName={patient.fullName}
             archived={!!patient.deletedAt}
             merged={!!patient.mergedInto}
+            canOrderLabWork={can(user, "lab.manage")}
             canDelete={can(user, "patients.delete")}
             canMerge={can(user, "patients.merge")}
           />

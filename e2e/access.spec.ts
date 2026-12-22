@@ -11,6 +11,7 @@ const PAGES = {
   Calendar: "/calendar",
   Treatments: "/treatments",
   "Dental Records": "/dental-records",
+  "Lab Work": "/lab",
   "Billing & Payments": "/billing",
   "Follow-ups": "/follow-ups",
   Prescriptions: "/prescriptions",
@@ -27,7 +28,7 @@ const CLOSED: Record<Role, Name[]> = {
   owner: [],
   dentist: ["Expenses", "Settings"],
   receptionist: ["Treatments", "Dental Records", "Prescriptions", "Expenses", "Reports & Analytics", "Settings"],
-  accountant: ["Appointments", "Calendar", "Treatments", "Dental Records", "Follow-ups", "Prescriptions", "Before & After"],
+  accountant: ["Appointments", "Calendar", "Treatments", "Dental Records", "Lab Work", "Follow-ups", "Prescriptions", "Before & After"],
   manager: ["Treatments", "Dental Records", "Prescriptions"],
 };
 

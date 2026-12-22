@@ -62,9 +62,11 @@ export type SupplierInput = z.infer<typeof supplierSchema>;
 
 /* ------------------------------------------------------------------ writes */
 
-async function requireActiveSupplier(tx: Transaction, id: string): Promise<void> {
-  const [row] = await tx.select({ id: suppliers.id }).from(suppliers).where(and(eq(suppliers.id, id), eq(suppliers.isActive, true)));
+/** The name of a supplier that can be ordered from. */
+export async function requireActiveSupplier(tx: Transaction, id: string): Promise<string> {
+  const [row] = await tx.select({ name: suppliers.name }).from(suppliers).where(and(eq(suppliers.id, id), eq(suppliers.isActive, true)));
   if (!row) throw new UserError("Select an active supplier.", "supplierId");
+  return row.name;
 }
 
 /** Column values from the form, in the form the database returns them (so unchanged values compare equal). */

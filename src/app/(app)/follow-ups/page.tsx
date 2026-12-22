@@ -21,7 +21,7 @@ import { followUpDisplayMeta, followUpDisplayStatus, priorityMeta } from "@/lib/
 import { filteredHref, flatParams, readEnum, readPage, readParam, readUuid } from "@/lib/search-params";
 import { fillTemplate, internationalNumber, pluralize } from "@/lib/utils";
 import { FollowUpRowActions, NewFollowUpButton, NewFollowUpByLink, type FollowUpFormContext } from "./follow-up-actions";
-import { DueText } from "./due-text";
+import { DueText } from "@/components/due-text";
 
 export const metadata: Metadata = { title: "Follow-ups" };
 

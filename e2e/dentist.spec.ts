@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { formatDate } from "@/lib/dates";
 import { expectPdf, field, figure, fillIn, inDays, register, someone } from "./support/clinic";
 import { signedInAs } from "./support/settings";
 
@@ -122,5 +123,65 @@ test("a dentist's visit: history, chart, plan, treatment, prescription, follow-u
     await page.getByRole("main").getByRole("link", { name: patient.name }).first().click();
     await tab("Timeline").click();
     for (const entry of ["Root Canal Treatment", "PKR 14,000", "PKR 4,000", /RX-\d{6}/, "Crown on 36"]) await expect(page.getByRole("main").getByText(entry).first()).toBeVisible();
+  });
+});
+
+test("a crown: ordered from the laboratory, sent back once, booked and fitted", async ({ page }) => {
+  const patient = someone("Shakila");
+  await register(page, patient);
+
+  await test.step("order it from the patient's file", async () => {
+    await page.getByRole("main").getByRole("button", { name: "More actions" }).click();
+    await page.getByRole("menuitem", { name: "Order lab work" }).click();
+    await fillIn(page, { Work: "Zirconia crown", Shade: "A2", "Instructions for the laboratory": "Light contacts" });
+    await page.getByRole("button", { name: "Select teeth" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: /^Lower left first molar \(36\)/ }).click();
+    await page.getByRole("button", { name: "Done" }).click();
+    await field(page, "Laboratory").selectOption({ label: "Demo Dental Laboratory" });
+    await page.getByRole("button", { name: "5 days" }).click();
+    await page.getByRole("button", { name: "Save order" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Zirconia crown (36)" })).toBeVisible();
+    await expect(page.getByText("Lab order saved")).toBeVisible();
+    await expectPdf(page, page.getByRole("link", { name: "Slip" }));
+  });
+  const order = page.url().replace(/\?.*/, "");
+
+  await test.step("it comes back with a fault, and goes out again with what to correct", async () => {
+    await page.getByRole("button", { name: "Came back" }).click();
+    await page.getByRole("button", { name: "More actions" }).click();
+    await page.getByRole("menuitem", { name: "Send back to the laboratory" }).click();
+    await fillIn(page.getByRole("dialog"), { "What to correct": "Open margin", "Expected back": inDays(3) });
+    await page.getByRole("dialog").getByRole("button", { name: "Send back" }).click();
+    await expect(page.getByText(`Sent back ${formatDate(inDays(0))}: Open margin`)).toBeVisible();
+  });
+
+  await test.step("an appointment that comes too early says so", async () => {
+    await page.getByRole("main").getByRole("link", { name: patient.name }).click();
+    await page.getByRole("main").getByRole("link", { name: "Book appointment" }).click();
+    await fillIn(page, { Date: inDays(1), Time: "08:00" });
+    await page.getByRole("button", { name: "Book appointment" }).click();
+    await page.getByLabel("Book this time anyway").check();
+    await page.getByRole("button", { name: "Book appointment" }).click();
+    await expect(page.getByText("Still at the laboratory: Zirconia crown (36)")).toBeVisible();
+    await expect(page.getByText(/Call Demo Dental Laboratory .* if this appointment depends on it/)).toBeVisible();
+  });
+
+  await test.step("once it is back it is fitted with the treatment", async () => {
+    await page.getByRole("link", { name: "Lab order" }).click();
+    await expect(page).toHaveURL(order);
+    await page.getByRole("button", { name: "Came back" }).click();
+    await expect(page.getByText("Ready to fit")).toBeVisible();
+    await page.getByRole("main").getByRole("link", { name: patient.name }).click();
+    await page.getByRole("main").getByRole("link", { name: "Record treatment" }).click();
+    await field(page, "Treatment").selectOption({ label: "Dental Crowns" });
+    await field(page, "Price (PKR)").fill("16000");
+    await page.getByRole("button", { name: "Select teeth" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: /^Lower left first molar \(36\)/ }).click();
+    await page.getByRole("button", { name: "Done" }).click();
+    await page.getByLabel("Zirconia crown (36) fitted at this visit").check();
+    await page.getByRole("button", { name: "Save treatment & invoice" }).click();
+    await expect(page).toHaveURL(/tab=visits/);
+    await page.goto(`/lab?view=finished&q=${encodeURIComponent(patient.name)}`);
+    await expect(page.getByRole("row", { name: patient.name })).toContainText("Fitted");
   });
 });

@@ -47,6 +47,7 @@ export default async function MessageSettingsPage() {
             whatsappReminderTemplate: s.whatsappReminderTemplate,
             whatsappFollowUpTemplate: s.whatsappFollowUpTemplate,
             whatsappPaymentTemplate: s.whatsappPaymentTemplate,
+            whatsappLabTemplate: s.whatsappLabTemplate,
           }}
           example={{
             patient: "Ayesha Khan",
@@ -58,6 +59,7 @@ export default async function MessageSettingsPage() {
             reason: "Six-month check-up",
             amount: formatMoney("2500.00", s.currency),
             invoice: formatCode(s.invoicePrefix, 125, s.invoicePadding),
+            work: "crown",
           }}
         />
       </div>

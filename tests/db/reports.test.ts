@@ -15,6 +15,7 @@ import { createExpense, expenseSchema, removeExpense } from "@/server/services/e
 import { financeByPeriod, financialSummary, outstandingByPeriod, outstandingOn, receivables, revenueByDentist, revenueByTreatment } from "@/server/services/finance-analytics";
 import { createFollowUp, newFollowUpSchema } from "@/server/services/followups";
 import { createItem, newItemSchema, saveSupplier, supplierSchema } from "@/server/services/inventory";
+import { createLabOrder, newLabOrderSchema } from "@/server/services/lab";
 import { patientsByPeriod, patientSummary } from "@/server/services/patient-analytics";
 import { createPrescription, newPrescriptionSchema } from "@/server/services/prescriptions";
 import { buildExport } from "@/server/services/reports";
@@ -162,7 +163,8 @@ describe("the data export", () => {
     await createPrescription(clinic.dentist, newPrescriptionSchema.parse({ patientId, dentistId: clinic.dentist.id, issuedOn: clinic.today, items: [{ medicine: "Medicine A" }] }), clinic.today, crypto.randomUUID());
     await createFollowUp(clinic.owner, newFollowUpSchema.parse({ patientId, dueDate: clinic.today, reason: "Check", priority: "low" }), clinic.today);
     await createItem(clinic.owner, newItemSchema.parse({ name: "Gloves", category: "Disposables", unit: "box", minStock: "1", openingStock: "2" }));
-    await saveSupplier(clinic.owner, null, supplierSchema.parse({ name: "Supplier" }));
+    const { id: supplierId } = await saveSupplier(clinic.owner, null, supplierSchema.parse({ name: "Supplier" }));
+    await createLabOrder(clinic.dentist, newLabOrderSchema.parse({ patientId, dentistId: clinic.dentist.id, supplierId, work: "Crown", teeth: ["36"], sentOn: clinic.today, dueOn: clinic.today }), clinic.today, crypto.randomUUID());
     await saveDayOff(clinic.owner, null, dayOffSchema.parse({ who: clinic.dentist.id, from: clinic.today, to: clinic.today, reason: "Leave" }), tz());
     const appointmentId = await book(clinic, patientId, { time: "15:00" });
     await changeAppointmentStatus(clinic.owner, appointmentId, "cancelled", clinic.settings, "Travelling");

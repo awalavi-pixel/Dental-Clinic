@@ -21,6 +21,7 @@ The clinic's management system: patients, appointments, treatment records, billi
 | Patients | Registration with a permanent patient number, medical history, allergy alerts wherever they matter, a warning before someone is registered twice, merging of duplicates, a printable patient file, and a timeline of everything that happened |
 | Appointments | Day, week and month calendar, free times, no double booking, public holidays and dentists' leave, and each visit from check-in to completion |
 | Treatment | Visit notes, an interactive dental chart for adult and primary teeth with its history, treatment plans, prescriptions |
+| Lab work | Crowns, dentures and other work made by a dental laboratory: what is out, what is late, and what is back while the patient has no visit booked, with a slip to send along |
 | Documents | X-rays, reports and photos on the patient's file, consents, and a before-and-after gallery that shows a photo for marketing only with the patient's consent |
 | Billing | Invoices, discounts with a reason and the person who allowed them, part payments, receipts, corrections that keep the old figures, and the daily cash closing |
 | Follow-ups | What is due and overdue, with a WhatsApp message ready to send |
@@ -39,8 +40,8 @@ Everyone signs in with an account of their own, which has one of five roles. The
 | Role | At the start |
 |---|---|
 | Clinic Owner | Everything, including staff accounts and settings |
-| Dentist | Appointments, billing and the clinical records of **their own patients**: those assigned to them, booked with them or treated by them |
-| Receptionist | Registration, appointments, follow-ups, invoices, payments and documents; no clinical notes |
+| Dentist | Appointments, billing, lab work and the clinical records of **their own patients**: those assigned to them, booked with them or treated by them |
+| Receptionist | Registration, appointments, follow-ups, lab work, invoices, payments and documents; no clinical notes |
 | Accountant | Billing, voiding, expenses, cash closing, financial reports and data export; no clinical notes |
 | Clinic Manager | Daily running of the clinic, stock, expenses, reports, merging patients and the audit log; no clinical notes |
 
@@ -157,9 +158,10 @@ This starts three containers: the app, a web server that gets and renews the HTT
 2. **Clinic profile, hours and booking.** Check the address and the phone number, upload the logo, and set opening hours, working days and lengths of appointments. Public holidays and dentists' leave go under Calendar → Days off.
 3. **Numbering.** Set prefixes and the next number for invoices and receipts if they should continue an earlier series. Payment terms and footers of the documents are next to it.
 4. **Staff.** Add everyone with their role. Each person gets a temporary password and chooses their own at the first sign-in.
-5. **Messages.** Read the texts of the WhatsApp messages and change them to the clinic's wording.
-6. **Privacy policy and terms.** Enter the addresses of the two pages in the clinic profile. The app then links to them at the bottom of every page.
-7. **Backups.** Set them up before the first patient is registered, and bring one back as a trial.
+5. **Dental laboratories.** Add them with their phone numbers under Inventory → Suppliers. Lab orders choose from that list, and a laboratory's bill is entered under Expenses like any other.
+6. **Messages.** Read the texts of the WhatsApp messages and change them to the clinic's wording.
+7. **Privacy policy and terms.** Enter the addresses of the two pages in the clinic profile. The app then links to them at the bottom of every page.
+8. **Backups.** Set them up before the first patient is registered, and bring one back as a trial.
 
 ### Reminders
 
@@ -221,6 +223,7 @@ What the app does:
 - **Audit log.** Who changed, opened, exported or printed what, and when. The database refuses to change or delete an entry.
 - **Nothing disappears.** Patients are archived, invoices and payments are voided with a reason, prescriptions are cancelled. The old figures stay.
 - **Files** are only handed out by the app itself, after a permission check. There are no public links to anything about a patient.
+- **Laboratories** get a slip with the patient's number, age and gender, without the name.
 - **Marketing.** A photo can only be marked for marketing while the patient's written consent is on file.
 - **Connections** to the database are encrypted and verified, and browsers are told to use HTTPS only.
 
@@ -246,7 +249,7 @@ src/lib                  rules without a database: money, dates, permissions, la
 src/lib/db/schema.ts     the tables
 src/server/services      everything that reads or writes records, with its validation
 src/server/actions       what a form calls: checks the permission and the input, then calls a service
-src/server/pdf           invoices, receipts, prescriptions and reports
+src/server/pdf           invoices, receipts, prescriptions, lab slips and reports
 drizzle                  migrations, including the triggers and constraints written by hand
 scripts                  migrate, seed, demo data, backup, restore
 ```
@@ -259,7 +262,7 @@ To change a table, edit `src/lib/db/schema.ts`, then run `npm run db:generate --
 - **Own sign-in instead of Supabase Auth.** Sessions are rows in the same database. They end the moment an account is switched off, every sign-in is in the audit log, and the app runs on any PostgreSQL.
 - **Money is never a floating-point number.** Amounts are `numeric` in the database and `decimal.js` values in the code, and every total is calculated in one function (`calculateInvoice` in `src/lib/money.ts`).
 - **The database keeps the rules that must never break,** even if the code has a mistake: numbers for patients, invoices and receipts come from sequences, an exclusion constraint makes double booking impossible, stock cannot go below zero, and payments and audit entries cannot be deleted.
-- **Nothing is saved twice.** Forms that create an invoice, a payment, a stock movement or a prescription carry a number of their own. If the connection breaks and the form is sent again, the first result counts.
+- **Nothing is saved twice.** Forms that create an invoice, a payment, a stock movement, a prescription or a lab order carry a number of their own. If the connection breaks and the form is sent again, the first result counts.
 - **PDFs are shared as files** through the device's share menu, not as links that anyone could open.
 
 ### Tests

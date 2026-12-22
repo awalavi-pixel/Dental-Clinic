@@ -9,6 +9,7 @@ import { listActiveTreatments } from "@/server/services/treatments";
 import { listOpenPlanItems } from "@/server/services/treatment-plans";
 import { getChart } from "@/server/services/dental-chart";
 import { listDiscountAuthorizers } from "@/server/services/billing";
+import { listPatientLabOrders } from "@/server/services/lab";
 import { NoAccess } from "@/components/no-access";
 import { PageHeader } from "@/components/page-header";
 import { RecordClosed } from "@/components/record-closed";
@@ -16,6 +17,7 @@ import { Alert } from "@/components/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ageOn, formatDate, formatTime, today } from "@/lib/dates";
+import { labStage, labWorkName } from "@/lib/lab";
 import { readUuid } from "@/lib/search-params";
 import type { PaymentMethod } from "@/lib/billing";
 import type { ToothNotation } from "@/lib/teeth";
@@ -103,13 +105,15 @@ export default async function RecordTreatmentPage({ searchParams }: PageProps<"/
     );
   }
 
-  const [dentists, treatments, planItems, chart, authorizers] = await Promise.all([
+  const [dentists, treatments, planItems, chart, authorizers, labOrders] = await Promise.all([
     listDentists(),
     listActiveTreatments(),
     listOpenPlanItems(patientId),
     getChart(patientId),
     listDiscountAuthorizers(settings),
+    can(user, "lab.manage") ? listPatientLabOrders(patientId) : [],
   ]);
+  const notation = settings.toothNumbering as ToothNotation;
   const age = patient.dateOfBirth ? ageOn(patient.dateOfBirth, clinicToday) : null;
   const defaultDentistId = [visit?.dentistId, patient.assignedDentistId, user.isDentist ? user.id : null].find((id) => id && dentists.some((d) => d.id === id)) ?? dentists[0]?.id ?? "";
   const planItemParam = readUuid(sp, "planItem");
@@ -146,7 +150,8 @@ export default async function RecordTreatmentPage({ searchParams }: PageProps<"/
         planItems={planItems}
         initialPlanItemId={planItemParam && planItems.some((p) => p.id === planItemParam) ? planItemParam : null}
         chart={Object.fromEntries(chart.map((c) => [c.tooth, c]))}
-        notation={settings.toothNumbering as ToothNotation}
+        labWork={labOrders.filter((o) => labStage(o) === "back").map((o) => ({ id: o.id, name: labWorkName(o, notation) }))}
+        notation={notation}
         defaultDentition={age !== null && age < 6 ? "primary" : "permanent"}
         billing={{
           canCreate: can(user, "billing.create"),

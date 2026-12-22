@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { HeartPulse, Pencil, Pin } from "lucide-react";
 import { can, type CurrentUser } from "@/server/auth";
+import { listPatientLabOrders } from "@/server/services/lab";
 import { listNotes, type PatientRecord } from "@/server/services/patients";
 import type { ClinicSettings } from "@/server/services/settings";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -9,9 +10,11 @@ import { Button } from "@/components/ui/button";
 import { formatDate, formatDateTime } from "@/lib/dates";
 import { genderLabels, patientCategoryLabels, registrationSourceLabels } from "@/lib/labels";
 import { internationalNumber } from "@/lib/utils";
+import { LabCard } from "./lab-card";
 
 export async function OverviewTab({ patient, user, settings }: { patient: PatientRecord; user: CurrentUser; settings: ClinicSettings }) {
-  const pinned = (await listNotes(patient.id)).filter((n) => n.pinned);
+  const [notes, labOrders] = await Promise.all([listNotes(patient.id), can(user, "lab.manage") ? listPatientLabOrders(patient.id) : []]);
+  const pinned = notes.filter((n) => n.pinned);
   const medical = patient.medical;
   const showMedical = can(user, "medical.view");
 
@@ -52,6 +55,7 @@ export async function OverviewTab({ patient, user, settings }: { patient: Patien
       </Card>
 
       <div className="space-y-6">
+        {labOrders.length > 0 && <LabCard patientId={patient.id} orders={labOrders} settings={settings} active={!patient.deletedAt} />}
         {showMedical && (
           <Card>
             <CardHeader>

@@ -351,6 +351,33 @@ export const DATASETS = {
       order by p.patient_code, c.tooth`,
   },
 
+  lab_orders: {
+    title: "Lab work",
+    description: "What dental laboratories made, for whom, and when it came back.",
+    group: "Clinical",
+    permission: "lab.manage",
+    columns: {
+      sent_on: ["Sent", "date"],
+      ...PATIENT,
+      work: ["Work", "text"],
+      teeth: ["Teeth (FDI)", "text"],
+      shade: ["Shade", "text"],
+      instructions: ["Instructions", "text"],
+      laboratory: ["Laboratory", "text"],
+      dentist: ["Dentist", "text"],
+      due_on: ["Due back", "date"],
+      received_on: ["Came back", "date"],
+      fitted_on: ["Fitted", "date"],
+      cancelled_at: ["Cancelled", "datetime"],
+      cancel_reason: ["Reason", "text"],
+    },
+    query: ({ at }) => sql`
+      select l.sent_on, ${patientColumns}, l.work, nullif(array_to_string(l.tooth_numbers, ', '), '') as teeth, l.shade, l.instructions, s.name as laboratory, d.full_name as dentist,
+        l.due_on, l.received_on, l.fitted_on, ${at("l.cancelled_at")} as cancelled_at, l.cancel_reason
+      from lab_orders l join patients p on p.id = l.patient_id join suppliers s on s.id = l.supplier_id join staff d on d.id = l.dentist_id
+      order by l.sent_on, l.created_at, l.id`,
+  },
+
   prescriptions: {
     title: "Prescriptions",
     description: "One row per prescribed medicine.",

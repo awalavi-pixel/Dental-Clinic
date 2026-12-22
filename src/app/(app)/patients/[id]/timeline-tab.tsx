@@ -14,6 +14,7 @@ const ACTION_DOT: Record<string, string> = {
   invoice: "bg-amber-500",
   payment: "bg-emerald-600",
   prescription: "bg-sky-500",
+  lab: "bg-teal-500",
   document: "bg-slate-500",
   followup: "bg-orange-500",
 };

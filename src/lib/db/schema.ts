@@ -202,6 +202,9 @@ export const clinicSettings = pgTable(
     whatsappReminderTemplate: text("whatsapp_reminder_template").notNull(),
     whatsappFollowUpTemplate: text("whatsapp_follow_up_template").notNull(),
     whatsappPaymentTemplate: text("whatsapp_payment_template").notNull(),
+    whatsappLabTemplate: text("whatsapp_lab_template")
+      .notNull()
+      .default("Assalam-o-Alaikum {patient}, this is {clinic}. We have received your {work} from the laboratory. Please reply here or call {phone} to book your visit."),
     remindersEnabled: boolean("reminders_enabled").notNull().default(false),
     reminderChannel: commChannel("reminder_channel").notNull().default("whatsapp"),
     reminderOffsetsMinutes: integer("reminder_offsets_minutes").array().notNull().default(sql`'{1440,120}'::integer[]`),
@@ -943,6 +946,47 @@ export const suppliers = pgTable("suppliers", {
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
+
+/** Work a dental laboratory makes for a patient. Its dates say where it is: at the laboratory, back at the clinic, or fitted. */
+export const labOrders = pgTable(
+  "lab_orders",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    patientId: uuid("patient_id")
+      .notNull()
+      .references(() => patients.id),
+    dentistId: uuid("dentist_id")
+      .notNull()
+      .references(() => staff.id),
+    /** The laboratory, one of the clinic's suppliers. */
+    supplierId: uuid("supplier_id")
+      .notNull()
+      .references(() => suppliers.id),
+    work: text("work").notNull(),
+    toothNumbers: text("tooth_numbers").array().notNull().default(sql`'{}'::text[]`),
+    shade: text("shade"),
+    instructions: text("instructions"),
+    sentOn: date("sent_on").notNull(),
+    dueOn: date("due_on").notNull(),
+    receivedOn: date("received_on"),
+    fittedOn: date("fitted_on"),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    cancelReason: text("cancel_reason"),
+    createdById: uuid("created_by_id").references(() => staff.id),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("lab_orders_patient_idx").on(t.patientId),
+    index("lab_orders_dentist_idx").on(t.dentistId),
+    index("lab_orders_open_idx")
+      .on(t.dueOn)
+      .where(sql`${t.fittedOn} is null and ${t.cancelledAt} is null`),
+    // Dates still open are null, and a comparison with them does not count.
+    check("lab_orders_dates", sql`${t.dueOn} >= ${t.sentOn} and ${t.receivedOn} >= ${t.sentOn} and ${t.fittedOn} >= ${t.receivedOn}`),
+    check("lab_orders_fitted_after_return", sql`${t.fittedOn} is null or (${t.receivedOn} is not null and ${t.cancelledAt} is null)`),
+  ],
+);
 
 export const inventory = pgTable(
   "inventory",

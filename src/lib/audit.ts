@@ -54,6 +54,7 @@ const ENTITIES = {
   treatment_plan: { label: "Treatment plan", area: "clinical", permission: "medical.view", page: patientTab("plans") },
   dental_chart: { label: "Dental chart", area: "clinical", permission: "medical.view", page: patientTab("chart") },
   prescription: { label: "Prescription", area: "clinical", permission: "medical.view", page: own("/prescriptions") },
+  lab_order: { label: "Lab order", area: "clinical", permission: "lab.manage", page: own("/lab") },
   invoice: { label: "Invoice", area: "billing", permission: "billing.view", page: own("/billing/invoices") },
   payment: { label: "Payment", area: "billing", permission: "billing.view", page: patientTab("billing") },
   expense: { label: "Expense", area: "billing", permission: "expenses.view", page: list("/expenses") },
@@ -122,6 +123,7 @@ const FIELD_NAMES: Record<string, string> = {
   whatsappReminderTemplate: "reminder text",
   whatsappFollowUpTemplate: "follow-up text",
   whatsappPaymentTemplate: "balance text",
+  whatsappLabTemplate: "lab work text",
   reminderOffsetsMinutes: "sent before",
 };
 

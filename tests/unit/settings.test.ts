@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatCode, formatLeadTime, fullAddress, logoUrl, MESSAGE_TEMPLATES, NUMBER_PADDINGS, PREFIX_PATTERN, unknownPlaceholders } from "@/lib/settings";
+import { formatCode, formatLeadTime, fullAddress, logoUrl, NUMBER_PADDINGS, PREFIX_PATTERN, unknownPlaceholders } from "@/lib/settings";
 import { fillTemplate } from "@/lib/utils";
 
 describe("record numbers", () => {
@@ -35,7 +35,6 @@ describe("messages", () => {
     expect(unknownPlaceholders("Dear {patinet}, {patinet}, {amount}", "whatsappReminderTemplate")).toEqual(["patinet", "amount"]);
     expect(unknownPlaceholders("Dear {patient}, {amount} is outstanding on {invoice}", "whatsappPaymentTemplate")).toEqual([]);
     expect(unknownPlaceholders("{constructor} {toString}", "whatsappReminderTemplate")).toEqual(["constructor", "toString"]);
-    expect(Object.keys(MESSAGE_TEMPLATES)).toHaveLength(3);
   });
 
   it("names lead times", () => {

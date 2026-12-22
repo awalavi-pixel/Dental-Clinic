@@ -19,6 +19,7 @@ export async function recordTreatmentAction(input: z.input<typeof recordSchema>,
     if (!parsed.success) return validationFailure(parsed.error);
     const data = parsed.data;
     if (data.billing) await requirePermission("billing.create");
+    if (data.fittedLabOrders.length) await requirePermission("lab.manage");
     if (data.billing?.amountReceived && money(data.billing.amountReceived).greaterThan(0)) await requirePermission("payments.record");
     const { visitId } = await recordTreatment(await actorFor(user), data, await getSettings(), z.uuid().parse(submissionId));
     destination = `/patients/${data.patientId}?tab=visits&recorded=${visitId}`;

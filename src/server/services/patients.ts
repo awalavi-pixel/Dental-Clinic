@@ -10,6 +10,7 @@ import {
   documents,
   followUps,
   invoices,
+  labOrders,
   patientConsents,
   patientMedicalHistory,
   patientNotes,
@@ -343,6 +344,7 @@ export async function mergePatients(actor: Actor, primaryId: string, duplicateId
     await tx.update(discounts).set(move).where(eq(discounts.patientId, duplicateId));
     await tx.update(prescriptions).set(move).where(eq(prescriptions.patientId, duplicateId));
     await tx.update(followUps).set(move).where(eq(followUps.patientId, duplicateId));
+    await tx.update(labOrders).set(move).where(eq(labOrders.patientId, duplicateId));
     await tx.update(documents).set(move).where(eq(documents.patientId, duplicateId));
     await tx.update(communications).set(move).where(eq(communications.patientId, duplicateId));
     await tx.update(patientNotes).set(move).where(eq(patientNotes.patientId, duplicateId));

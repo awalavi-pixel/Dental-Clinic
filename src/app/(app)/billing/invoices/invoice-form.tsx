@@ -279,7 +279,7 @@ export function InvoiceForm(props: Props) {
                   </div>
                   {!record && (
                     <Field label="Tooth (optional)" error={err("teeth")}>
-                      <TeethPicker value={l.teeth} onChange={(teeth) => update(l.key, { teeth })} chart={{}} notation={props.notation} defaultDentition={props.defaultDentition} />
+                      <TeethPicker value={l.teeth} onChange={(teeth) => update(l.key, { teeth })} notation={props.notation} defaultDentition={props.defaultDentition} />
                     </Field>
                   )}
                   {record && l.teeth.length > 0 && <p className="text-[13px] text-muted-foreground">Tooth {formatTeeth(l.teeth, props.notation)}</p>}

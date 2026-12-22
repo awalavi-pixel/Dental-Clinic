@@ -6,6 +6,7 @@ import { BellRing, CalendarDays, Clock, MessageSquare, Receipt, Stethoscope, Use
 import { can, forPatient, getSettings, requireUser } from "@/server/auth";
 import { getAppointment, listBookableDentists } from "@/server/services/appointments";
 import { closedOn } from "@/server/services/days-off";
+import { listPatientLabOrders } from "@/server/services/lab";
 import { appointmentTemplateValues } from "@/server/services/reminders";
 import { messagingStatus } from "@/server/messaging";
 import { NoAccess } from "@/components/no-access";
@@ -16,10 +17,12 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { StatusBadge } from "@/components/ui/badge";
 import { actionable, rescheduleContext } from "@/lib/appointments";
 import { appointmentSourceLabels, appointmentStatusMeta, commStatusMeta, communicationPurposeLabels, reminderStatusMeta } from "@/lib/labels";
-import { formatClock, formatDate, formatDateTime, formatDuration, toZoned } from "@/lib/dates";
+import { formatClock, formatDate, formatDateTime, formatDuration, today, toZoned } from "@/lib/dates";
 import { formatLeadTime } from "@/lib/settings";
 import { fillTemplate, formatList, internationalNumber } from "@/lib/utils";
 import { readParam } from "@/lib/search-params";
+import type { ToothNotation } from "@/lib/teeth";
+import { LabNotices } from "../../lab/lab-notices";
 import { AppointmentActionBar } from "../appointment-actions";
 import { ReminderButtons } from "./reminder-panel";
 
@@ -42,6 +45,9 @@ export default async function AppointmentPage({ params, searchParams }: PageProp
   const duration = Math.round((appt.endsAt.getTime() - appt.startsAt.getTime()) / 60_000);
   const upcoming = (appt.status === "scheduled" || appt.status === "confirmed") && appt.startsAt > now;
   const closed = upcoming ? await closedOn(settings, start.date, appt.dentistId) : null;
+  // What the laboratory is making matters until the patient has been seen.
+  const unseen = upcoming || appt.status === "arrived" || appt.status === "in_treatment";
+  const labOrders = unseen && can(await forPatient(user, appt.patientId), "lab.manage") ? await listPatientLabOrders(appt.patientId) : [];
 
   const message = fillTemplate(
     settings.whatsappReminderTemplate,
@@ -73,10 +79,11 @@ export default async function AppointmentPage({ params, searchParams }: PageProp
           Move this appointment to another day, or leave it if the patient will be seen all the same.
         </Alert>
       )}
+      <LabNotices orders={labOrders} visitDate={start.date} today={today(tz)} notation={settings.toothNumbering as ToothNotation} />
 
       <section className="rounded-2xl border border-border bg-card shadow-card">
         <div className="flex flex-col gap-5 p-5 sm:p-6 lg:flex-row lg:items-start lg:justify-between">
-          <div className="flex items-start gap-4">
+          <div className="flex min-w-0 items-start gap-4">
             <Avatar name={appt.patientName} size="lg" />
             <div>
               <div className="flex flex-wrap items-center gap-2">
@@ -113,7 +120,7 @@ export default async function AppointmentPage({ params, searchParams }: PageProp
               </dl>
             </div>
           </div>
-          <div className="flex flex-col gap-2 lg:items-end">
+          <div className="flex flex-col gap-2 lg:max-w-[55%] lg:shrink-0 lg:items-end">
             {canManage && !appt.patientDeletedAt && (
               <AppointmentActionBar appointment={actionable(appt, now, tz)} reschedule={rescheduleContext(settings, dentists, now)} />
             )}

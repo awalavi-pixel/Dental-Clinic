@@ -18,7 +18,8 @@ export function TeethPicker({
 }: {
   value: string[];
   onChange: (teeth: string[]) => void;
-  chart: Record<string, ToothState>;
+  /** The patient's present chart; left out for those who may not see it. */
+  chart?: Record<string, ToothState>;
   notation: ToothNotation;
   defaultDentition: Dentition;
   invalid?: boolean;
@@ -53,7 +54,7 @@ export function TeethPicker({
         <DialogContent size="xl">
           <DialogHeader>
             <DialogTitle>Select teeth</DialogTitle>
-            <DialogDescription>Click teeth to select or deselect them. Colours show the current chart.</DialogDescription>
+            <DialogDescription>Click teeth to select or deselect them.{chart && " Colours show the current chart."}</DialogDescription>
           </DialogHeader>
           <DialogBody className="space-y-4">
             <Segmented
@@ -65,7 +66,7 @@ export function TeethPicker({
                 { value: "primary", label: "Child (primary)" },
               ]}
             />
-            <DentalChart chart={chart} dentition={dentition} notation={notation} selected={draft} onSelect={toggle} />
+            <DentalChart chart={chart ?? {}} dentition={dentition} notation={notation} selected={draft} onSelect={toggle} />
           </DialogBody>
           <DialogFooter className="justify-between">
             <p className="text-[13px] text-muted-foreground">

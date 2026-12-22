@@ -15,7 +15,7 @@ import { appointmentStatusMeta, followUpDisplayMeta, followUpDisplayStatus, prio
 import { formatClock, formatDate, formatDateTime, toZoned, today as todayIn } from "@/lib/dates";
 import { fillTemplate, internationalNumber } from "@/lib/utils";
 import { FollowUpRowActions, NewFollowUpButton, type FollowUpFormContext } from "../../follow-ups/follow-up-actions";
-import { DueText } from "../../follow-ups/due-text";
+import { DueText } from "@/components/due-text";
 
 export async function AppointmentsTab({ patient, user, settings, active }: { patient: PatientRecord; user: CurrentUser; settings: ClinicSettings; active: boolean }) {
   return (
