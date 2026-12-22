@@ -61,7 +61,7 @@ async function main() {
       closingTime: "21:30",
       facilities: ["Individual Tooth X-Ray", "Intensive Care Unit", "Scale & Clean"],
       whatsappReminderTemplate:
-        "Assalam-o-Alaikum {patient}, this is a reminder of your appointment at {clinic} on {date} at {time} with {dentist}. Please reply to confirm, or call {phone} to reschedule.",
+        "Assalam-o-Alaikum {patient}, this is a reminder of your appointment at {clinic} on {date} at {time} with {dentist}. To change it, please call {phone}.",
       whatsappFollowUpTemplate:
         "Assalam-o-Alaikum {patient}, this is {clinic}. Your follow-up ({reason}) is due on {date}. Please reply here or call {phone} to book a convenient time.",
       whatsappPaymentTemplate:
