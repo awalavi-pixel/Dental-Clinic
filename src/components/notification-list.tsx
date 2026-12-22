@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useTransition } from "react";
 import { CheckCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { serverAnswer } from "@/components/server-answer";
 import type { NotificationItem, StaffAlert } from "@/lib/notifications";
 import { cn } from "@/lib/utils";
 import { markAllNotificationsRead, markNotificationRead } from "@/server/actions/notifications";
@@ -19,7 +20,11 @@ const DOT_COLORS: Record<StaffAlert, string> = {
 export function NotificationList({ items, onOpen, className }: { items: NotificationItem[]; onOpen?: () => void; className?: string }) {
   const [, startTransition] = useTransition();
   const open = (item: NotificationItem) => {
-    if (!item.read) startTransition(() => markNotificationRead(item.id));
+    if (!item.read) {
+      startTransition(async () => {
+        await serverAnswer(markNotificationRead(item.id));
+      });
+    }
     onOpen?.();
   };
   return (
@@ -45,8 +50,12 @@ export function NotificationList({ items, onOpen, className }: { items: Notifica
 
 export function MarkAllReadButton(props: Pick<React.ComponentProps<typeof Button>, "variant" | "size" | "className">) {
   const [pending, startTransition] = useTransition();
+  const markAll = () =>
+    startTransition(async () => {
+      await serverAnswer(markAllNotificationsRead());
+    });
   return (
-    <Button type="button" disabled={pending} onClick={() => startTransition(() => markAllNotificationsRead())} {...props}>
+    <Button type="button" disabled={pending} onClick={markAll} {...props}>
       <CheckCheck /> Mark all read
     </Button>
   );

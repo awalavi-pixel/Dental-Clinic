@@ -12,6 +12,7 @@ import { escapeLike } from "@/lib/search-query";
 import { audit, diff, type Actor } from "./audit";
 import { hasWords } from "./matching";
 import { notifyStaff } from "./notifications";
+import { claimSubmission } from "./submissions";
 
 /* -------------------------------------------------------------- validation */
 
@@ -151,8 +152,9 @@ export async function setItemActive(actor: Actor, id: string, active: boolean): 
  * Adds or removes stock and records the movement with the balance after it. Removing more than is in
  * stock is refused: the count has to be corrected first, with a reason, so stock never goes negative.
  */
-export async function recordMovement(actor: Actor, itemId: string, input: MovementInput, today: string): Promise<{ balance: string; unit: string }> {
+export async function recordMovement(actor: Actor, itemId: string, input: MovementInput, today: string, submissionId: string): Promise<{ balance: string; unit: string }> {
   return db.transaction(async (tx) => {
+    await claimSubmission(tx, submissionId);
     const [item] = await tx
       .select({ name: inventory.name, unit: inventory.unit, isActive: inventory.isActive, currentStock: inventory.currentStock, minStock: inventory.minStock, expiryDate: inventory.expiryDate })
       .from(inventory)

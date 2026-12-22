@@ -62,6 +62,7 @@ const CONSTRAINTS: Record<string, UserError> = {
   invoices_amounts_valid: new UserError("The amount paid cannot exceed the invoice total."),
   invoices_void_has_no_payments: new UserError("Void the invoice's payments before voiding the invoice."),
   daily_closings_pkey: new UserError("This day has already been closed."),
+  form_submissions_pkey: new UserError("This was already saved: the first attempt went through, only the answer was lost. Check the record before entering it again."),
 };
 
 /**

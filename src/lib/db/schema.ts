@@ -1092,6 +1092,14 @@ export const notifications = pgTable(
   ],
 );
 
+/* ------------------------------------------------------------- submissions */
+
+/** The number of every payment, invoice, treatment, prescription, expense and stock form that was saved (see services/submissions.ts). */
+export const formSubmissions = pgTable("form_submissions", {
+  id: uuid("id").primaryKey(),
+  createdAt: createdAt(),
+});
+
 /* ---------------------------------------------------------------- auditing */
 
 export const auditLogs = pgTable(

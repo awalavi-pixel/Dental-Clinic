@@ -1,9 +1,11 @@
 "use client";
-import { useId, useState, useTransition } from "react";
+import { useId, useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { LoaderCircle } from "lucide-react";
 import type { ActionResult, FieldErrors } from "@/lib/action-result";
 import { cn } from "@/lib/utils";
+import { serverAnswer } from "./server-answer";
 import { Button, type ButtonProps } from "./ui/button";
 import { FieldContext, Label } from "./ui/input";
 
@@ -18,18 +20,24 @@ type Options<T> = {
 /**
  * Submits input to a server action and keeps what staff typed when validation fails. Field errors
  * are exposed through `error(path)`, keyed by field name or dotted path ("procedures.0.unitPrice").
+ * Every attempt to save the same entry carries the same submission number, by which the server refuses to
+ * save it twice (services/submissions.ts).
  */
-export function useSubmit<I, T = undefined>(action: (input: I) => Promise<ActionResult<T>>, options: Options<T> = {}) {
+export function useSubmit<I, T = undefined>(action: (input: I, submissionId: string) => Promise<ActionResult<T>>, options: Options<T> = {}) {
+  const router = useRouter();
   const [pending, startTransition] = useTransition();
+  const submissionId = useRef<string>(undefined);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [failureData, setFailureData] = useState<T | null>(null);
 
   function submit(input: I) {
     startTransition(async () => {
-      const result = await action(input);
-      if (!result) return; // the action redirected
+      submissionId.current ??= crypto.randomUUID();
+      const result = await serverAnswer(action(input, submissionId.current));
+      if (!result) return;
       if (result.ok) {
+        submissionId.current = undefined;
         setFieldErrors({});
         setFormError(null);
         setFailureData(null);
@@ -40,6 +48,7 @@ export function useSubmit<I, T = undefined>(action: (input: I) => Promise<Action
         setFormError(result.error);
         setFailureData(result.data ?? null);
         if (options.toastError !== false) toast.error(result.error);
+        if (!result.fieldErrors) router.refresh(); // refused for what is on record, not for what was typed: show it as it is now
       }
     });
   }
@@ -55,7 +64,7 @@ export function useSubmit<I, T = undefined>(action: (input: I) => Promise<Action
 }
 
 /** useSubmit for a plain <form>: submits its FormData without React's automatic form reset. */
-export function useActionForm<T = undefined>(action: (formData: FormData) => Promise<ActionResult<T>>, options: Options<T> = {}) {
+export function useActionForm<T = undefined>(action: (formData: FormData, submissionId: string) => Promise<ActionResult<T>>, options: Options<T> = {}) {
   const form = useSubmit(action, options);
   return {
     ...form,
@@ -71,16 +80,18 @@ export function useAction<A extends unknown[], T = undefined>(
   action: (...args: A) => Promise<ActionResult<T>>,
   options: Options<T> = {},
 ) {
+  const router = useRouter();
   const [pending, startTransition] = useTransition();
   const execute = (...args: A) =>
     startTransition(async () => {
-      const result = await action(...args);
+      const result = await serverAnswer(action(...args));
       if (!result) return;
       if (result.ok) {
         if (result.message && options.toastSuccess !== false) toast.success(result.message);
         options.onSuccess?.(result);
       } else {
         toast.error(result.error);
+        router.refresh();
       }
     });
   return { pending, execute };

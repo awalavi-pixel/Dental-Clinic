@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/alert";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { useAction } from "@/components/form";
+import { serverAnswer } from "@/components/server-answer";
 import { formatDate } from "@/lib/dates";
 import { mergePatientsAction, mergeSummary } from "@/server/actions/patients";
 import type { MergeSummary } from "@/server/services/patients";
@@ -19,7 +20,7 @@ export function MergeForm({ initialPrimary }: { initialPrimary: MergeSummary | n
 
   const pick = (setter: (s: MergeSummary | null) => void) => (p: PickedPatient | null) => {
     if (!p) return setter(null);
-    startLoad(async () => setter(await mergeSummary(p.id)));
+    startLoad(async () => setter(await serverAnswer(mergeSummary(p.id))));
   };
   const asPicked = (s: MergeSummary | null): PickedPatient | null => (s ? { id: s.id, fullName: s.fullName, patientCode: s.patientCode, phone: s.phone } : null);
   const same = primary && duplicate && primary.id === duplicate.id;

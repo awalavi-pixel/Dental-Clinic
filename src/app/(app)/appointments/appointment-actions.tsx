@@ -9,6 +9,7 @@ import { Field, Form, SubmitButton, useAction, useActionForm } from "@/component
 import { Alert } from "@/components/alert";
 import { ReasonDialogContent } from "@/components/reason-dialog";
 import { SlotPicker } from "@/components/slot-picker";
+import { serverAnswer } from "@/components/server-answer";
 import { TRANSITIONS, type AppointmentStatus } from "@/lib/appointments";
 import { APPOINTMENT_DURATIONS } from "@/lib/labels";
 import { formatDuration } from "@/lib/dates";
@@ -167,8 +168,8 @@ function RescheduleForm({ appointment, context, onDone }: { appointment: Props["
     if (!date) return;
     let current = true;
     startLoading(async () => {
-      const slots = await busySlots(dentistId, date, appointment.id);
-      if (current) setBusy(slots);
+      const slots = await serverAnswer(busySlots(dentistId, date, appointment.id));
+      if (slots && current) setBusy(slots);
     });
     return () => {
       current = false;

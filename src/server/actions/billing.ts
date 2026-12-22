@@ -20,14 +20,14 @@ import {
   type InvoiceFormInput,
 } from "../services/billing";
 
-export async function createInvoiceAction(input: InvoiceFormInput): Promise<ActionResult> {
+export async function createInvoiceAction(input: InvoiceFormInput, submissionId: string): Promise<ActionResult> {
   let destination: string;
   try {
     const user = await requirePermission("billing.create");
     const parsed = newInvoiceSchema.safeParse(input);
     if (!parsed.success) return validationFailure(parsed.error);
     if (parsed.data.payment?.amount && money(parsed.data.payment.amount).greaterThan(0)) await requirePermission("payments.record");
-    const { id } = await createInvoice(await actorFor(user), parsed.data, await getSettings());
+    const { id } = await createInvoice(await actorFor(user), parsed.data, await getSettings(), z.uuid().parse(submissionId));
     destination = `/billing/invoices/${id}?created=1`;
   } catch (error) {
     return handleActionError(error);
@@ -52,13 +52,13 @@ export async function updateInvoiceAction(invoiceId: string, input: InvoiceEditF
   redirect(destination);
 }
 
-export async function collectPaymentAction(input: CollectPaymentFormInput): Promise<ActionResult> {
+export async function collectPaymentAction(input: CollectPaymentFormInput, submissionId: string): Promise<ActionResult> {
   let destination: string;
   try {
     const user = await requirePermission("payments.record");
     const parsed = collectPaymentSchema.safeParse(input);
     if (!parsed.success) return validationFailure(parsed.error);
-    const receipts = await collectPayment(await actorFor(user), parsed.data, await getSettings());
+    const receipts = await collectPayment(await actorFor(user), parsed.data, await getSettings(), z.uuid().parse(submissionId));
     const paidInvoices = parsed.data.allocations.filter((a) => a.amount && money(a.amount).greaterThan(0));
     destination =
       paidInvoices.length === 1

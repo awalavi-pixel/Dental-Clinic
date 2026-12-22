@@ -1,11 +1,18 @@
 "use client";
 import Link from "next/link";
+import { useTransition } from "react";
 import { ChevronDown, KeyRound, LogOut, UserRound } from "lucide-react";
 import { Avatar } from "../avatar";
+import { serverAnswer } from "../server-answer";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "../ui/dropdown-menu";
 import { signOut } from "@/server/actions/auth";
 
 export function UserMenu({ name, roleLabel, email }: { name: string; roleLabel: string; email: string | null }) {
+  const [, startTransition] = useTransition();
+  const leave = () =>
+    startTransition(async () => {
+      await serverAnswer(signOut());
+    });
   return (
     <DropdownMenu>
       <DropdownMenuTrigger className="flex cursor-pointer items-center gap-3 rounded-full py-1 pl-1 pr-2 outline-none transition hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
@@ -33,7 +40,7 @@ export function UserMenu({ name, roleLabel, email }: { name: string; roleLabel: 
           </Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem destructive onSelect={() => void signOut()}>
+        <DropdownMenuItem destructive onSelect={leave}>
           <LogOut /> Sign out
         </DropdownMenuItem>
       </DropdownMenuContent>

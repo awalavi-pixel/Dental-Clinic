@@ -13,6 +13,7 @@ import { amount, optionalText, requiredDate, requiredText } from "@/lib/validati
 import { escapeLike } from "@/lib/search-query";
 import { audit, diff, type Actor } from "./audit";
 import { hasWords } from "./matching";
+import { claimSubmission } from "./submissions";
 
 /* ------------------------------------------------------------------ input */
 
@@ -44,8 +45,9 @@ function describe(input: Pick<ExpenseInput, "category" | "amount" | "expenseDate
 
 /* ----------------------------------------------------------------- writes */
 
-export async function createExpense(actor: Actor, input: ExpenseInput, receipt: Receipt | null, currency: string): Promise<{ id: string }> {
+export async function createExpense(actor: Actor, input: ExpenseInput, receipt: Receipt | null, currency: string, submissionId: string): Promise<{ id: string }> {
   return db.transaction(async (tx) => {
+    await claimSubmission(tx, submissionId);
     const [row] = await tx
       .insert(expenses)
       .values({ ...columns(input), receiptKey: receipt?.key ?? null, receiptName: receipt?.name ?? null, receiptMime: receipt?.type ?? null, recordedById: actor.id })

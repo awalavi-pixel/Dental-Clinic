@@ -111,8 +111,10 @@ export function InvoiceForm(props: Props) {
   const [method, setMethod] = useState<PaymentMethod>(billing.methods[0] ?? "cash");
   const [reference, setReference] = useState("");
 
-  const form = useSubmit((input: InvoiceEditFormInput) =>
-    target.kind === "create" ? createInvoiceAction({ ...input, patientId: target.patientId, visitId: target.visitId, payment: billing.canReceive ? { amount: received, method, reference } : null }) : updateInvoiceAction(target.invoiceId, input),
+  const form = useSubmit((input: InvoiceEditFormInput, submissionId) =>
+    target.kind === "create"
+      ? createInvoiceAction({ ...input, patientId: target.patientId, visitId: target.visitId, payment: billing.canReceive ? { amount: received, method, reference } : null }, submissionId)
+      : updateInvoiceAction(target.invoiceId, input),
   );
 
   const blank = (): Line => ({

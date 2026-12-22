@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { PatientPicker, type PickedPatient } from "@/components/patient-picker";
 import { SlotPicker } from "@/components/slot-picker";
+import { serverAnswer } from "@/components/server-answer";
 import { Alert } from "@/components/alert";
 import { APPOINTMENT_DURATIONS, appointmentSourceLabels } from "@/lib/labels";
 import { formatClock, formatDate, formatDuration, minutesOfDay } from "@/lib/dates";
@@ -16,7 +17,7 @@ import { bookAppointment, busySlots } from "@/server/actions/appointments";
 import type { BusySlot } from "@/server/services/appointments";
 
 type Dentist = { id: string; fullName: string; accepting: boolean };
-type Treatment = { id: string; name: string; durationMinutes: number | null };
+type Treatment = { id: string; name: string; durationMinutes: number | null; defaultDentistId: string | null };
 
 export function BookingForm({
   dentists,
@@ -31,7 +32,7 @@ export function BookingForm({
   dentists: Dentist[];
   treatments: Treatment[];
   hours: { opening: string; closing: string; step: number };
-  defaults: { patient: PickedPatient | null; dentistId: string; date: string; time: string; duration: number; followUpId: string | null; treatmentId: string | null; notes: string | null };
+  defaults: { patient: PickedPatient | null; dentistId: string; isDentistChosen: boolean; date: string; time: string; duration: number; followUpId: string | null; treatmentId: string | null; notes: string | null };
   initialBusy: BusySlot[];
   today: string;
   nowMinutes: number;
@@ -41,6 +42,7 @@ export function BookingForm({
   const [mode, setMode] = useState<"existing" | "new">("existing");
   const [patient, setPatient] = useState<PickedPatient | null>(defaults.patient);
   const [dentistId, setDentistId] = useState(defaults.dentistId);
+  const [isDentistChosen, setIsDentistChosen] = useState(defaults.isDentistChosen);
   const [date, setDate] = useState(defaults.date);
   const [time, setTime] = useState(defaults.time);
   const [duration, setDuration] = useState(defaults.duration);
@@ -56,7 +58,23 @@ export function BookingForm({
 
   const reloadBusy = (nextDentist: string, nextDate: string) => {
     if (!nextDentist || !nextDate) return;
-    startBusy(async () => setBusy(await busySlots(nextDentist, nextDate)));
+    startBusy(async () => {
+      const slots = await serverAnswer(busySlots(nextDentist, nextDate));
+      if (slots) setBusy(slots);
+    });
+  };
+
+  const selectDentist = (id: string) => {
+    setDentistId(id);
+    reloadBusy(id, date);
+  };
+
+  /** Fills in how long the treatment usually takes and who does it, unless the dentist was chosen already. */
+  const selectTreatment = (id: string) => {
+    const treatment = treatments.find((t) => t.id === id);
+    if (treatment?.durationMinutes) setDuration(treatment.durationMinutes);
+    const usual = dentists.find((d) => d.id === treatment?.defaultDentistId && d.accepting);
+    if (usual && !isDentistChosen) selectDentist(usual.id);
   };
 
   const durationOptions = APPOINTMENT_DURATIONS.includes(duration) ? APPOINTMENT_DURATIONS : [...APPOINTMENT_DURATIONS, duration].sort((a, b) => a - b);
@@ -126,38 +144,30 @@ export function BookingForm({
             <CardTitle>Details</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-4 sm:grid-cols-2">
+            <Field label="Treatment" htmlFor="treatmentId" error={form.error("treatmentId")}>
+              <Select id="treatmentId" name="treatmentId" defaultValue={defaults.treatmentId ?? ""} onChange={(e) => selectTreatment(e.target.value)}>
+                <option value="">Consultation / not decided</option>
+                {treatments.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
             <Field label="Dentist" htmlFor="dentistId" required error={form.error("dentistId")}>
               <Select
                 id="dentistId"
                 name="dentistId"
                 value={dentistId}
                 onChange={(e) => {
-                  setDentistId(e.target.value);
-                  reloadBusy(e.target.value, date);
+                  setIsDentistChosen(true);
+                  selectDentist(e.target.value);
                 }}
               >
                 {dentists.map((d) => (
                   <option key={d.id} value={d.id} disabled={!d.accepting}>
                     {d.fullName}
                     {d.accepting ? "" : " (not accepting appointments)"}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label="Treatment" htmlFor="treatmentId" error={form.error("treatmentId")}>
-              <Select
-                id="treatmentId"
-                name="treatmentId"
-                defaultValue={defaults.treatmentId ?? ""}
-                onChange={(e) => {
-                  const t = treatments.find((x) => x.id === e.target.value);
-                  if (t?.durationMinutes) setDuration(t.durationMinutes);
-                }}
-              >
-                <option value="">Consultation / not decided</option>
-                {treatments.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name}
                   </option>
                 ))}
               </Select>

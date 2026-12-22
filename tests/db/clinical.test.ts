@@ -3,11 +3,12 @@ import { addDays } from "@/lib/dates";
 import { changeAppointmentStatus, getAppointment } from "@/server/services/appointments";
 import { getInvoice } from "@/server/services/billing-reads";
 import { completeTreatmentRecord, listPatientVisits, listTreatmentRecords, recordSchema } from "@/server/services/clinical";
-import { getChart, getChartHistory, toothUpdateSchema, updateTooth } from "@/server/services/dental-chart";
+import { getChart, getChartHistory, listToothTreatments, toothUpdateSchema, updateTooth } from "@/server/services/dental-chart";
 import { cancelFollowUp, completeFollowUp, createFollowUp, followUpSummary, listPatientFollowUps, newFollowUpSchema, updateFollowUp, followUpEditSchema } from "@/server/services/followups";
 import { getPatientStats } from "@/server/services/patients";
 import { cancelPrescription, createPrescription, getPrescription, newPrescriptionSchema, saveTemplate, templateSchema } from "@/server/services/prescriptions";
 import { createPlan, listOpenPlanItems, listPatientPlans, planSchema, setPlanItemCancelled, setPlanStatus, updatePlan } from "@/server/services/treatment-plans";
+import { createTreatment, deleteTreatment, listActiveTreatments, listCatalogue, treatmentSchema, updateTreatment } from "@/server/services/treatments";
 import { book, openClinic, refusal, register, treat, treatmentId, type Clinic } from "../support/clinic";
 
 let clinic: Clinic;
@@ -23,6 +24,26 @@ beforeAll(async () => {
 });
 
 const chartOf = async (patientId: string) => Object.fromEntries((await getChart(patientId)).map((t) => [t.tooth, t.surfaces.length ? `${t.condition} ${t.surfaces.join("")}` : t.condition]));
+
+describe("the treatment catalogue", () => {
+  const entry = (details: object = {}) => treatmentSchema.parse({ name: "Night guard", category: "other", isActive: "on", ...details });
+  const offered = async () => (await listActiveTreatments()).find((t) => t.name === "Night guard");
+
+  it("offers a treatment with its price, duration and dentist until it is retired", async () => {
+    await createTreatment(clinic.owner, entry({ standardPrice: "12,500", durationMinutes: "45", defaultDentistId: clinic.dentist.id }));
+    expect(await offered()).toMatchObject({ standardPrice: "12500.00", durationMinutes: 45, defaultDentistId: clinic.dentist.id });
+    expect((await listCatalogue()).find((t) => t.name === "Night guard")).toMatchObject({ dentistName: "Dr. Test Dentist", timesPerformed: 0 });
+    await updateTreatment(clinic.owner, (await offered())!.id, entry({ isActive: undefined }));
+    expect(await offered()).toBeUndefined();
+  });
+
+  it("deletes only what nothing refers to", async () => {
+    await deleteTreatment(clinic.owner, await treatmentId("Night guard"));
+    expect((await listCatalogue()).map((t) => t.name)).not.toContain("Night guard");
+    await book(clinic, (await register(clinic, { fullName: "Booked Aligners" })).id, { treatmentId: await treatmentId("Aligners") });
+    expect(await refusal(deleteTreatment(clinic.owner, await treatmentId("Aligners")))).toContain("cannot be deleted");
+  });
+});
 
 describe("recording a visit", () => {
   it("saves treatment, chart, invoice, payment, follow-up and the finished appointment in one step", async () => {
@@ -47,7 +68,7 @@ describe("recording a visit", () => {
     expect(saved.visitId).toBe(visitId);
     const [visit, ...others] = await listPatientVisits(patientId);
     expect(others).toEqual([]);
-    expect(visit).toMatchObject({ status: "completed", reason: "Pain on chewing", clinicalFindings: "Deep caries on 36", diagnosis: "Irreversible pulpitis", nextVisitDate: addDays(clinic.today, 14), dentistName: "Dr. Test Dentist" });
+    expect(visit).toMatchObject({ status: "completed", appointmentId, appointmentStartsAt: expect.any(Date), reason: "Pain on chewing", clinicalFindings: "Deep caries on 36", diagnosis: "Irreversible pulpitis", nextVisitDate: addDays(clinic.today, 14), dentistName: "Dr. Test Dentist" });
     expect(visit.records).toMatchObject([
       { treatmentName: "Root Canal Treatment", toothNumbers: ["36"], cost: "15000.00", clinicalObservations: "Three canals", procedureNotes: "Rotary files", materialsUsed: "Gutta-percha" },
       { treatmentName: "Teeth Filling", toothNumbers: ["12", "11"], cost: "6000.00" },
@@ -122,7 +143,7 @@ describe("the dental chart", () => {
 
   it("keeps the whole history of a tooth, with who recorded what", async () => {
     const { id: patientId } = await register(clinic);
-    const examine = (condition: string, surfaces: string[] = [], notes = "") => updateTooth(clinic.dentist, patientId, toothUpdateSchema.parse({ tooth: "36", condition, surfaces, notes }));
+    const examine = (condition: string, surfaces: string[] = [], notes = "") => updateTooth(clinic.dentist, patientId, toothUpdateSchema.parse({ tooth: "36", finding: { condition, surfaces, notes }, planned: null }), clinic.settings);
     await examine("decayed", ["O"], "Seen on X-ray");
     await treat(clinic, patientId, { procedures: [{ treatmentId: treatment.filling, teeth: ["36"], surfaces: ["O"] }] });
     // Another filling on the same tooth adds its surface to the first.
@@ -137,6 +158,42 @@ describe("the dental chart", () => {
       ["filled", "crown", "", "Dental Crowns"],
     ]);
     expect(history[0]).toMatchObject({ notes: "Seen on X-ray", recordedBy: "Dr. Test Dentist" });
+  });
+});
+
+describe("planning treatment on the chart", () => {
+  const note = (patientId: string, tooth: string, finding: object | null, treatmentId?: string) =>
+    updateTooth(clinic.dentist, patientId, toothUpdateSchema.parse({ tooth, finding: finding && { surfaces: [], notes: "", ...finding }, planned: treatmentId ? { treatmentId, estimatedCost: "7000" } : null }), clinic.settings);
+
+  it("collects what is planned tooth by tooth in one proposal, and leaves the condition alone", async () => {
+    const { id: patientId } = await register(clinic);
+    await note(patientId, "36", { condition: "decayed", surfaces: ["O"] }, treatment.filling);
+    await note(patientId, "46", null, treatment.crown);
+    expect(await chartOf(patientId)).toEqual({ "36": "decayed O" });
+    const plans = await listPatientPlans(patientId);
+    expect(plans).toMatchObject([{ status: "proposed", dentistName: "Dr. Test Dentist", estimate: "14000.00" }]);
+    expect(plans[0].items.map((i) => [i.description, i.toothNumbers.join()])).toEqual([["Teeth Filling", "36"], ["Dental Crowns", "46"]]);
+
+    // What the patient has accepted stays as it is: the next finding starts a new proposal.
+    await setPlanStatus(clinic.dentist, plans[0].id, "accepted");
+    await note(patientId, "11", null, treatment.crown);
+    expect((await listPatientPlans(patientId)).map((p) => [p.status, p.items.length])).toEqual([["proposed", 1], ["accepted", 2]]);
+  });
+
+  it("tells planned from carried out, tooth by tooth", async () => {
+    const { id: patientId } = await register(clinic);
+    await note(patientId, "36", null, treatment.rootCanal);
+    const [planned] = await listOpenPlanItems(patientId);
+    expect(await listToothTreatments(patientId)).toEqual([]);
+    await treat(clinic, patientId, { procedures: [{ treatmentId: treatment.rootCanal, teeth: ["36"], planItemId: planned.id }, { treatmentId: treatment.scaling }] });
+    expect(await listOpenPlanItems(patientId)).toEqual([]);
+    expect(await listToothTreatments(patientId)).toMatchObject([{ name: "Root Canal Treatment", toothNumbers: ["36"], status: "completed", dentistName: "Dr. Test Dentist" }]);
+  });
+
+  it("asks for something to save", () => {
+    const parse = (finding: object | null) => toothUpdateSchema.safeParse({ tooth: "36", finding, planned: null }).error?.issues.map((i) => [i.path.join("."), i.message]);
+    expect(parse(null)).toEqual([["finding.condition", "Change the condition, add a note or plan a treatment"]]);
+    expect(parse({ condition: "", surfaces: [], notes: "Sensitive" })).toEqual([["finding.condition", "Select a condition"]]);
   });
 });
 
@@ -201,6 +258,7 @@ describe("prescriptions", () => {
         ...details,
       }),
       clinic.today,
+      crypto.randomUUID(),
     );
 
   it("keeps what the dentist wrote, in the order it was written", async () => {

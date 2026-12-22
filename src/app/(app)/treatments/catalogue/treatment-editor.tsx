@@ -1,17 +1,18 @@
 "use client";
 import { useState } from "react";
-import { Pencil, Plus } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox, Input, Select, Textarea } from "@/components/ui/input";
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Field, Form, SubmitButton, useActionForm } from "@/components/form";
-import { saveTreatmentAction } from "@/server/actions/clinical";
+import { Field, Form, SubmitButton, useAction, useActionForm } from "@/components/form";
+import { deleteTreatmentAction, saveTreatmentAction } from "@/server/actions/clinical";
 import type { CatalogueEntry } from "@/server/services/treatments";
 import { toothConditionMeta, treatmentCategoryLabels } from "@/lib/labels";
 import { money } from "@/lib/money";
 import { TOOTH_CONDITIONS } from "@/lib/teeth";
 
-type EditorProps = { treatment?: CatalogueEntry; currency: string };
+type EditorProps = { treatment?: CatalogueEntry; currency: string; dentists: { id: string; fullName: string }[] };
 
 export function TreatmentEditor(props: EditorProps) {
   const [open, setOpen] = useState(false);
@@ -36,7 +37,7 @@ export function TreatmentEditor(props: EditorProps) {
 }
 
 // Rendered inside DialogContent, which unmounts on close: each opening starts from the saved values, without old errors.
-function TreatmentForm({ treatment, currency, onDone }: EditorProps & { onDone: () => void }) {
+function TreatmentForm({ treatment, currency, dentists, onDone }: EditorProps & { onDone: () => void }) {
   const form = useActionForm(saveTreatmentAction.bind(null, treatment?.id ?? null), { onSuccess: onDone });
   return (
     <Form onSubmit={form.onSubmit} className="flex min-h-0 flex-1 flex-col">
@@ -62,6 +63,16 @@ function TreatmentForm({ treatment, currency, onDone }: EditorProps & { onDone: 
         </Field>
         <Field label="Usual duration (minutes)" htmlFor="tr-duration" error={form.error("durationMinutes")} hint="Used as the default appointment length.">
           <Input id="tr-duration" name="durationMinutes" inputMode="numeric" defaultValue={treatment?.durationMinutes ?? ""} />
+        </Field>
+        <Field label="Dentist" htmlFor="tr-dentist" error={form.error("defaultDentistId")} hint="Filled in when the treatment is booked.">
+          <Select id="tr-dentist" name="defaultDentistId" defaultValue={treatment?.defaultDentistId ?? ""}>
+            <option value="">Any dentist</option>
+            {dentists.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.fullName}
+              </option>
+            ))}
+          </Select>
         </Field>
         <Field label="Dental chart when completed" htmlFor="tr-chart" error={form.error("chartCondition")}>
           <Select id="tr-chart" name="chartCondition" defaultValue={treatment?.chartCondition ?? ""}>
@@ -97,5 +108,22 @@ function TreatmentForm({ treatment, currency, onDone }: EditorProps & { onDone: 
         </SubmitButton>
       </DialogFooter>
     </Form>
+  );
+}
+
+export function DeleteTreatmentButton({ id, name }: { id: string; name: string }) {
+  const remove = useAction(deleteTreatmentAction);
+  return (
+    <ConfirmDialog
+      title={`Delete "${name}"`}
+      description="Only treatments that no booking, plan or invoice refers to can be deleted. To stop offering one that has been used, edit it instead."
+      confirmLabel="Delete treatment"
+      destructive
+      onConfirm={() => remove.execute(id)}
+    >
+      <Button variant="ghost" size="icon-sm" aria-label={`Delete ${name}`} disabled={remove.pending}>
+        <Trash2 />
+      </Button>
+    </ConfirmDialog>
   );
 }

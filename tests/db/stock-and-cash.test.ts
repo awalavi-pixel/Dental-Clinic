@@ -17,7 +17,7 @@ beforeAll(async () => {
 const addItem = async (details: Record<string, unknown> = {}) =>
   (await createItem(clinic.owner, newItemSchema.parse({ name: "Nitrile gloves", category: "Disposables", unit: "box", minStock: "5", openingStock: "10", ...details }))).id;
 const moveStock = (itemId: string, type: string, quantity: string, details: Record<string, unknown> = {}) =>
-  recordMovement(clinic.owner, itemId, movementSchema.parse({ type, quantity, ...details }), clinic.today);
+  recordMovement(clinic.owner, itemId, movementSchema.parse({ type, quantity, ...details }), clinic.today, crypto.randomUUID());
 
 describe("inventory", () => {
   it("changes stock only through movements that add up to it", async () => {
@@ -90,9 +90,9 @@ describe("expenses", () => {
   it("adds up by category and month, and keeps removed ones out of the totals but on file", async () => {
     const year = Number(clinic.today.slice(0, 4)) - 1;
     const on = (day: string) => `${year}-${day}`;
-    await createExpense(clinic.owner, spend({ expenseDate: on("01-31"), amount: "1000.10" }), null, "PKR");
-    await createExpense(clinic.owner, spend({ expenseDate: on("02-01"), amount: "2000.20", category: "rent", description: "Rent" }), null, "PKR");
-    const { id } = await createExpense(clinic.owner, spend({ expenseDate: on("02-28"), amount: "999" }), null, "PKR");
+    await createExpense(clinic.owner, spend({ expenseDate: on("01-31"), amount: "1000.10" }), null, "PKR", crypto.randomUUID());
+    await createExpense(clinic.owner, spend({ expenseDate: on("02-01"), amount: "2000.20", category: "rent", description: "Rent" }), null, "PKR", crypto.randomUUID());
+    const { id } = await createExpense(clinic.owner, spend({ expenseDate: on("02-28"), amount: "999" }), null, "PKR", crypto.randomUUID());
     await removeExpense(clinic.owner, id, "Entered twice", "PKR");
     const report = await expenseReport(year);
     expect(report).toMatchObject({ amount: "3000.30", count: 2 });
@@ -105,7 +105,7 @@ describe("expenses", () => {
   });
 
   it("logs a correction and refuses zero and future dates", async () => {
-    const { id } = await createExpense(clinic.owner, spend(), null, "PKR");
+    const { id } = await createExpense(clinic.owner, spend(), null, "PKR", crypto.randomUUID());
     await updateExpense(clinic.owner, id, spend({ amount: "4600" }), null, "PKR");
     expect(await value(sql`select changes->'amount'->>'to' from audit_logs where entity_id = ${id} and action = 'expense.update'`)).toBe("4600.00");
     expect(expenseSchema(clinic.today).safeParse({ ...spend(), amount: "0" }).success).toBe(false);
@@ -121,7 +121,7 @@ describe("closing the day", () => {
     const cash = await pay(clinic, patientId, invoiceId, "3000.50", { paidOn: day, paidTime: "23:59" });
     await pay(clinic, patientId, invoiceId, "2000", { paidOn: day, method: "card" });
     await pay(clinic, patientId, invoiceId, "1000", { paidOn: addDays(day, 1), paidTime: "00:00" });
-    await createExpense(clinic.owner, expenseSchema(clinic.today).parse({ expenseDate: day, category: "other", amount: "500.25", paymentMethod: "cash", description: "Tea" }), null, "PKR");
+    await createExpense(clinic.owner, expenseSchema(clinic.today).parse({ expenseDate: day, category: "other", amount: "500.25", paymentMethod: "cash", description: "Tea" }), null, "PKR", crypto.randomUUID());
     expect(await getClosingDay(day, clinic.settings.timezone)).toMatchObject({ received: "3000.50", paidOut: "500.25", closing: null });
 
     const count = (countedCash: string, notes = "") => closeDay(clinic.owner, day, closingSchema.parse({ openingCash: "5000", countedCash, notes }), clinic.settings);

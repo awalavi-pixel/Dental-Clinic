@@ -24,7 +24,7 @@ function surfaceAt(tooth: string, position: keyof typeof SECTORS): string {
   return position === towardsMidline ? "M" : "D";
 }
 
-export function ToothGlyph({ tooth, state, className }: { tooth: string; state?: ToothState; className?: string }) {
+export function ToothGlyph({ tooth, state, isPlanned, className }: { tooth: string; state?: ToothState; /** Treatment is planned: a dashed ring. */ isPlanned?: boolean; className?: string }) {
   const condition = state?.condition;
   const color = condition && condition !== "healthy" ? toothConditionMeta[condition]?.color : undefined;
   const absent = condition === "missing" || condition === "extracted";
@@ -34,7 +34,7 @@ export function ToothGlyph({ tooth, state, className }: { tooth: string; state?:
     if (bySurface) return state!.surfaces.includes(surface) ? color : undefined;
     return color;
   };
-  const regionClass = (fill: string | undefined) => cn("stroke-border", fill ? "" : "fill-card");
+  const regionClass = (fill: string | undefined) => cn("stroke-muted-foreground/45", fill ? "" : "fill-card");
   return (
     <svg viewBox="0 0 40 40" className={cn("size-9", absent && "opacity-60", className)} aria-hidden>
       {(Object.keys(SECTORS) as (keyof typeof SECTORS)[]).map((position) => {
@@ -49,23 +49,27 @@ export function ToothGlyph({ tooth, state, className }: { tooth: string; state?:
       {absent && (
         <path d="M9 9 31 31M31 9 9 31" stroke={color} strokeWidth={2.6} strokeLinecap="round" />
       )}
+      {isPlanned && <circle cx={20} cy={20} r={18.7} fill="none" className="stroke-brand" strokeWidth={2.2} strokeDasharray="5.2 4.6" />}
     </svg>
   );
 }
 
-export function toothTitle(tooth: string, notation: ToothNotation, state?: ToothState): string {
-  const base = `${toothName(tooth)} (${toothLabel(tooth, notation)})`;
-  if (!state) return base;
-  const s = formatSurfaces(state.surfaces);
-  return `${base} — ${toothConditionMeta[state.condition]?.label ?? state.condition}${s ? ` ${s}` : ""}`;
+/** "Lower left first molar (36) — Decayed O, planned: Teeth Filling" */
+export function toothTitle(tooth: string, notation: ToothNotation, state?: ToothState, planned: string[] = []): string {
+  const facts = [
+    state && [toothConditionMeta[state.condition]?.label ?? state.condition, formatSurfaces(state.surfaces)].filter(Boolean).join(" "),
+    planned.length > 0 && `planned: ${planned.join(", ")}`,
+  ].filter(Boolean);
+  return [`${toothName(tooth)} (${toothLabel(tooth, notation)})`, facts.join(", ")].filter(Boolean).join(" — ");
 }
 
 /**
  * The upper and lower arches as seen facing the patient (patient's right on the left). With
- * `onSelect` the teeth are buttons; `selected` highlights them.
+ * `onSelect` the teeth are buttons; `selected` highlights them, `planned` names what is planned for each.
  */
 export function DentalChart({
   chart,
+  planned = {},
   dentition,
   notation,
   selected = [],
@@ -73,6 +77,7 @@ export function DentalChart({
   size = "md",
 }: {
   chart: Record<string, ToothState>;
+  planned?: Record<string, string[]>;
   dentition: Dentition;
   notation: ToothNotation;
   selected?: string[];
@@ -88,12 +93,12 @@ export function DentalChart({
     const body = (
       <>
         {!labelBelow && label}
-        <ToothGlyph tooth={tooth} state={state} className={cn("aspect-square h-auto w-full", size === "sm" ? "max-w-7" : "max-w-9")} />
+        <ToothGlyph tooth={tooth} state={state} isPlanned={tooth in planned} className={cn("aspect-square h-auto w-full", size === "sm" ? "max-w-7" : "max-w-9")} />
         {labelBelow && label}
       </>
     );
     const className = cn("flex min-w-0 flex-1 flex-col items-center gap-1 rounded-lg px-0.5 py-1.5 transition-colors", isSelected && "bg-brand/10 ring-2 ring-brand");
-    const title = toothTitle(tooth, notation, state);
+    const title = toothTitle(tooth, notation, state, planned[tooth]);
     return onSelect ? (
       <button key={tooth} type="button" title={title} aria-label={title} aria-pressed={isSelected} onClick={() => onSelect(tooth)} className={cn(className, "cursor-pointer hover:bg-muted")}>
         {body}
@@ -113,7 +118,7 @@ export function DentalChart({
     </div>
   );
   return (
-    <div className="overflow-x-auto pb-1">
+    <div className="overflow-x-auto p-0.5">
       <div className={cn("mx-auto", size === "sm" ? "min-w-[440px] max-w-[620px]" : "min-w-[520px] max-w-[760px]")}>
         {row(upper, false)}
         <div className="my-1.5 flex items-center gap-3 px-1 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
@@ -129,8 +134,7 @@ export function DentalChart({
   );
 }
 
-export function ChartLegend({ conditions }: { conditions: string[] }) {
-  if (!conditions.length) return null;
+export function ChartLegend({ conditions, hasPlanned }: { conditions: string[]; hasPlanned: boolean }) {
   return (
     <ul className="flex flex-wrap gap-x-4 gap-y-1.5">
       {conditions.map((c) => (
@@ -139,6 +143,12 @@ export function ChartLegend({ conditions }: { conditions: string[] }) {
           {toothConditionMeta[c]?.label ?? c}
         </li>
       ))}
+      {hasPlanned && (
+        <li className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <span className="size-3 rounded-full border-[1.5px] border-dashed border-brand" />
+          Treatment planned
+        </li>
+      )}
     </ul>
   );
 }

@@ -9,9 +9,9 @@ import { actorFor, getSettings, requirePermission } from "../auth";
 import { completeTreatmentRecord, recordSchema, recordTreatment } from "../services/clinical";
 import { toothUpdateSchema, updateTooth } from "../services/dental-chart";
 import { createPlan, planSchema, PLAN_STATUSES, setPlanItemCancelled, setPlanStatus, updatePlan } from "../services/treatment-plans";
-import { createTreatment, treatmentSchema, updateTreatment } from "../services/treatments";
+import { createTreatment, deleteTreatment, treatmentSchema, updateTreatment } from "../services/treatments";
 
-export async function recordTreatmentAction(input: z.input<typeof recordSchema>): Promise<ActionResult> {
+export async function recordTreatmentAction(input: z.input<typeof recordSchema>, submissionId: string): Promise<ActionResult> {
   let destination: string;
   try {
     const user = await requirePermission("clinical.write");
@@ -20,7 +20,7 @@ export async function recordTreatmentAction(input: z.input<typeof recordSchema>)
     const data = parsed.data;
     if (data.billing) await requirePermission("billing.create");
     if (data.billing?.amountReceived && money(data.billing.amountReceived).greaterThan(0)) await requirePermission("payments.record");
-    const { visitId } = await recordTreatment(await actorFor(user), data, await getSettings());
+    const { visitId } = await recordTreatment(await actorFor(user), data, await getSettings(), z.uuid().parse(submissionId));
     destination = `/patients/${data.patientId}?tab=visits&recorded=${visitId}`;
   } catch (error) {
     return handleActionError(error);
@@ -45,9 +45,9 @@ export async function updateToothAction(patientId: string, input: z.input<typeof
     const user = await requirePermission("clinical.write");
     const parsed = toothUpdateSchema.safeParse(input);
     if (!parsed.success) return validationFailure(parsed.error);
-    await updateTooth(await actorFor(user), z.uuid().parse(patientId), parsed.data);
+    await updateTooth(await actorFor(user), z.uuid().parse(patientId), parsed.data, await getSettings());
     revalidatePath(`/patients/${patientId}`);
-    return success(`Tooth ${parsed.data.tooth} updated.`);
+    return success(parsed.data.planned ? "Saved, and added to the treatment plan." : "Dental chart updated.");
   } catch (error) {
     return handleActionError(error);
   }
@@ -103,6 +103,17 @@ export async function saveTreatmentAction(id: string | null, formData: FormData)
     else await createTreatment(actor, parsed.data);
     revalidatePath("/", "layout");
     return success(id ? "Treatment updated." : "Treatment added to the catalogue.");
+  } catch (error) {
+    return handleActionError(error);
+  }
+}
+
+export async function deleteTreatmentAction(id: string): Promise<ActionResult> {
+  try {
+    const user = await requirePermission("settings.manage");
+    await deleteTreatment(await actorFor(user), z.uuid().parse(id));
+    revalidatePath("/", "layout");
+    return success("Treatment deleted.");
   } catch (error) {
     return handleActionError(error);
   }

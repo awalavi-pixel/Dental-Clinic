@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, useTransition, type KeyboardEvent } from "react";
+import { serverAnswer } from "./server-answer";
 
 const MIN_LENGTH = 2;
 const PAUSE_MS = 180;
@@ -49,8 +50,8 @@ export function useLiveSearch<T>({
     }
     timer.current = setTimeout(() => {
       startTransition(async () => {
-        const results = await search(q);
-        if (latest.current !== q) return;
+        const results = await serverAnswer(search(q));
+        if (!results || latest.current !== q) return;
         setAnswer({ q, results });
         setHighlighted(results.length ? keyOf(results[0]) : "");
         const exact = results.find((result) => isExact(result, q));

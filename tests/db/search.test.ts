@@ -37,10 +37,10 @@ beforeAll(async () => {
   await treat(clinic, ayesha.id, { performedOn: "2024-03-20", procedures: [{ treatmentId: await treatmentId("Root Canal Treatment"), teeth: ["36"], unitPrice: "15000" }] });
   invoiceId = await bill(clinic, ayesha.id, { items: [{ description: "Night guard", unitPrice: "8000" }] });
   const receipt = await pay(clinic, ayesha.id, invoiceId, "3000", { method: "bank_transfer", reference: "TRX-55667" });
-  const prescription = await createPrescription(clinic.dentist, newPrescriptionSchema.parse({ patientId: ayesha.id, dentistId: clinic.dentist.id, issuedOn: clinic.today, items: [{ medicine: "Medicine Q" }] }), clinic.today);
+  const prescription = await createPrescription(clinic.dentist, newPrescriptionSchema.parse({ patientId: ayesha.id, dentistId: clinic.dentist.id, issuedOn: clinic.today, items: [{ medicine: "Medicine Q" }] }), clinic.today, crypto.randomUUID());
   numbers = { invoice: (await getInvoice(invoiceId))!.invoiceNumber, receipt: receipt.receiptNumber, prescription: prescription.rxNumber };
   await createItem(clinic.owner, newItemSchema.parse({ name: "Impression tray", category: "Prosthetics", unit: "piece", minStock: "0", openingStock: "4", sku: "TRAY-L" }));
-  await createExpense(clinic.owner, expenseSchema(clinic.today).parse({ expenseDate: clinic.today, category: "laboratory", amount: "2500", paymentMethod: "cash", description: "Crown from the lab", paidTo: "Smile Lab" }), null, "PKR");
+  await createExpense(clinic.owner, expenseSchema(clinic.today).parse({ expenseDate: clinic.today, category: "laboratory", amount: "2500", paymentMethod: "cash", description: "Crown from the lab", paidTo: "Smile Lab" }), null, "PKR", crypto.randomUUID());
 });
 
 const context = async (role: Role) => ({ permissions: await permissionsOf(role), today: clinic.today, timeZone: clinic.settings.timezone, currency: "PKR" });

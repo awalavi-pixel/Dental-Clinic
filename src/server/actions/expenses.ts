@@ -23,13 +23,13 @@ async function checkForm(formData: FormData, timezone: string): Promise<Checked>
   return { ok: true, input: parsed.data, receipt };
 }
 
-export async function createExpenseAction(formData: FormData): Promise<ActionResult> {
+export async function createExpenseAction(formData: FormData, submissionId: string): Promise<ActionResult> {
   try {
     const user = await requirePermission("expenses.manage");
     const settings = await getSettings();
     const checked = await checkForm(formData, settings.timezone);
     if (!checked.ok) return checked.result;
-    await createExpense(await actorFor(user), checked.input, checked.receipt, settings.currency);
+    await createExpense(await actorFor(user), checked.input, checked.receipt, settings.currency, z.uuid().parse(submissionId));
   } catch (error) {
     return handleActionError(error);
   }

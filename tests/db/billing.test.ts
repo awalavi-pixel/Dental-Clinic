@@ -117,7 +117,7 @@ describe("payments", () => {
     const person = await register(clinic, { fullName: "Two Invoices" });
     const [a, b] = [await bill(clinic, person.id, { items: [{ unitPrice: "700" }] }), await bill(clinic, person.id, { items: [{ unitPrice: "900" }] })];
     const input = collectPaymentSchema.parse({ patientId: person.id, allocations: [{ invoiceId: a, amount: "700" }, { invoiceId: b, amount: "300" }], method: "bank_transfer", reference: "TRX-1", paidOn: clinic.today, paidTime: "00:00" });
-    expect(await collectPayment(clinic.owner, input, clinic.settings)).toHaveLength(2);
+    expect(await collectPayment(clinic.owner, input, clinic.settings, crypto.randomUUID())).toHaveLength(2);
     expect([(await getInvoice(a))?.status, (await getInvoice(b))?.balance]).toEqual(["paid", "600.00"]);
   });
 

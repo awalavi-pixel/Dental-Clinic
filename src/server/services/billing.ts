@@ -26,6 +26,7 @@ import { audit, type Actor } from "./audit";
 import { requireActivePatient } from "./patients";
 import { requireDentist } from "./staff";
 import type { ClinicSettings } from "./settings";
+import { claimSubmission } from "./submissions";
 
 /* -------------------------------------------------------------- validation */
 
@@ -338,8 +339,9 @@ export async function insertInvoice(
 }
 
 /** A new invoice from the billing screen, optionally with a payment received at the counter. */
-export async function createInvoice(actor: Actor, input: NewInvoiceInput, settings: ClinicSettings): Promise<{ id: string }> {
+export async function createInvoice(actor: Actor, input: NewInvoiceInput, settings: ClinicSettings, submissionId: string): Promise<{ id: string }> {
   return db.transaction(async (tx) => {
+    await claimSubmission(tx, submissionId);
     if (input.visitId) {
       const [visit] = await tx.select({ patientId: visits.patientId }).from(visits).where(eq(visits.id, input.visitId));
       if (!visit || visit.patientId !== input.patientId) throw new UserError("The visit was not found for this patient.");
@@ -502,12 +504,13 @@ export async function insertPayment(tx: Transaction, actor: Actor, draft: Paymen
 }
 
 /** One amount received from a patient, split across their open invoices; each part gets its own receipt. */
-export async function collectPayment(actor: Actor, input: CollectPaymentInput, settings: ClinicSettings): Promise<{ id: string; receiptNumber: string }[]> {
+export async function collectPayment(actor: Actor, input: CollectPaymentInput, settings: ClinicSettings, submissionId: string): Promise<{ id: string; receiptNumber: string }[]> {
   const parts = input.allocations.filter((a): a is { invoiceId: string; amount: string } => !!a.amount && money(a.amount).greaterThan(0));
   if (!parts.length) throw new UserError("Enter the amount received against at least one invoice.");
   if (new Set(parts.map((p) => p.invoiceId)).size !== parts.length) throw new UserError("An invoice appears twice.");
   const paidAt = zonedToUtc(input.paidOn, input.paidTime, settings.timezone);
   return db.transaction(async (tx) => {
+    await claimSubmission(tx, submissionId);
     const owned = await tx
       .select({ id: invoices.id })
       .from(invoices)

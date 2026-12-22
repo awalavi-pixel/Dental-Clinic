@@ -1,11 +1,12 @@
 import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { db, type Transaction } from "@/lib/db";
-import { staff, treatmentPlanItems, treatmentPlans, treatmentRecords, treatments } from "@/lib/db/schema";
+import { doctors, staff, treatmentPlanItems, treatmentPlans, treatmentRecords, treatments } from "@/lib/db/schema";
 import { UserError } from "@/lib/action-result";
+import { formatDate, today } from "@/lib/dates";
 import { formatMoney, money, sum, toDb } from "@/lib/money";
 import { isTooth, sortTeeth } from "@/lib/teeth";
-import { amount, optionalText, optionalUuid, requiredText } from "@/lib/validation";
+import { amount, optionalText, optionalUuid, requiredText, uuid } from "@/lib/validation";
 import { audit, type Actor } from "./audit";
 import { requireActivePatient } from "./patients";
 import type { ClinicSettings } from "./settings";
@@ -44,12 +45,14 @@ function planTotal(items: { estimatedCost: string }[]) {
   return sum(items.map((i) => i.estimatedCost));
 }
 
+/** Adds procedures to a plan, after the ones it has. */
 async function insertItems(tx: Transaction, planId: string, items: PlanInput["items"]) {
   if (items.some((i) => i.treatmentId)) {
     const ids = [...new Set(items.map((i) => i.treatmentId).filter((id): id is string => !!id))];
     const found = await tx.select({ id: treatments.id }).from(treatments).where(inArray(treatments.id, ids));
     if (found.length !== ids.length) throw new UserError("A selected treatment no longer exists.");
   }
+  const position = await tx.$count(treatmentPlanItems, eq(treatmentPlanItems.planId, planId));
   await tx.insert(treatmentPlanItems).values(
     items.map((item, i) => ({
       planId,
@@ -58,7 +61,7 @@ async function insertItems(tx: Transaction, planId: string, items: PlanInput["it
       toothNumbers: sortTeeth(item.teeth),
       estimatedCost: toDb(money(item.estimatedCost)),
       phase: item.phase,
-      sortOrder: i,
+      sortOrder: position + i,
     })),
   );
 }
@@ -79,6 +82,39 @@ export async function createPlan(actor: Actor, patientId: string, input: PlanInp
       summary: `Proposed treatment plan "${input.title}" for ${patient.name} (${patient.code}): ${input.items.length} procedures, estimate ${formatMoney(planTotal(input.items), settings.currency)}`,
     });
     return plan;
+  });
+}
+
+export const toothPlanSchema = z.object({ treatmentId: uuid("Select a treatment"), estimatedCost: amount("Enter the estimate") });
+
+/**
+ * Plans a treatment for one tooth. It joins the patient's newest proposal, or starts one, so that what is
+ * found tooth by tooth ends up in a single plan. A plan the patient has accepted is left as it is.
+ */
+export async function planForTooth(tx: Transaction, actor: Actor, patient: { id: string; name: string; code: string }, tooth: string, input: z.infer<typeof toothPlanSchema>, settings: ClinicSettings): Promise<void> {
+  const [treatment] = await tx.select({ name: treatments.name }).from(treatments).where(eq(treatments.id, input.treatmentId));
+  if (!treatment) throw new UserError("This treatment no longer exists.", "planned.treatmentId");
+  let [plan] = await tx
+    .select({ id: treatmentPlans.id, title: treatmentPlans.title })
+    .from(treatmentPlans)
+    .where(and(eq(treatmentPlans.patientId, patient.id), eq(treatmentPlans.status, "proposed")))
+    .orderBy(desc(treatmentPlans.createdAt))
+    .limit(1)
+    .for("update");
+  if (!plan) {
+    const [dentist] = await tx.select({ id: doctors.staffId }).from(doctors).where(eq(doctors.staffId, actor.id));
+    [plan] = await tx
+      .insert(treatmentPlans)
+      .values({ patientId: patient.id, dentistId: dentist?.id, title: `Treatment plan, ${formatDate(today(settings.timezone))}`, createdById: actor.id })
+      .returning({ id: treatmentPlans.id, title: treatmentPlans.title });
+  }
+  await insertItems(tx, plan.id, [{ treatmentId: input.treatmentId, description: treatment.name, teeth: [tooth], estimatedCost: input.estimatedCost, phase: 1 }]);
+  await audit(tx, actor, {
+    action: "plan.add_item",
+    entityType: "treatment_plan",
+    entityId: plan.id,
+    patientId: patient.id,
+    summary: `Planned ${treatment.name} on tooth ${tooth} for ${patient.name} (${patient.code}) in "${plan.title}", estimate ${formatMoney(input.estimatedCost, settings.currency)}`,
   });
 }
 

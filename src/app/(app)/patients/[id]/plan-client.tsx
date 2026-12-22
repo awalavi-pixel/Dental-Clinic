@@ -61,12 +61,13 @@ export function PlanEditor(props: PlanProps) {
 
 // Rendered inside DialogContent, which unmounts on close: each opening starts from the saved plan, without old errors.
 function PlanForm({ context, plan, onDone }: PlanProps & { onDone: () => void }) {
+  const procedures = plan?.items.filter((i) => i.status !== "cancelled") ?? [];
   const [state, setState] = useState(() => ({
     title: plan?.title ?? "",
     dentistId: plan?.dentistId ?? "",
     notes: plan?.notes ?? "",
-    items: plan
-      ? plan.items.map((i) => ({ key: nextKey++, treatmentId: i.treatmentId ?? "", description: i.description, teeth: i.toothNumbers, estimatedCost: money(i.estimatedCost).toString(), phase: String(i.phase), costTouched: true }))
+    items: procedures.length
+      ? procedures.map((i) => ({ key: nextKey++, treatmentId: i.treatmentId ?? "", description: i.description, teeth: i.toothNumbers, estimatedCost: money(i.estimatedCost).toString(), phase: String(i.phase), costTouched: true }))
       : [blankItem()],
   }));
   const save = useSubmit((input: PlanFormInput) => savePlanAction(plan ? { planId: plan.id } : { patientId: context.patientId }, input), { onSuccess: onDone });

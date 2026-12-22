@@ -1,11 +1,11 @@
 import { asc, count, eq, max } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { treatmentRecords, treatments } from "@/lib/db/schema";
+import { appointments, followUps, invoiceItems, staff, treatmentPlanItems, treatmentRecords, treatments } from "@/lib/db/schema";
 import { UserError } from "@/lib/action-result";
 import { money, toDb } from "@/lib/money";
 import { TOOTH_CONDITIONS } from "@/lib/teeth";
-import { checkbox, optionalAmount, optionalText, requiredText } from "@/lib/validation";
+import { checkbox, optionalAmount, optionalText, optionalUuid, requiredText } from "@/lib/validation";
 import { audit, diff, type Actor } from "./audit";
 
 export const TREATMENT_CATEGORIES = [
@@ -31,6 +31,7 @@ export const treatmentSchema = z.object({
   description: optionalText(1000),
   standardPrice: optionalAmount(),
   durationMinutes: z.preprocess(blankToNull, z.coerce.number().int("Whole minutes").min(5, "At least 5 minutes").max(480, "At most 8 hours").nullable()),
+  defaultDentistId: optionalUuid(),
   chartCondition: z.preprocess(blankToNull, z.enum(TOOTH_CONDITIONS).nullable()),
   requiresTooth: checkbox(),
   isActive: checkbox(),
@@ -50,7 +51,6 @@ export async function createTreatment(actor: Actor, input: TreatmentInput): Prom
   });
 }
 
-/** Catalogue entries are never deleted (records refer to them); retiring one hides it from pickers. */
 export async function updateTreatment(actor: Actor, id: string, input: TreatmentInput): Promise<void> {
   await db.transaction(async (tx) => {
     const [before] = await tx.select().from(treatments).where(eq(treatments.id, id)).for("update");
@@ -65,6 +65,18 @@ export async function updateTreatment(actor: Actor, id: string, input: Treatment
 }
 
 /** The full catalogue with how often each treatment has been performed, for the catalogue screen. */
+/** Removes an entry that was added by mistake. Once anything refers to a treatment it can only be retired, which takes it out of the pickers. */
+export async function deleteTreatment(actor: Actor, id: string): Promise<void> {
+  await db.transaction(async (tx) => {
+    for (const table of [treatmentRecords, treatmentPlanItems, appointments, invoiceItems, followUps]) {
+      if (await tx.$count(table, eq(table.treatmentId, id))) throw new UserError("Patient records refer to this treatment, so it cannot be deleted. Edit it and untick “Offered” to take it out of the lists.");
+    }
+    const [row] = await tx.delete(treatments).where(eq(treatments.id, id)).returning({ name: treatments.name });
+    if (!row) throw new UserError("Treatment not found.");
+    await audit(tx, actor, { action: "treatment_catalogue.delete", entityType: "treatment", entityId: id, summary: `Deleted "${row.name}" from the treatment catalogue` });
+  });
+}
+
 export async function listCatalogue() {
   return db
     .select({
@@ -78,12 +90,15 @@ export async function listCatalogue() {
       requiresTooth: treatments.requiresTooth,
       isActive: treatments.isActive,
       sortOrder: treatments.sortOrder,
+      defaultDentistId: treatments.defaultDentistId,
+      dentistName: staff.fullName,
       timesPerformed: count(treatmentRecords.id),
       lastPerformed: max(treatmentRecords.performedOn),
     })
     .from(treatments)
     .leftJoin(treatmentRecords, eq(treatmentRecords.treatmentId, treatments.id))
-    .groupBy(treatments.id)
+    .leftJoin(staff, eq(staff.id, treatments.defaultDentistId))
+    .groupBy(treatments.id, staff.id)
     .orderBy(asc(treatments.sortOrder), asc(treatments.name));
 }
 
@@ -103,6 +118,7 @@ export async function listActiveTreatments() {
       category: treatments.category,
       standardPrice: treatments.standardPrice,
       durationMinutes: treatments.durationMinutes,
+      defaultDentistId: treatments.defaultDentistId,
       chartCondition: treatments.chartCondition,
       requiresTooth: treatments.requiresTooth,
     })

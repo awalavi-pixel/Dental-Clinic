@@ -10,6 +10,7 @@ import { audit, type Actor } from "./audit";
 import { hasWords, identifiesPatient } from "./matching";
 import { requireActivePatient } from "./patients";
 import { requireDentist } from "./staff";
+import { claimSubmission } from "./submissions";
 
 /* -------------------------------------------------------------- validation */
 
@@ -56,9 +57,10 @@ function medicineList(items: { medicine: string }[]): string {
   return items.length ? items.map((i) => i.medicine).join(", ") : "advice only";
 }
 
-export async function createPrescription(actor: Actor, input: NewPrescriptionInput, today: string): Promise<{ id: string; rxNumber: string }> {
+export async function createPrescription(actor: Actor, input: NewPrescriptionInput, today: string, submissionId: string): Promise<{ id: string; rxNumber: string }> {
   if (input.issuedOn > today) throw new UserError("The prescription date cannot be in the future.", "issuedOn");
   return db.transaction(async (tx) => {
+    await claimSubmission(tx, submissionId);
     const patient = await requireActivePatient(tx, input.patientId);
     await requireDentist(tx, input.dentistId);
     if (input.visitId) await requirePatientVisit(tx, input.visitId, input.patientId);

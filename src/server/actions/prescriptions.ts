@@ -17,14 +17,14 @@ import {
   type TemplateFormInput,
 } from "../services/prescriptions";
 
-export async function createPrescriptionAction(input: NewPrescriptionFormInput): Promise<ActionResult> {
+export async function createPrescriptionAction(input: NewPrescriptionFormInput, submissionId: string): Promise<ActionResult> {
   let destination: string;
   try {
     const user = await requirePermission("prescriptions.write");
     const parsed = newPrescriptionSchema.safeParse(input);
     if (!parsed.success) return validationFailure(parsed.error);
     const settings = await getSettings();
-    const { id } = await createPrescription(await actorFor(user), parsed.data, today(settings.timezone));
+    const { id } = await createPrescription(await actorFor(user), parsed.data, today(settings.timezone), z.uuid().parse(submissionId));
     destination = `/prescriptions/${id}?created=1`;
   } catch (error) {
     return handleActionError(error);

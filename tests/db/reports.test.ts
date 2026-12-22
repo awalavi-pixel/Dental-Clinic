@@ -51,7 +51,7 @@ beforeAll(async () => {
     if (i % 5 === 4 && receipts.length) await voidPayment(clinic.owner, receipts[0].id, "Entered twice", clinic.settings);
     if (cancelled && !paid) await voidInvoice(clinic.owner, invoiceId, "Wrong patient", clinic.settings);
     if (i % 4 === 0) await treat(clinic, patientId, { performedOn: day < range.from ? range.from : day, procedures: [{ treatmentId: catalogue[0], teeth: ["36"], unitPrice: "3000" }] });
-    const { id: expenseId } = await createExpense(clinic.owner, expenseSchema(clinic.today).parse({ expenseDate: day, category: i % 2 ? "rent" : "utilities", amount: `${200 + i}.99`, paymentMethod: "cash", description: "Bill" }), null, "PKR");
+    const { id: expenseId } = await createExpense(clinic.owner, expenseSchema(clinic.today).parse({ expenseDate: day, category: i % 2 ? "rent" : "utilities", amount: `${200 + i}.99`, paymentMethod: "cash", description: "Bill" }), null, "PKR", crypto.randomUUID());
     if (i % 7 === 6) await removeExpense(clinic.owner, expenseId, "Entered twice", "PKR");
   }
 });
@@ -152,7 +152,7 @@ describe("the data export", () => {
     // One of everything, so that every table has a row to write.
     const { id: patientId } = await register(clinic, { fullName: '=HYPERLINK("http://bad.example")' }, { conditions: ["Epilepsy", "Asthma"], bloodGroup: "O+" });
     await createPlan(clinic.dentist, patientId, planSchema.parse({ title: "Plan", items: [{ description: "Scaling", teeth: [], estimatedCost: "3000", phase: 1 }] }), clinic.settings);
-    await createPrescription(clinic.dentist, newPrescriptionSchema.parse({ patientId, dentistId: clinic.dentist.id, issuedOn: clinic.today, items: [{ medicine: "Medicine A" }] }), clinic.today);
+    await createPrescription(clinic.dentist, newPrescriptionSchema.parse({ patientId, dentistId: clinic.dentist.id, issuedOn: clinic.today, items: [{ medicine: "Medicine A" }] }), clinic.today, crypto.randomUUID());
     await createFollowUp(clinic.owner, newFollowUpSchema.parse({ patientId, dueDate: clinic.today, reason: "Check", priority: "low" }), clinic.today);
     await createItem(clinic.owner, newItemSchema.parse({ name: "Gloves", category: "Disposables", unit: "box", minStock: "1", openingStock: "2" }));
     await saveSupplier(clinic.owner, null, supplierSchema.parse({ name: "Supplier" }));

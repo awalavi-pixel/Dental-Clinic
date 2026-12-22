@@ -20,7 +20,7 @@ beforeAll(async () => {
   invoiceId = await bill(clinic, patientId, { items: [{ unitPrice: "1000" }] });
   await pay(clinic, patientId, invoiceId, "400");
   await book(clinic, patientId);
-  await updateTooth(clinic.dentist, patientId, toothUpdateSchema.parse({ tooth: "36", condition: "decayed", surfaces: [], notes: "" }));
+  await updateTooth(clinic.dentist, patientId, toothUpdateSchema.parse({ tooth: "36", finding: { condition: "decayed", surfaces: [], notes: "" }, planned: null }), clinic.settings);
   await createItem(clinic.owner, newItemSchema.parse({ name: "Gloves", category: "Disposables", unit: "box", minStock: "0", openingStock: "4" }));
 });
 

@@ -4,11 +4,11 @@ import { treatmentCategoryLabels } from "@/lib/labels";
 import type { TreatmentOption } from "@/server/services/treatments";
 
 /** Catalogue treatments grouped by category. */
-export function TreatmentSelect({ treatments, value, onChange, id }: { treatments: TreatmentOption[]; value: string; onChange: (id: string) => void; id?: string }) {
+export function TreatmentSelect({ treatments, value, onChange, id, placeholder = "Select treatment…" }: { treatments: TreatmentOption[]; value: string; onChange: (id: string) => void; id?: string; placeholder?: string }) {
   const categories = [...new Set(treatments.map((t) => t.category))];
   return (
     <Select id={id} value={value} onChange={(e) => onChange(e.target.value)}>
-      <option value="">Select treatment…</option>
+      <option value="">{placeholder}</option>
       {categories.map((c) => (
         <optgroup key={c} label={treatmentCategoryLabels[c] ?? c}>
           {treatments

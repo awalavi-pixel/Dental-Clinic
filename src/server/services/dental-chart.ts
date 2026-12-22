@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, lte, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, gte, lte, ne, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { db, type Transaction } from "@/lib/db";
 import { dentalChartHistory, dentalCharts, patients, staff, treatmentRecords } from "@/lib/db/schema";
@@ -9,6 +9,8 @@ import { optionalText } from "@/lib/validation";
 import { audit, type Actor } from "./audit";
 import { requireActivePatient } from "./patients";
 import { identifiesPatient } from "./matching";
+import type { ClinicSettings } from "./settings";
+import { planForTooth, toothPlanSchema } from "./treatment-plans";
 
 export type ChartChange = {
   patientId: string;
@@ -63,35 +65,38 @@ export function describeChartChange(tooth: string, previous: string | null, cond
   return `tooth ${tooth}: ${label(previous)} → ${label(condition)}${s ? ` (${s})` : ""}`;
 }
 
-export const toothUpdateSchema = z.object({
-  tooth: z.string().refine(isTooth, "Select a tooth"),
+const findingSchema = z.object({
   condition: z.enum(TOOTH_CONDITIONS, { message: "Select a condition" }),
   surfaces: z.array(z.enum(SURFACES)).max(SURFACES.length),
   notes: optionalText(500),
 });
 
-export type ToothUpdate = z.infer<typeof toothUpdateSchema>;
+export const toothUpdateSchema = z
+  .object({
+    tooth: z.string().refine(isTooth, "Select a tooth"),
+    /** Null when the condition stays as it is. */
+    finding: findingSchema.nullable(),
+    planned: toothPlanSchema.nullable(),
+  })
+  .refine((update) => update.finding || update.planned, { message: "Change the condition, add a note or plan a treatment", path: ["finding", "condition"] });
 
-/** A dentist's manual chart entry (an examination finding, or a correction). */
-export async function updateTooth(actor: Actor, patientId: string, input: ToothUpdate): Promise<void> {
+export type ToothUpdate = z.input<typeof toothUpdateSchema>;
+
+/** What a dentist notes about one tooth: an examination finding or correction, and the treatment it needs. */
+export async function updateTooth(actor: Actor, patientId: string, { tooth, finding, planned }: z.infer<typeof toothUpdateSchema>, settings: ClinicSettings): Promise<void> {
   await db.transaction(async (tx) => {
     const patient = await requireActivePatient(tx, patientId);
-    const { previous, surfaces } = await applyChartChange(tx, actor, {
-      patientId,
-      tooth: input.tooth,
-      condition: input.condition,
-      surfaces: input.surfaces,
-      notes: input.notes,
-      treatmentRecordId: null,
-      mergeSurfaces: false,
-    });
-    await audit(tx, actor, {
-      action: "chart.update",
-      entityType: "dental_chart",
-      entityId: patientId,
-      patientId,
-      summary: `Updated the dental chart of ${patient.name} (${patient.code}) — ${describeChartChange(input.tooth, previous, input.condition, surfaces)}`,
-    });
+    if (finding) {
+      const { previous, surfaces } = await applyChartChange(tx, actor, { patientId, tooth, ...finding, treatmentRecordId: null, mergeSurfaces: false });
+      await audit(tx, actor, {
+        action: "chart.update",
+        entityType: "dental_chart",
+        entityId: patientId,
+        patientId,
+        summary: `Updated the dental chart of ${patient.name} (${patient.code}) — ${describeChartChange(tooth, previous, finding.condition, surfaces)}`,
+      });
+    }
+    if (planned) await planForTooth(tx, actor, { id: patientId, ...patient }, tooth, planned, settings);
   });
 }
 
@@ -128,6 +133,25 @@ export async function getChartHistory(patientId: string) {
 }
 
 export type ChartHistoryEntry = Awaited<ReturnType<typeof getChartHistory>>[number];
+
+/** Treatment carried out on single teeth, newest first. */
+export async function listToothTreatments(patientId: string) {
+  return db
+    .select({
+      id: treatmentRecords.id,
+      name: treatmentRecords.treatmentName,
+      toothNumbers: treatmentRecords.toothNumbers,
+      status: treatmentRecords.status,
+      performedOn: treatmentRecords.performedOn,
+      dentistName: staff.fullName,
+    })
+    .from(treatmentRecords)
+    .innerJoin(staff, eq(staff.id, treatmentRecords.dentistId))
+    .where(and(eq(treatmentRecords.patientId, patientId), ne(treatmentRecords.toothNumbers, [])))
+    .orderBy(desc(treatmentRecords.performedOn), desc(treatmentRecords.createdAt));
+}
+
+export type ToothTreatment = Awaited<ReturnType<typeof listToothTreatments>>[number];
 
 export type ChartChangeFilters = { q?: string; from?: string; to?: string; condition?: string; page: number };
 

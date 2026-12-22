@@ -6,6 +6,7 @@ import { Field, Form, FormSection, SubmitButton, useActionForm } from "@/compone
 import { Checkbox, Input, Select, Textarea } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { PatientPicker, type PickedPatient } from "@/components/patient-picker";
+import { serverAnswer } from "@/components/server-answer";
 import { BLOOD_GROUPS, MEDICAL_CONDITIONS, patientCategoryLabels, registrationSourceLabels } from "@/lib/labels";
 import { ageOn, formatDate } from "@/lib/dates";
 import { checkDuplicates, registerPatient, savePatient } from "@/server/actions/patients";
@@ -84,7 +85,10 @@ export function PatientForm({
       excludeId: defaults.id,
     };
     if (!probe.fullName && !probe.phone && !probe.email && !probe.cnic) return;
-    startCheck(async () => setLiveDuplicates(await checkDuplicates(probe)));
+    startCheck(async () => {
+      const found = await serverAnswer(checkDuplicates(probe));
+      if (found) setLiveDuplicates(found);
+    });
   };
 
   // Duplicates found when submitting block registration until staff confirm; live ones only inform.

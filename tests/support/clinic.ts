@@ -71,13 +71,13 @@ export async function bill(clinic: Clinic, patientId: string, { items, ...detail
     items: items.map((item) => ({ description: "Consultation", teeth: [], quantity: 1, ...item })),
     ...details,
   });
-  return (await createInvoice(clinic.owner, input, clinic.settings)).id;
+  return (await createInvoice(clinic.owner, input, clinic.settings, crypto.randomUUID())).id;
 }
 
 /** Receives a payment against one invoice, dated today at midnight unless told otherwise. */
 export async function pay(clinic: Clinic, patientId: string, invoiceId: string, amount: string, details: Record<string, unknown> = {}): Promise<{ id: string; receiptNumber: string }> {
   const input = collectPaymentSchema.parse({ patientId, allocations: [{ invoiceId, amount }], method: "cash", paidOn: clinic.today, paidTime: "00:00", ...details });
-  const [receipt] = await collectPayment(clinic.owner, input, clinic.settings);
+  const [receipt] = await collectPayment(clinic.owner, input, clinic.settings, crypto.randomUUID());
   return receipt;
 }
 
@@ -99,7 +99,7 @@ export async function treat(clinic: Clinic, patientId: string, { procedures, ...
     procedures: procedures.map((p) => ({ teeth: [], surfaces: [], status: "completed", quantity: 1, unitPrice: "0", ...p })),
     ...details,
   });
-  return recordTreatment(clinic.dentist, input, clinic.settings);
+  return recordTreatment(clinic.dentist, input, clinic.settings, crypto.randomUUID());
 }
 
 /** The id of a treatment in the clinic's catalogue. */

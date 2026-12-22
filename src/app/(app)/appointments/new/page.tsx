@@ -46,7 +46,8 @@ export default async function NewAppointmentPage({ searchParams }: PageProps<"/a
   const patientId = followUp?.patientId ?? readUuid(sp, "patient");
   const patient = patientId ? await getPatientBrief(patientId) : null;
   const accepting = dentists.filter((d) => d.accepting);
-  const preferred = [readUuid(sp, "dentist"), followUp?.dentistId, patient?.assignedDentistId, user.isDentist ? user.id : null].find(
+  const askedFor = readUuid(sp, "dentist") ?? followUp?.dentistId;
+  const preferred = [askedFor, patient?.assignedDentistId, user.isDentist ? user.id : null].find(
     (id) => id && accepting.some((d) => d.id === id),
   );
   const dentistId = preferred ?? accepting[0]?.id ?? dentists[0].id;
@@ -73,6 +74,7 @@ export default async function NewAppointmentPage({ searchParams }: PageProps<"/a
         defaults={{
           patient: patient && { id: patient.id, fullName: patient.fullName, patientCode: patient.patientCode, phone: patient.phone },
           dentistId,
+          isDentistChosen: askedFor === dentistId,
           date,
           time: requestedTime && isTimeString(requestedTime) ? requestedTime.slice(0, 5) : "",
           duration: treatments.find((t) => t.id === followUp?.treatmentId)?.durationMinutes ?? settings.defaultAppointmentMinutes,

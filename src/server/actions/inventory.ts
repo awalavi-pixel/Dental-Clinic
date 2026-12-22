@@ -61,13 +61,13 @@ export async function setItemActiveAction(id: string, active: boolean): Promise<
   }
 }
 
-export async function recordMovementAction(itemId: string, formData: FormData): Promise<ActionResult> {
+export async function recordMovementAction(itemId: string, formData: FormData, submissionId: string): Promise<ActionResult> {
   try {
     const user = await requirePermission("inventory.manage");
     const parsed = movementSchema.safeParse(formToObject(formData));
     if (!parsed.success) return validationFailure(parsed.error);
     const settings = await getSettings();
-    const { balance, unit } = await recordMovement(await actorFor(user), z.uuid().parse(itemId), parsed.data, today(settings.timezone));
+    const { balance, unit } = await recordMovement(await actorFor(user), z.uuid().parse(itemId), parsed.data, today(settings.timezone), z.uuid().parse(submissionId));
     revalidatePath("/", "layout");
     return success(`${isStockIn(parsed.data.type) ? "Stock added" : "Stock removed"}. ${formatQuantity(balance)} ${unit} now in stock.`);
   } catch (error) {

@@ -17,6 +17,7 @@ import { requireActivePatient } from "./patients";
 import { requireDentist } from "./staff";
 import { hasWords, identifiesPatient } from "./matching";
 import type { ClinicSettings } from "./settings";
+import { claimSubmission } from "./submissions";
 import { linkPlanItem, refreshPlanStatus } from "./treatment-plans";
 
 /* ------------------------------------------------------------- validation */
@@ -109,12 +110,13 @@ async function resolveVisit(tx: Transaction, actor: Actor, input: RecordInput, c
  * treatment-plan progress, the invoice (with any authorised discounts) and payment received, a
  * follow-up, and checking the patient out. Either everything is saved or nothing is.
  */
-export async function recordTreatment(actor: Actor, input: RecordInput, settings: ClinicSettings): Promise<{ visitId: string; invoiceId: string | null }> {
+export async function recordTreatment(actor: Actor, input: RecordInput, settings: ClinicSettings, submissionId: string): Promise<{ visitId: string; invoiceId: string | null }> {
   const clinicToday = todayIn(settings.timezone);
   if (input.performedOn > clinicToday) throw new UserError("The treatment date cannot be in the future.", "performedOn");
   if (input.followUp && input.followUp.dueDate < clinicToday) throw new UserError("The follow-up date must be today or later.", "followUp.dueDate");
 
   return db.transaction(async (tx) => {
+    await claimSubmission(tx, submissionId);
     const patient = await requireActivePatient(tx, input.patientId);
     const patientLabel = `${patient.name} (${patient.code})`;
     await requireDentist(tx, input.dentistId);
@@ -424,10 +426,12 @@ export async function listPatientVisits(patientId: string) {
       checkInAt: visits.checkInAt,
       checkOutAt: visits.checkOutAt,
       appointmentId: visits.appointmentId,
+      appointmentStartsAt: appointments.startsAt,
       dentistName: staff.fullName,
     })
     .from(visits)
     .leftJoin(staff, eq(staff.id, visits.dentistId))
+    .leftJoin(appointments, eq(appointments.id, visits.appointmentId))
     .where(eq(visits.patientId, patientId))
     .orderBy(desc(visits.visitDate), desc(visits.createdAt))
     .limit(200);
