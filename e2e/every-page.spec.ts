@@ -58,6 +58,13 @@ for (const role of ["owner", "dentist", "receptionist", "accountant", "manager"]
       const layouts = new Set<string>();
       const problems: string[] = [];
       context.on("weberror", (error) => problems.push(`${error.page()?.url()}: ${error.error().message}`));
+      // Fields repeat what was typed before the page had loaded (components/ui/early-change.ts), and here nobody types.
+      await context.addInitScript(() => {
+        const report = ({ isTrusted, target }: Event) => {
+          if (!isTrusted) throw new Error(`Changed by nobody: ${(target as Element).outerHTML.slice(0, 200)}`);
+        };
+        for (const type of ["input", "change"]) addEventListener(type, report, true);
+      });
 
       const visit = async (page: Page, { path, from }: Visit) => {
         const answer = await ask(context, path);

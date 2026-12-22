@@ -1,10 +1,35 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { field, figure, fillIn, register, someone } from "./support/clinic";
 import { signedInAs } from "./support/settings";
 
 test.use({ storageState: signedInAs("receptionist") });
 
 const UNREACHABLE = "The clinic system cannot be reached";
+
+/** Registers a patient, bills them 10,000, and leaves the invoice open. */
+async function billed(page: Page, firstName: string) {
+  const patient = someone(firstName);
+  await register(page, patient);
+  await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Billing", exact: true }).click();
+  await page.getByRole("main").getByRole("link", { name: "Create invoice" }).first().click();
+  await page.getByRole("button", { name: "Add item" }).click();
+  await fillIn(page, { Description: "Night guard", "Price (PKR)": "10000" });
+  await page.getByRole("button", { name: "Create invoice" }).click();
+  await expect(figure(page, "Balance due")).toHaveText("PKR 10,000");
+  return patient;
+}
+
+/** Opens a page and does something on it before any of its scripts have loaded. */
+async function whileLoading(page: Page, path: string, act: () => Promise<unknown>) {
+  const { promise: slow, resolve: arrive } = Promise.withResolvers<void>();
+  await page.route("**/_next/static/**/*.js", async (route) => {
+    await slow;
+    await route.continue();
+  });
+  await page.goto(path, { waitUntil: "commit" });
+  await act();
+  arrive();
+}
 
 test("without a connection nothing typed is lost, and it can be saved once the connection is back", async ({ page, context }) => {
   const patient = someone("Shaista");
@@ -23,15 +48,7 @@ test("without a connection nothing typed is lost, and it can be saved once the c
 });
 
 test("a payment whose answer got lost is not recorded a second time", async ({ page }) => {
-  const patient = someone("Waheeda");
-  await register(page, patient);
-  await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Billing", exact: true }).click();
-  await page.getByRole("main").getByRole("link", { name: "Create invoice" }).first().click();
-  await page.getByRole("button", { name: "Add item" }).click();
-  await fillIn(page, { Description: "Night guard", "Price (PKR)": "10000" });
-  await page.getByRole("button", { name: "Create invoice" }).click();
-  await expect(figure(page, "Balance due")).toHaveText("PKR 10,000");
-
+  const patient = await billed(page, "Waheeda");
   await page.getByRole("main").getByRole("link", { name: "Record payment" }).click();
   await field(page, "Method").selectOption({ label: "Cash" });
   await page.getByLabel("Amount received (PKR)").fill("4000");
@@ -55,4 +72,22 @@ test("a payment whose answer got lost is not recorded a second time", async ({ p
   await page.getByRole("link", { name: patient.name }).first().click();
   await expect(figure(page, "Paid")).toHaveText("PKR 4,000");
   await expect(figure(page, "Outstanding")).toHaveText("PKR 6,000");
+});
+
+test("what somebody types before the page has finished loading is what gets saved", async ({ page }) => {
+  const patient = await billed(page, "Farida");
+  const recordPayment = await page.getByRole("main").getByRole("link", { name: "Record payment" }).getAttribute("href");
+
+  await whileLoading(page, recordPayment!, async () => {
+    await expect(page.getByLabel("Amount received (PKR)")).toHaveValue("10000");
+    await page.getByLabel("Amount received (PKR)").fill("4000");
+    await field(page, "Method").selectOption({ label: "Bank Transfer" });
+  });
+  await page.getByRole("button", { name: "Record PKR 4,000" }).click();
+  await expect(figure(page, "Balance due")).toHaveText("PKR 6,000");
+  await expect(page.getByRole("main").getByText("Bank Transfer").first()).toBeVisible();
+
+  await whileLoading(page, "/appointments/new", () => page.getByPlaceholder("Search by name, patient ID or phone").fill(patient.name));
+  await page.getByRole("option", { name: patient.name }).click();
+  await expect(page.getByRole("button", { name: "Change patient" })).toBeVisible();
 });

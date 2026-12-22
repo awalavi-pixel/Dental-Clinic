@@ -4,6 +4,7 @@ import { Command } from "cmdk";
 import { LoaderCircle, Search, X } from "lucide-react";
 import { FieldContext } from "./ui/input";
 import { Popover, PopoverAnchor, PopoverContent } from "./ui/popover";
+import { useEarlyChange } from "./ui/early-change";
 import { Avatar } from "./avatar";
 import { useLiveSearch } from "./use-live-search";
 import { findPatients } from "@/server/actions/patients";
@@ -28,6 +29,7 @@ export function PatientPicker({
 }) {
   const [open, setOpen] = useState(false);
   const field = useContext(FieldContext);
+  const earlyChange = useEarlyChange();
   const choose = ({ id, fullName, patientCode, phone }: PickedPatient) => {
     onChange({ id, fullName, patientCode, phone });
     type("");
@@ -72,6 +74,7 @@ export function PatientPicker({
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Command.Input
+              ref={earlyChange}
               {...input}
               onValueChange={(text) => {
                 input.onValueChange(text);

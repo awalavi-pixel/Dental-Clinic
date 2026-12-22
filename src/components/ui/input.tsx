@@ -1,6 +1,7 @@
 "use client";
 import { createContext, useContext } from "react";
 import { cn } from "@/lib/utils";
+import { useEarlyChange } from "./early-change";
 
 /** What a Field tells the input inside it: whether its value was refused, and which text explains it. */
 export const FieldContext = createContext<Pick<React.AriaAttributes, "aria-invalid" | "aria-describedby">>({});
@@ -9,12 +10,13 @@ export const fieldBase =
   "w-full min-w-0 rounded-lg border border-input bg-card px-3 text-sm text-foreground shadow-xs transition-[border-color,box-shadow] placeholder:text-muted-foreground/70 focus-visible:border-brand focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-brand/20 disabled:cursor-not-allowed disabled:opacity-60 aria-invalid:border-danger aria-invalid:ring-danger/15";
 
 export function Input({ className, type = "text", ...props }: React.ComponentProps<"input">) {
-  return <input type={type} data-slot="input" className={cn(fieldBase, "h-9 py-1", className)} {...useContext(FieldContext)} {...props} />;
+  return <input ref={useEarlyChange()} type={type} data-slot="input" className={cn(fieldBase, "h-9 py-1", className)} {...useContext(FieldContext)} {...props} />;
 }
 
 export function FileInput({ className, ...props }: Omit<React.ComponentProps<"input">, "type">) {
   return (
     <input
+      ref={useEarlyChange()}
       type="file"
       data-slot="input"
       className={cn(
@@ -29,13 +31,14 @@ export function FileInput({ className, ...props }: Omit<React.ComponentProps<"in
 }
 
 export function Textarea({ className, rows = 3, ...props }: React.ComponentProps<"textarea">) {
-  return <textarea rows={rows} data-slot="textarea" className={cn(fieldBase, "min-h-16 py-2 leading-relaxed", className)} {...useContext(FieldContext)} {...props} />;
+  return <textarea ref={useEarlyChange()} rows={rows} data-slot="textarea" className={cn(fieldBase, "min-h-16 py-2 leading-relaxed", className)} {...useContext(FieldContext)} {...props} />;
 }
 
 export function Select({ className, children, ...props }: React.ComponentProps<"select">) {
   return (
     <div className="relative">
       <select
+        ref={useEarlyChange()}
         data-slot="select"
         className={cn(fieldBase, "h-9 cursor-pointer appearance-none py-1 pr-8", className)}
         {...useContext(FieldContext)}
@@ -57,6 +60,7 @@ export function Select({ className, children, ...props }: React.ComponentProps<"
 export function Checkbox({ className, ...props }: Omit<React.ComponentProps<"input">, "type">) {
   return (
     <input
+      ref={useEarlyChange()}
       type="checkbox"
       className={cn("size-4 shrink-0 cursor-pointer rounded border-input accent-[var(--brand)]", className)}
       {...props}
