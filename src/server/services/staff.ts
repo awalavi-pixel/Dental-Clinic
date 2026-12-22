@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gte, inArray, isNull, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, ilike, inArray, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { db, type DbOrTx, type Transaction } from "@/lib/db";
 import { appointments, doctors, sessions, staff } from "@/lib/db/schema";
@@ -9,6 +9,7 @@ import { CALENDAR_COLORS, EMPLOYMENT_STATUSES } from "@/lib/staff";
 import { checkbox, optionalDate, optionalEmail, optionalPhone, optionalText, requiredText } from "@/lib/validation";
 import { escapeLike } from "@/lib/search-query";
 import { audit, diff, type Actor } from "./audit";
+import { hasNumber, hasWords } from "./matching";
 import { liveSession } from "./sessions";
 
 /** An active staff member with a dentist profile; returns their name. */
@@ -265,7 +266,7 @@ export async function listStaff(filters: StaffFilters) {
   const conditions: SQL[] = [isNull(staff.deletedAt)];
   if (filters.q) {
     const like = `%${escapeLike(filters.q)}%`;
-    conditions.push(or(sql`${staff.fullName} ilike ${like}`, sql`${staff.email} ilike ${like}`, sql`${staff.phone} ilike ${like}`, sql`${staff.designation} ilike ${like}`)!);
+    conditions.push(or(hasWords(staff.fullName, filters.q), ilike(staff.email, like), hasNumber(staff.phone, filters.q), hasWords(staff.designation, filters.q))!);
   }
   if (filters.role) conditions.push(eq(staff.role, filters.role));
   if (filters.status) conditions.push(eq(staff.employmentStatus, filters.status));

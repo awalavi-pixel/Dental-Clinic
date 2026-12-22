@@ -10,7 +10,7 @@ import { EmptyState } from "@/components/empty-state";
 import { Pagination } from "@/components/pagination";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/table";
 import { ClearFilters, DateParam, SearchParamInput, SelectParam } from "@/components/url-filters";
-import { formatDateTime, today as todayIn } from "@/lib/dates";
+import { formatDateTime } from "@/lib/dates";
 import { toothConditionMeta } from "@/lib/labels";
 import { flatParams, readDate, readEnum, readPage, readParam } from "@/lib/search-params";
 import { formatSurfaces, TOOTH_CONDITIONS, toothLabel, type ToothNotation } from "@/lib/teeth";
@@ -35,7 +35,7 @@ export default async function DentalRecordsPage({ searchParams }: PageProps<"/de
       condition: readEnum(sp, "condition", TOOTH_CONDITIONS),
       page,
     },
-    { permissions: user.permissions, today: todayIn(settings.timezone), timeZone: settings.timezone },
+    settings.timezone,
   );
   const notation = settings.toothNumbering as ToothNotation;
 

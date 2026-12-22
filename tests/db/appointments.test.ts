@@ -6,7 +6,7 @@ import type { AppointmentStatus } from "@/lib/appointments";
 import { changeAppointmentStatus, dentistBusySlots, getAppointment, listAppointments, listAppointmentsBetween, OutsideHoursError, rescheduleAppointment, rescheduleSchema, updateAppointmentNotes } from "@/server/services/appointments";
 import { listPatientVisits } from "@/server/services/clinical";
 import { createFollowUp, listPatientFollowUps, newFollowUpSchema } from "@/server/services/followups";
-import { book, hire, openClinic, permissionsOf, refusal, register, treatmentId, value, type Clinic } from "../support/clinic";
+import { book, hire, openClinic, refusal, register, treatmentId, value, type Clinic } from "../support/clinic";
 
 let clinic: Clinic;
 let tomorrow: string;
@@ -165,8 +165,7 @@ it("filters the list by day, dentist, status and patient", async () => {
   const mine = await book(clinic, person.id, { date: day, time: "12:00" });
   const theirs = await book(clinic, patient.id, { date: day, time: "12:00", dentistId: clinic.owner.id });
   await change(theirs, "confirmed");
-  const ctx = { permissions: await permissionsOf("receptionist"), today: clinic.today, timeZone: clinic.settings.timezone };
-  const ids = async (filters: object) => (await listAppointments({ from: day, to: day, page: 1, ...filters }, ctx)).rows.map((r) => r.id);
+  const ids = async (filters: object) => (await listAppointments({ from: day, to: day, page: 1, ...filters }, clinic.settings.timezone)).rows.map((r) => r.id);
   expect((await ids({})).sort()).toEqual([mine, theirs].sort());
   expect(await ids({ dentistId: clinic.owner.id })).toEqual([theirs]);
   expect(await ids({ status: "confirmed" })).toEqual([theirs]);

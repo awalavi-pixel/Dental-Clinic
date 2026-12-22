@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { escapeLike, parseAge, parseDay, parseMonth, phoneVariants } from "@/lib/search-query";
+import { escapeLike, parseAge, parseDay, parseMonth, phoneVariants, wordsOf } from "@/lib/search-query";
 
 describe("dates typed into the search box", () => {
   it.each(["December 2026", "dec 2026", "Dec. 2026", "2026-12", "12/2026"])("finds the month in %j", (text) => {
@@ -38,4 +38,9 @@ describe("phone numbers", () => {
 
 it("searches for % and _ literally", () => {
   expect(escapeLike("50%_off\\")).toBe("50\\%\\_off\\\\");
+});
+
+it("looks for each word by itself", () => {
+  expect(wordsOf("  Khan   AYESHA ")).toEqual(["khan", "ayesha"]);
+  expect(wordsOf(" ")).toEqual([]);
 });

@@ -12,6 +12,7 @@ import { formatMoney, money, sum, toDb } from "@/lib/money";
 import { amount, optionalText, requiredDate, requiredText } from "@/lib/validation";
 import { escapeLike } from "@/lib/search-query";
 import { audit, diff, type Actor } from "./audit";
+import { hasWords } from "./matching";
 
 /* ------------------------------------------------------------------ input */
 
@@ -118,7 +119,7 @@ function filterConditions(filters: ExpenseFilters): SQL[] {
   const conditions: SQL[] = [filters.removed ? isNotNull(expenses.deletedAt) : isNull(expenses.deletedAt)];
   if (filters.q) {
     const like = `%${escapeLike(filters.q)}%`;
-    conditions.push(or(ilike(expenses.description, like), ilike(expenses.paidTo, like), ilike(expenses.reference, like))!);
+    conditions.push(or(hasWords(expenses.description, filters.q), hasWords(expenses.paidTo, filters.q), ilike(expenses.reference, like))!);
   }
   if (filters.category) conditions.push(eq(expenses.category, filters.category));
   if (filters.method) conditions.push(eq(expenses.paymentMethod, filters.method));

@@ -8,7 +8,7 @@ import { formatSurfaces, isTooth, SURFACE_CONDITIONS, SURFACES, TOOTH_CONDITIONS
 import { optionalText } from "@/lib/validation";
 import { audit, type Actor } from "./audit";
 import { requireActivePatient } from "./patients";
-import { patientTextCondition, type PatientSearchContext } from "./search";
+import { identifiesPatient } from "./matching";
 
 export type ChartChange = {
   patientId: string;
@@ -134,11 +134,11 @@ export type ChartChangeFilters = { q?: string; from?: string; to?: string; condi
 export const CHART_CHANGES_PAGE_SIZE = 50;
 
 /** Recent chart entries across all patients, for the Dental Records screen. */
-export async function listChartChanges(filters: ChartChangeFilters, ctx: PatientSearchContext) {
+export async function listChartChanges(filters: ChartChangeFilters, timeZone: string) {
   const conditions: SQL[] = [];
-  if (filters.q) conditions.push(patientTextCondition(filters.q, ctx));
-  if (filters.from) conditions.push(gte(sql`(${dentalChartHistory.recordedAt} at time zone ${ctx.timeZone})::date`, filters.from));
-  if (filters.to) conditions.push(lte(sql`(${dentalChartHistory.recordedAt} at time zone ${ctx.timeZone})::date`, filters.to));
+  if (filters.q) conditions.push(identifiesPatient(filters.q));
+  if (filters.from) conditions.push(gte(sql`(${dentalChartHistory.recordedAt} at time zone ${timeZone})::date`, filters.from));
+  if (filters.to) conditions.push(lte(sql`(${dentalChartHistory.recordedAt} at time zone ${timeZone})::date`, filters.to));
   if (filters.condition) conditions.push(sql`${dentalChartHistory.condition} = ${filters.condition}`);
   const where = conditions.length ? and(...conditions) : undefined;
   const [rows, [{ total }]] = await Promise.all([

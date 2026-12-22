@@ -10,6 +10,7 @@ import { formatQuantity, money, toDb } from "@/lib/money";
 import { optionalAmount, optionalDate, optionalEmail, optionalPhone, optionalText, optionalUuid, requiredText, stockLevel, stockQuantity } from "@/lib/validation";
 import { escapeLike } from "@/lib/search-query";
 import { audit, diff, type Actor } from "./audit";
+import { hasWords } from "./matching";
 import { notifyStaff } from "./notifications";
 
 /* -------------------------------------------------------------- validation */
@@ -266,7 +267,7 @@ export async function listItems(filters: ItemFilters, today: string) {
   if (filters.view === "expiry") conditions.push(expiresBy(addDays(today, EXPIRY_WARNING_DAYS)));
   if (filters.q) {
     const like = `%${escapeLike(filters.q)}%`;
-    conditions.push(or(ilike(inventory.name, like), ilike(inventory.sku, like), ilike(inventory.category, like))!);
+    conditions.push(or(hasWords(inventory.name, filters.q), ilike(inventory.sku, like), hasWords(inventory.category, filters.q))!);
   }
   if (filters.category) conditions.push(eq(inventory.category, filters.category));
   if (filters.supplierId) conditions.push(eq(inventory.supplierId, filters.supplierId));
@@ -377,7 +378,7 @@ export type MovementFilters = { itemId?: string; q?: string; type?: (typeof MOVE
 export async function listMovements(filters: MovementFilters, timeZone: string) {
   const conditions: SQL[] = [];
   if (filters.itemId) conditions.push(eq(inventoryMovements.itemId, filters.itemId));
-  if (filters.q) conditions.push(ilike(inventory.name, `%${escapeLike(filters.q)}%`));
+  if (filters.q) conditions.push(hasWords(inventory.name, filters.q));
   if (filters.type) conditions.push(eq(inventoryMovements.type, filters.type));
   if (filters.from) conditions.push(gte(inventoryMovements.createdAt, rangeToUtc(filters.from, filters.from, timeZone).start));
   if (filters.to) conditions.push(lt(inventoryMovements.createdAt, rangeToUtc(filters.to, filters.to, timeZone).end));

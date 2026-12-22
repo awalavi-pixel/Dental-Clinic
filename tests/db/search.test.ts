@@ -43,10 +43,18 @@ beforeAll(async () => {
 const context = async (role: Role) => ({ permissions: await permissionsOf(role), today: clinic.today, timeZone: clinic.settings.timezone, currency: "PKR" });
 const names = async (q: string, role: Role = "owner") => (await searchPatientsLite(q, await context(role))).map((p) => p.fullName);
 const everything = async (q: string, role: Role = "owner") => searchEverything(q, await context(role));
+/** Where Enter goes after typing a whole number. */
+const exact = async (q: string) => (await everything(q)).slice(0, 1).find((r) => r.isExact)?.href;
 
 describe("finding a patient", () => {
   it.each([
     ["part of the name, in any case", "sIDDi"],
+    ["the names in another order", "siddiqui ayesha"],
+    ["a name and the area", "ayesha gulshan"],
+    ["a name and part of the number", "ayesha 0321-765"],
+    ["the number with other spaces", "0321 76 54 321"],
+    ["a name spelled a little differently", "Aysha Siddiqi"],
+    ["a name that sounds the same", "Aisha"],
     ["the patient ID", "ADC-000001"],
     ["the phone number", "0321-7654321"],
     ["the number without dashes", "03217654321"],
@@ -75,6 +83,21 @@ describe("finding a patient", () => {
     expect(await names(addMonths(clinic.today, 5).slice(0, 7))).toEqual([]);
   });
 
+  it("means the patients with a name rather than the patients of a dentist with that name", async () => {
+    expect(await names("Dr. Test Dentist")).toEqual(["Ayesha Siddiqui"]);
+    await register(clinic, { fullName: "Dentist Khan", phone: "0345-1110009" });
+    expect(await names("dentist")).toEqual(["Dentist Khan"]);
+    // The dentist's patients are one click away.
+    expect((await everything("dentist")).map((r) => r.title)).toContain("Patients of Dr. Test Dentist");
+  });
+
+  it("puts the closest name first and does not guess when the name exists", async () => {
+    await register(clinic, { fullName: "Bilal Ahmad", phone: "0345-1110010", address: "Ahmed Road" });
+    expect(await names("bilal ahmed")).toEqual(["Bilal Ahmed", "Bilal Ahmad"]);
+    expect(await names("Bilal Ahmad")).toEqual(["Bilal Ahmad"]);
+    expect(await names("Zubaida")).toEqual([]);
+  });
+
   it("takes % and _ literally", async () => {
     expect(await names("100%")).toEqual(["100% Discount"]);
     expect(await names("%%")).toEqual([]);
@@ -88,7 +111,7 @@ describe("finding a patient", () => {
     expect(await names("night guard", "receptionist")).toEqual(["Ayesha Siddiqui"]);
     const withoutMoney = { ...(await context("dentist")), permissions: (await permissionsOf("dentist")).filter((p) => p !== "billing.view") };
     expect(await searchPatientsLite("night guard", withoutMoney)).toEqual([]);
-    expect((await searchEverything(numbers.invoice, withoutMoney)).results).toEqual([]);
+    expect(await searchEverything(numbers.invoice, withoutMoney)).toEqual([]);
   });
 
   it("finds an archived patient by the exact ID only", async () => {
@@ -97,15 +120,15 @@ describe("finding a patient", () => {
     const list = async (q: string) => (await listPatients({ q }, { ...(await context("owner")), inactiveSince: "2020-01-01" })).rows.map((r) => r.fullName);
     expect(await list("Archived Person")).toEqual([]);
     expect(await list(old.patientCode.toLowerCase())).toEqual(["Archived Person"]);
-    expect((await everything("Archived Person")).results).toEqual([]);
-    expect((await everything(old.patientCode)).directHref).toBe(`/patients/${old.id}`);
+    expect(await everything("Archived Person")).toEqual([]);
+    expect(await exact(old.patientCode)).toBe(`/patients/${old.id}`);
   });
 });
 
 describe("the search box in the header", () => {
   it("shows everything about the one person it finds", async () => {
-    const { results, directHref } = await everything("Ayesha");
-    expect(directHref).toBeNull();
+    const results = await everything("Ayesha");
+    expect(results.some((r) => r.isExact)).toBe(false);
     const shown = (group: string) => results.filter((r) => r.group === group).map((r) => r.title);
     expect(shown("Patients")).toEqual(["Ayesha Siddiqui"]);
     expect(shown("Appointments")).toEqual(["Ayesha Siddiqui · upcoming"]);
@@ -118,23 +141,23 @@ describe("the search box in the header", () => {
   });
 
   it("goes straight to the record behind a number", async () => {
-    expect((await everything(ayesha.patientCode.toLowerCase())).directHref).toBe(`/patients/${ayesha.id}`);
-    expect((await everything(numbers.invoice)).directHref).toBe(`/billing/invoices/${invoiceId}`);
-    expect((await everything(numbers.receipt)).directHref).toBe(`/billing/invoices/${invoiceId}`);
-    expect((await everything(numbers.prescription)).directHref).toMatch(/^\/prescriptions\//);
+    expect(await exact(ayesha.patientCode.toLowerCase())).toBe(`/patients/${ayesha.id}`);
+    expect(await exact(numbers.invoice)).toBe(`/billing/invoices/${invoiceId}`);
+    expect(await exact(numbers.receipt)).toBe(`/billing/invoices/${invoiceId}`);
+    expect(await exact(numbers.prescription)).toMatch(/^\/prescriptions\//);
   });
 
   it("covers staff, stock, expenses and dates, each only for people who may open them", async () => {
-    const groups = async (q: string, role: Role = "owner") => [...new Set((await everything(q, role)).results.map((r) => r.group))];
+    const groups = async (q: string, role: Role = "owner") => [...new Set((await everything(q, role)).map((r) => r.group))];
     expect(await groups("Test Dentist")).toEqual(expect.arrayContaining(["Staff", "Patients"]));
     expect(await groups("tray-l")).toEqual(["Inventory"]);
     expect(await groups("smile lab")).toEqual(["Expenses"]);
     expect(await groups("smile lab", "receptionist")).toEqual([]);
-    expect((await everything("March 2024")).results.map((r) => r.title)).toEqual(expect.arrayContaining(["Appointments · March 2024", "Registered · March 2024", "Treatments · March 2024", "Invoices · March 2024"]));
-    expect((await everything("Ayesha", "accountant")).results.map((r) => r.group)).not.toContain("Treatments");
+    expect((await everything("March 2024")).map((r) => r.title)).toEqual(expect.arrayContaining(["Appointments · March 2024", "Registered · March 2024", "Treatments · March 2024", "Invoices · March 2024"]));
+    expect((await everything("Ayesha", "accountant")).map((r) => r.group)).not.toContain("Treatments");
   });
 
   it("asks for at least two characters", async () => {
-    expect(await everything(" a ")).toEqual({ query: "a", directHref: null, results: [] });
+    expect(await everything(" a ")).toEqual([]);
   });
 });

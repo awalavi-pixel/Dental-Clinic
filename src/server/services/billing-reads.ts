@@ -1,20 +1,15 @@
-import { and, asc, desc, eq, gt, gte, isNull, lt, lte, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, ilike, inArray, isNull, lt, lte, ne, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/lib/db";
 import { discounts, invoiceItems, invoices, patients, payments, staff, treatmentRecords, visits } from "@/lib/db/schema";
 import type { InvoiceFilter, PaymentMethod } from "@/lib/billing";
 import { addDays, rangeToUtc } from "@/lib/dates";
-import { escapeLike, phoneVariants } from "@/lib/search-query";
+import { escapeLike } from "@/lib/search-query";
+import { identifiesPatient } from "./matching";
 
 const creator = alias(staff, "creator");
 const voider = alias(staff, "voider");
 const authorizer = alias(staff, "authorizer");
-
-/** Matches the patient's name, ID or phone. */
-function patientMatch(q: string): SQL[] {
-  const like = `%${escapeLike(q.toLowerCase())}%`;
-  return [sql`${patients.searchText} like ${like}`, ...phoneVariants(q).map((v) => sql`${patients.searchText} like ${`%${v}%`}`)];
-}
 
 /* ---------------------------------------------------------------- invoices */
 
@@ -29,13 +24,13 @@ function invoiceStatusCondition(status: InvoiceFilter | undefined, today: string
 }
 
 export async function listInvoices(filters: InvoiceFilters, today: string) {
-  const like = filters.q ? `%${escapeLike(filters.q.toLowerCase())}%` : null;
+  const like = `%${escapeLike(filters.q ?? "")}%`;
   const where = and(
-    filters.q && like
+    filters.q
       ? or(
-          sql`lower(${invoices.invoiceNumber}) like ${like}`,
-          ...patientMatch(filters.q),
-          sql`exists (select 1 from ${payments} p where p.invoice_id = ${invoices.id} and (lower(p.receipt_number) like ${like} or lower(p.reference) like ${like}))`,
+          ilike(invoices.invoiceNumber, like),
+          identifiesPatient(filters.q),
+          inArray(invoices.id, db.select({ id: payments.invoiceId }).from(payments).where(or(ilike(payments.receiptNumber, like), ilike(payments.reference, like)))),
         )
       : undefined,
     filters.from ? gte(invoices.issueDate, filters.from) : undefined,
@@ -205,13 +200,11 @@ export const PAYMENTS_PAGE_SIZE = 50;
 
 export async function listPayments(filters: PaymentFilters, timeZone: string) {
   const { start, end } = rangeToUtc(filters.from, filters.to, timeZone);
-  const like = filters.q ? `%${escapeLike(filters.q.toLowerCase())}%` : null;
+  const like = `%${escapeLike(filters.q ?? "")}%`;
   const base = and(
     gte(payments.paidAt, start),
     lt(payments.paidAt, end),
-    filters.q && like
-      ? or(sql`lower(${payments.receiptNumber}) like ${like}`, sql`lower(${payments.reference}) like ${like}`, sql`lower(${invoices.invoiceNumber}) like ${like}`, ...patientMatch(filters.q))
-      : undefined,
+    filters.q ? or(ilike(payments.receiptNumber, like), ilike(payments.reference, like), ilike(invoices.invoiceNumber, like), identifiesPatient(filters.q)) : undefined,
     filters.method ? eq(payments.method, filters.method) : undefined,
   );
   const where = and(base, filters.status ? eq(payments.status, filters.status) : undefined);
@@ -306,7 +299,7 @@ export function agedBalances(today: string) {
 
 /** Patients who owe money, with the balance aged by invoice date. */
 export async function listOutstanding(filters: { q?: string; page: number }, today: string) {
-  const where = and(openInvoices, filters.q ? or(...patientMatch(filters.q)) : undefined);
+  const where = and(openInvoices, filters.q ? identifiesPatient(filters.q) : undefined);
   const buckets = agedBalances(today).amounts;
   const [rows, [summary]] = await Promise.all([
     db

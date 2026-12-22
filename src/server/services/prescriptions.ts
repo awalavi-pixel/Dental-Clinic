@@ -1,12 +1,13 @@
-import { and, asc, desc, eq, gte, lte, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gte, ilike, inArray, lte, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { db, type Transaction } from "@/lib/db";
 import { doctors, patientMedicalHistory, patients, prescriptionItems, prescriptions, prescriptionTemplates, staff, visits, type PrescriptionTemplateItem } from "@/lib/db/schema";
 import { UserError } from "@/lib/action-result";
 import { optionalText, optionalUuid, requiredDate, requiredText, uuid } from "@/lib/validation";
-import { escapeLike, phoneVariants } from "@/lib/search-query";
+import { escapeLike } from "@/lib/search-query";
 import { audit, type Actor } from "./audit";
+import { hasWords, identifiesPatient } from "./matching";
 import { requireActivePatient } from "./patients";
 import { requireDentist } from "./staff";
 
@@ -160,13 +161,11 @@ export const PRESCRIPTIONS_PAGE_SIZE = 50;
 export async function listPrescriptions(filters: PrescriptionFilters) {
   const conditions: SQL[] = [];
   if (filters.q) {
-    const like = `%${escapeLike(filters.q.toLowerCase())}%`;
     conditions.push(
       or(
-        sql`${patients.searchText} like ${like}`,
-        sql`lower(${prescriptions.rxNumber}) like ${like}`,
-        sql`exists (select 1 from ${prescriptionItems} where ${prescriptionItems.prescriptionId} = ${prescriptions.id} and lower(${prescriptionItems.medicine}) like ${like})`,
-        ...phoneVariants(filters.q).map((v) => sql`${patients.searchText} like ${`%${v}%`}`),
+        identifiesPatient(filters.q),
+        ilike(prescriptions.rxNumber, `%${escapeLike(filters.q)}%`),
+        inArray(prescriptions.id, db.select({ id: prescriptionItems.prescriptionId }).from(prescriptionItems).where(hasWords(prescriptionItems.medicine, filters.q))),
       )!,
     );
   }

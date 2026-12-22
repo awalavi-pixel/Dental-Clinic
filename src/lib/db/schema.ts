@@ -343,6 +343,8 @@ export const patients = pgTable(
     uniqueIndex("patients_code_unique").on(t.patientCode),
     index("patients_search_trgm").using("gin", t.searchText.op("gin_trgm_ops")),
     index("patients_name_trgm").using("gin", t.fullName.op("gin_trgm_ops")),
+    // The sound of the name; name_key() is written in the migration that made this index.
+    index("patients_name_key_trgm").using("gin", sql`name_key(${t.fullName}) gin_trgm_ops`),
     index("patients_phone_key_idx").on(t.phoneKey),
     index("patients_whatsapp_key_idx").on(t.whatsappKey),
     index("patients_registration_idx").on(t.registrationDate),
@@ -714,6 +716,7 @@ export const invoiceItems = pgTable(
   (t) => [
     index("invoice_items_invoice_idx").on(t.invoiceId),
     index("invoice_items_record_idx").on(t.treatmentRecordId),
+    index("invoice_items_description_trgm").using("gin", t.description.op("gin_trgm_ops")),
     check("invoice_items_valid", sql`${t.quantity} > 0 and ${t.unitPrice} >= 0 and ${t.discountAmount} >= 0 and ${t.lineTotal} >= 0`),
   ],
 );

@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, inArray, lte, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lte, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { db, type Transaction } from "@/lib/db";
 import { appointments, invoiceItems, invoices, patients, staff, treatmentPlanItems, treatmentPlans, treatmentRecords, treatments, visits } from "@/lib/db/schema";
@@ -8,7 +8,6 @@ import { formatDate, today as todayIn } from "@/lib/dates";
 import { money, toDb } from "@/lib/money";
 import { formatTeeth, isTooth, sortTeeth, SURFACES } from "@/lib/teeth";
 import { amount, optionalAmount, optionalDiscountKind, optionalText, optionalUuid, refineLineDiscount, requiredDate, uuid } from "@/lib/validation";
-import { escapeLike } from "@/lib/search-query";
 import { applyAppointmentStatus } from "./appointments";
 import { audit, type Actor } from "./audit";
 import { insertInvoice, insertPayment, normalizeDiscount } from "./billing";
@@ -16,7 +15,7 @@ import { applyChartChange, describeChartChange } from "./dental-chart";
 import { followUpDetailsSchema, insertFollowUp } from "./followups";
 import { requireActivePatient } from "./patients";
 import { requireDentist } from "./staff";
-import { patientTextCondition, type PatientSearchContext } from "./search";
+import { hasWords, identifiesPatient } from "./matching";
 import type { ClinicSettings } from "./settings";
 import { linkPlanItem, refreshPlanStatus } from "./treatment-plans";
 
@@ -363,12 +362,9 @@ export type TreatmentRecordFilters = {
 
 export const RECORDS_PAGE_SIZE = 50;
 
-export async function listTreatmentRecords(filters: TreatmentRecordFilters, ctx: PatientSearchContext) {
+export async function listTreatmentRecords(filters: TreatmentRecordFilters) {
   const conditions: SQL[] = [];
-  if (filters.q) {
-    const like = `%${escapeLike(filters.q)}%`;
-    conditions.push(sql`(${treatmentRecords.treatmentName} ilike ${like} or ${patientTextCondition(filters.q, ctx)})`);
-  }
+  if (filters.q) conditions.push(or(identifiesPatient(filters.q), hasWords(treatmentRecords.treatmentName, filters.q))!);
   if (filters.from) conditions.push(gte(treatmentRecords.performedOn, filters.from));
   if (filters.to) conditions.push(lte(treatmentRecords.performedOn, filters.to));
   if (filters.dentistId) conditions.push(eq(treatmentRecords.dentistId, filters.dentistId));

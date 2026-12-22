@@ -63,7 +63,7 @@ export default async function AppointmentsPage({ searchParams }: PageProps<"/app
       q: readParam(sp, "q")?.slice(0, 100),
       page,
     },
-    { permissions: user.permissions, today, timeZone: tz },
+    tz,
   );
   const params = flatParams(sp);
   const keep = new URLSearchParams(Object.entries({ dentist: params.dentist, status: params.status, q: params.q }).filter(([, v]) => v) as [string, string][]);

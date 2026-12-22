@@ -1,0 +1,1 @@
+CREATE INDEX "invoice_items_description_trgm" ON "invoice_items" USING gin ("description" gin_trgm_ops);

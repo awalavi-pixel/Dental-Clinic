@@ -37,7 +37,7 @@ import {
   requiredText,
 } from "@/lib/validation";
 import { audit, diff, type Actor } from "./audit";
-import { activeOrExactCode, patientTextCondition, type PatientSearchContext } from "./search";
+import { activeOrExactCode, bestMatchFirst, patientTextCondition, type PatientSearchContext } from "./search";
 
 /* ------------------------------------------------------------- validation */
 
@@ -132,11 +132,14 @@ export async function findDuplicates(probe: {
   const cnic = probe.cnic ? probe.cnic.replace(/\D/g, "") : null;
   const name = probe.fullName?.trim() || null;
 
+  // The same name in another spelling, such as Aisha Siddiqi and Ayesha Siddiqui.
+  const sameSound = name ? sql<boolean>`(name_key(${patients.fullName}) = name_key(${name}) and length(name_key(${name})) > 2)` : sql<boolean>`false`;
+
   const conditions: SQL[] = [];
   if (phoneKeys.length) conditions.push(or(inArray(patients.phoneKey, phoneKeys), inArray(patients.whatsappKey, phoneKeys))!);
   if (email) conditions.push(sql`lower(${patients.email}) = ${email}`);
   if (cnic && cnic.length === 13) conditions.push(sql`regexp_replace(${patients.cnic}, '\\D', '', 'g') = ${cnic}`);
-  if (name && name.length >= 4) conditions.push(sql`similarity(${patients.fullName}, ${name}) >= 0.55`);
+  if (name && name.length >= 4) conditions.push(sql`(similarity(${patients.fullName}, ${name}) >= 0.55 or ${sameSound})`);
   if (conditions.length === 0) return [];
 
   const rows = await db
@@ -151,6 +154,7 @@ export async function findDuplicates(probe: {
       cnic: patients.cnic,
       registrationDate: patients.registrationDate,
       nameScore: name ? sql<number>`similarity(${patients.fullName}, ${name})` : sql<number>`0`,
+      sameSound,
     })
     .from(patients)
     .where(and(isNull(patients.deletedAt), probe.excludeId ? ne(patients.id, probe.excludeId) : undefined, or(...conditions)))
@@ -162,7 +166,7 @@ export async function findDuplicates(probe: {
     if (phoneKeys.includes(r.phoneKey) || (r.whatsappKey && phoneKeys.includes(r.whatsappKey))) reasons.push("Same phone number");
     if (email && r.email?.toLowerCase() === email) reasons.push("Same email");
     if (cnic && r.cnic?.replace(/\D/g, "") === cnic) reasons.push("Same CNIC");
-    if (r.nameScore >= 0.55) reasons.push(r.nameScore >= 0.95 ? "Same name" : "Similar name");
+    if (r.nameScore >= 0.55 || r.sameSound) reasons.push(r.nameScore >= 0.95 ? "Same name" : "Similar name");
     return { id: r.id, patientCode: r.patientCode, fullName: r.fullName, phone: r.phone, registrationDate: r.registrationDate, reasons };
   });
 }
@@ -484,13 +488,13 @@ export async function listPatients(filters: PatientListFilters, ctx: PatientSear
 
   const where = and(...conditions);
   const dir = filters.dir === "asc" ? asc : desc;
-  const order = {
+  const orders = {
     name: [filters.dir === "desc" ? desc(patients.fullName) : asc(patients.fullName)],
     registered: [dir(patients.registrationDate), dir(patients.createdAt)],
     lastVisit: [sql`${lastVisitSql} ${sql.raw(filters.dir === "asc" ? "asc" : "desc")} nulls last`],
     balance: [sql`${balanceSql} ${sql.raw(filters.dir === "asc" ? "asc" : "desc")}`],
-  }[filters.sort ?? "registered"];
-  if (filters.q && !filters.sort) order.unshift(sql`word_similarity(${filters.q}, ${patients.fullName}) desc`);
+  };
+  const order = filters.q && !filters.sort ? bestMatchFirst(filters.q) : orders[filters.sort ?? "registered"];
 
   const page = Math.max(1, filters.page ?? 1);
   const [rows, [{ total }]] = await Promise.all([
@@ -602,7 +606,7 @@ export async function searchPatientsLite(q: string, ctx: PatientSearchContext, l
     .select({ id: patients.id, patientCode: patients.patientCode, fullName: patients.fullName, phone: patients.phone, dateOfBirth: patients.dateOfBirth })
     .from(patients)
     .where(and(isNull(patients.deletedAt), patientTextCondition(query, ctx)))
-    .orderBy(sql`(${patients.patientCode} ilike ${query}) desc`, sql`word_similarity(${query}, ${patients.fullName}) desc`, patients.fullName)
+    .orderBy(...bestMatchFirst(query))
     .limit(limit);
 }
 

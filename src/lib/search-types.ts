@@ -15,11 +15,11 @@ export type SearchGroup = (typeof SEARCH_GROUPS)[number];
 
 export type SearchResult = {
   id: string;
+  /** Its whole number was typed, such as ADC-000125 or INV-000042. */
+  isExact?: boolean;
   group: SearchGroup;
   title: string;
   subtitle?: string;
   meta?: string;
   href: string;
 };
-
-export type SearchResponse = { query: string; directHref: string | null; results: SearchResult[] };

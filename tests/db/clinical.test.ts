@@ -8,7 +8,7 @@ import { cancelFollowUp, completeFollowUp, createFollowUp, followUpSummary, list
 import { getPatientStats } from "@/server/services/patients";
 import { cancelPrescription, createPrescription, getPrescription, newPrescriptionSchema, saveTemplate, templateSchema } from "@/server/services/prescriptions";
 import { createPlan, listOpenPlanItems, listPatientPlans, planSchema, setPlanItemCancelled, setPlanStatus, updatePlan } from "@/server/services/treatment-plans";
-import { book, openClinic, permissionsOf, refusal, register, treat, treatmentId, type Clinic } from "../support/clinic";
+import { book, openClinic, refusal, register, treat, treatmentId, type Clinic } from "../support/clinic";
 
 let clinic: Clinic;
 const treatment: Record<"filling" | "rootCanal" | "crown" | "scaling" | "extraction", string> = { filling: "", rootCanal: "", crown: "", scaling: "", extraction: "" };
@@ -96,13 +96,16 @@ describe("recording a visit", () => {
   it("lists treatments by name, dentist, period and whether they are invoiced", async () => {
     const { id: patientId } = await register(clinic, { fullName: "Listed Treatments" });
     await treat(clinic, patientId, { performedOn: addDays(clinic.today, -200), procedures: [{ treatmentId: treatment.extraction, teeth: ["48"], unitPrice: "2500" }] });
-    const ctx = { permissions: await permissionsOf("dentist"), today: clinic.today, timeZone: clinic.settings.timezone };
-    const list = async (filters: object) => (await listTreatmentRecords({ awaitingInvoice: false, page: 1, q: "Listed Treatments", ...filters }, ctx)).summary;
+    const list = async (filters: object) => (await listTreatmentRecords({ awaitingInvoice: false, page: 1, q: "Listed Treatments", ...filters })).summary;
     expect(await list({})).toMatchObject({ total: 1, value: "2500.00", patients: 1 });
     expect(await list({ awaitingInvoice: true })).toMatchObject({ total: 1 });
     expect(await list({ dentistId: clinic.owner.id })).toMatchObject({ total: 0 });
     expect(await list({ from: addDays(clinic.today, -10) })).toMatchObject({ total: 0 });
     expect(await list({ q: "extraction", treatmentId: treatment.extraction })).toMatchObject({ total: 1 });
+    // A treatment's name finds that treatment, not everything else its patients had done.
+    await treat(clinic, patientId, { procedures: [{ treatmentId: treatment.scaling }] });
+    expect(await list({})).toMatchObject({ total: 2 });
+    expect(await list({ q: "tooth extraction", from: addDays(clinic.today, -200) })).toMatchObject({ total: 1 });
   });
 });
 

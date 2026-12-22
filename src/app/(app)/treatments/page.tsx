@@ -35,19 +35,16 @@ export default async function TreatmentsPage({ searchParams }: PageProps<"/treat
   const from = readDate(sp, "from") ?? (readParam(sp, "q") || awaitingInvoice ? undefined : startOfMonth(today));
   const to = readDate(sp, "to");
   const page = readPage(sp);
-  const { rows, summary } = await listTreatmentRecords(
-    {
-      q: readParam(sp, "q")?.slice(0, 100),
-      from,
-      to,
-      dentistId: readUuid(sp, "dentist"),
-      treatmentId: readUuid(sp, "treatment"),
-      status: readEnum(sp, "status", ["completed", "in_progress"] as const),
-      awaitingInvoice,
-      page,
-    },
-    { permissions: user.permissions, today, timeZone: settings.timezone },
-  );
+  const { rows, summary } = await listTreatmentRecords({
+    q: readParam(sp, "q")?.slice(0, 100),
+    from,
+    to,
+    dentistId: readUuid(sp, "dentist"),
+    treatmentId: readUuid(sp, "treatment"),
+    status: readEnum(sp, "status", ["completed", "in_progress"] as const),
+    awaitingInvoice,
+    page,
+  });
   const notation = settings.toothNumbering as ToothNotation;
   const period = from ? `${formatDate(from)} – ${formatDate(to ?? today)}` : "All dates";
 

@@ -7,8 +7,8 @@ import { UserError } from "@/lib/action-result";
 import { PRIORITIES, type Priority } from "@/lib/billing";
 import { addDays, formatDate, rangeToUtc, startOfMonth } from "@/lib/dates";
 import { optionalText, optionalUuid, requiredDate, requiredText, uuid } from "@/lib/validation";
-import { escapeLike, phoneVariants } from "@/lib/search-query";
 import { audit, diff, type Actor } from "./audit";
+import { hasWords, identifiesPatient } from "./matching";
 import { requireActivePatient } from "./patients";
 import { requireDentist } from "./staff";
 
@@ -237,12 +237,7 @@ function viewOrder(view: FollowUpView): SQL[] {
 
 export async function listFollowUps(filters: FollowUpFilters, today: string) {
   const conditions: SQL[] = [isNull(patients.deletedAt), viewCondition(filters.view, today)];
-  if (filters.q) {
-    const like = `%${escapeLike(filters.q.toLowerCase())}%`;
-    conditions.push(
-      or(sql`${patients.searchText} like ${like}`, sql`lower(${followUps.reason}) like ${like}`, ...phoneVariants(filters.q).map((v) => sql`${patients.searchText} like ${`%${v}%`}`))!,
-    );
-  }
+  if (filters.q) conditions.push(or(identifiesPatient(filters.q), hasWords(followUps.reason, filters.q))!);
   if (filters.dentistId) conditions.push(eq(followUps.dentistId, filters.dentistId));
   if (filters.priority) conditions.push(eq(followUps.priority, filters.priority));
   const where = and(...conditions);
