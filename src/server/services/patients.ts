@@ -440,7 +440,7 @@ export type PatientListFilters = {
   balance?: "outstanding" | "clear";
   status?: "active" | "inactive" | "archived";
   category?: string;
-  sort?: "name" | "code" | "registered" | "lastVisit" | "balance";
+  sort?: "name" | "registered" | "lastVisit" | "balance";
   dir?: "asc" | "desc";
   page?: number;
 };
@@ -488,7 +488,6 @@ export async function listPatients(filters: PatientListFilters, ctx: PatientSear
   const dir = filters.dir === "asc" ? asc : desc;
   const order = {
     name: [filters.dir === "desc" ? desc(patients.fullName) : asc(patients.fullName)],
-    code: [dir(patients.patientCode)],
     registered: [dir(patients.registrationDate), dir(patients.createdAt)],
     lastVisit: [sql`${lastVisitSql} ${sql.raw(filters.dir === "asc" ? "asc" : "desc")} nulls last`],
     balance: [sql`${balanceSql} ${sql.raw(filters.dir === "asc" ? "asc" : "desc")}`],

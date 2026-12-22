@@ -1,4 +1,4 @@
-import { and, count, desc, eq, isNull, type SQL } from "drizzle-orm";
+import { and, count, desc, eq, isNull, lt, type SQL } from "drizzle-orm";
 import { db, type DbOrTx } from "@/lib/db";
 import { notifications, staff } from "@/lib/db/schema";
 import { STAFF_ALERTS, type StaffAlert } from "@/lib/notifications";
@@ -24,6 +24,14 @@ export async function notifyStaff(conn: DbOrTx, type: StaffAlert, notification: 
 }
 
 const unread = isNull(notifications.readAt);
+
+/** Marks alerts of a kind from before `since` as read, for everyone: newer numbers have replaced them. */
+export async function retireNotifications(type: StaffAlert, since: Date): Promise<void> {
+  await db
+    .update(notifications)
+    .set({ readAt: new Date() })
+    .where(and(eq(notifications.type, type), lt(notifications.createdAt, since), unread));
+}
 
 async function countNotifications(where: SQL | undefined): Promise<number> {
   const [row] = await db.select({ count: count() }).from(notifications).where(where);

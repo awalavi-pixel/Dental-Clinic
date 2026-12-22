@@ -5,7 +5,7 @@ import { z } from "zod";
 import { failure, handleActionError, success, UserError, validationFailure, type ActionResult } from "@/lib/action-result";
 import { formArray, formToObject, requiredText } from "@/lib/validation";
 import { today } from "@/lib/dates";
-import { actorFor, getSettings, requirePermission, requireUser } from "../auth";
+import { actorFor, getSettings, requirePermission } from "../auth";
 import { readUpload, storeFile } from "../files";
 import { profilePhoto } from "../images";
 import {
@@ -179,10 +179,9 @@ export async function toggleNotePin(noteId: string, pinned: boolean): Promise<Ac
 }
 
 export async function findPatients(q: string) {
-  await requireUser();
-  await requirePermission("patients.view");
+  const user = await requirePermission("patients.view");
   const settings = await getSettings();
-  return searchPatientsLite(String(q).slice(0, 100), { today: today(settings.timezone), timeZone: settings.timezone });
+  return searchPatientsLite(String(q).slice(0, 100), { permissions: user.permissions, today: today(settings.timezone), timeZone: settings.timezone });
 }
 
 export async function mergeSummary(id: string) {

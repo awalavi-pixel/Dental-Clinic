@@ -7,6 +7,7 @@ import {
   CalendarClock,
   CornerDownLeft,
   CreditCard,
+  History,
   LoaderCircle,
   Package,
   Pill,
@@ -26,6 +27,7 @@ import { QUICK_ACTIONS } from "@/lib/quick-actions";
 const groupIcons: Record<SearchGroup, LucideIcon> = {
   Patients: Users,
   Appointments: CalendarClock,
+  Visits: History,
   Treatments: Stethoscope,
   Invoices: Receipt,
   Payments: CreditCard,

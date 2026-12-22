@@ -35,7 +35,7 @@ export default async function DentalRecordsPage({ searchParams }: PageProps<"/de
       condition: readEnum(sp, "condition", TOOTH_CONDITIONS),
       page,
     },
-    { today: todayIn(settings.timezone), timeZone: settings.timezone },
+    { permissions: user.permissions, today: todayIn(settings.timezone), timeZone: settings.timezone },
   );
   const notation = settings.toothNumbering as ToothNotation;
 

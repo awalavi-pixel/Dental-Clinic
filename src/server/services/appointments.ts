@@ -17,7 +17,7 @@ import { formatClock, formatDate, minutesOfDay, rangeToUtc, toZoned, today as to
 import { checkbox, optionalText, optionalUuid, requiredDate, requiredTime, uuid } from "@/lib/validation";
 import { ACTIVE_STATUSES, APPOINTMENT_SOURCES, OPEN_STATUSES, TRANSITIONS, type AppointmentFilter, type AppointmentStatus } from "@/lib/appointments";
 import { audit, type Actor } from "./audit";
-import { patientTextCondition } from "./search";
+import { patientTextCondition, type PatientSearchContext } from "./search";
 import { requireActivePatient } from "./patients";
 import { cancelReminders, planReminders } from "./reminders";
 import type { ClinicSettings } from "./settings";
@@ -324,14 +324,14 @@ export type AppointmentListFilters = {
 
 export const APPOINTMENTS_PAGE_SIZE = 50;
 
-export async function listAppointments(filters: AppointmentListFilters, settings: ClinicSettings) {
-  const { start, end } = rangeToUtc(filters.from, filters.to, settings.timezone);
+export async function listAppointments(filters: AppointmentListFilters, ctx: PatientSearchContext) {
+  const { start, end } = rangeToUtc(filters.from, filters.to, ctx.timeZone);
   const conditions: (SQL | undefined)[] = [
     gte(appointments.startsAt, start),
     lt(appointments.startsAt, end),
     filters.dentistId ? eq(appointments.dentistId, filters.dentistId) : undefined,
     filters.status === "open" ? inArray(appointments.status, OPEN_STATUSES) : filters.status ? eq(appointments.status, filters.status) : undefined,
-    filters.q ? patientTextCondition(filters.q, { today: todayIn(settings.timezone), timeZone: settings.timezone }) : undefined,
+    filters.q ? patientTextCondition(filters.q, ctx) : undefined,
   ];
   const where = and(...conditions);
   const [rows, [{ total }]] = await Promise.all([

@@ -28,23 +28,29 @@ export default async function PatientsPage({ searchParams }: PageProps<"/patient
   if (!can(user, "patients.view")) return <NoAccess what="patient records" />;
   const settings = await getSettings();
   const sp = await searchParams;
+  const medical = can(user, "medical.view");
+  const billing = can(user, "billing.view");
   const filters: PatientListFilters = {
     q: readParam(sp, "q")?.slice(0, 100),
     status: readEnum(sp, "status", ["active", "inactive", "archived"] as const),
     dentist: readUuid(sp, "dentist"),
-    treatment: readUuid(sp, "treatment"),
-    balance: readEnum(sp, "balance", ["outstanding", "clear"] as const),
+    treatment: medical ? readUuid(sp, "treatment") : undefined,
+    balance: billing ? readEnum(sp, "balance", ["outstanding", "clear"] as const) : undefined,
     category: readEnum(sp, "category", Object.keys(patientCategoryLabels)),
     regFrom: readDate(sp, "regFrom"),
     regTo: readDate(sp, "regTo"),
     lastFrom: readDate(sp, "lastFrom"),
     lastTo: readDate(sp, "lastTo"),
-    sort: readEnum(sp, "sort", ["name", "code", "registered", "lastVisit", "balance"] as const),
+    sort: readEnum(sp, "sort", billing ? (["name", "registered", "lastVisit", "balance"] as const) : (["name", "registered", "lastVisit"] as const)),
     dir: readEnum(sp, "dir", ["asc", "desc"] as const),
     page: readPage(sp),
   };
   const now = today(settings.timezone);
-  const [{ rows, total, page }, dentists, treatmentOptions] = await Promise.all([listPatients(filters, { today: now, timeZone: settings.timezone, inactiveSince: addMonths(now, -settings.inactivePatientMonths) }), listDentists(), listTreatmentOptions()]);
+  const [{ rows, total, page }, dentists, treatmentOptions] = await Promise.all([
+    listPatients(filters, { permissions: user.permissions, today: now, timeZone: settings.timezone, inactiveSince: addMonths(now, -settings.inactivePatientMonths) }),
+    listDentists(),
+    listTreatmentOptions(),
+  ]);
   const params = flatParams(sp);
   const filtered = FILTER_KEYS.some((k) => params[k]);
 
@@ -88,16 +94,18 @@ export default async function PatientsPage({ searchParams }: PageProps<"/patient
               className="sm:w-48"
             />
             <SelectParam name="dentist" placeholder="Any dentist" options={dentists.map((d) => ({ value: d.id, label: d.fullName }))} className="sm:w-44" />
-            <SelectParam name="treatment" placeholder="Any treatment" options={treatmentOptions.map((t) => ({ value: t.id, label: t.name }))} className="sm:w-48" />
-            <SelectParam
-              name="balance"
-              placeholder="Any balance"
-              options={[
-                { value: "outstanding", label: "Has outstanding balance" },
-                { value: "clear", label: "No balance due" },
-              ]}
-              className="sm:w-48"
-            />
+            {medical && <SelectParam name="treatment" placeholder="Any treatment" options={treatmentOptions.map((t) => ({ value: t.id, label: t.name }))} className="sm:w-48" />}
+            {billing && (
+              <SelectParam
+                name="balance"
+                placeholder="Any balance"
+                options={[
+                  { value: "outstanding", label: "Has outstanding balance" },
+                  { value: "clear", label: "No balance due" },
+                ]}
+                className="sm:w-48"
+              />
+            )}
             <SelectParam
               name="category"
               placeholder="Any category"
@@ -148,7 +156,7 @@ export default async function PatientsPage({ searchParams }: PageProps<"/patient
                   <SortableTH label="Last visit" sortKey="lastVisit" params={params} basePath="/patients" />
                   <TH>Next appointment</TH>
                   <TH>Dentist</TH>
-                  <SortableTH label="Balance" sortKey="balance" params={params} basePath="/patients" className="text-right [&_a]:justify-end" />
+                  {billing && <SortableTH label="Balance" sortKey="balance" params={params} basePath="/patients" className="text-right [&_a]:justify-end" />}
                   <SortableTH label="Registered" sortKey="registered" params={params} basePath="/patients" />
                 </tr>
               </THead>
@@ -180,9 +188,11 @@ export default async function PatientsPage({ searchParams }: PageProps<"/patient
                         {p.nextAppointment ? formatDateTime(p.nextAppointment, settings.timezone) : <span className="text-muted-foreground">—</span>}
                       </TD>
                       <TD className="whitespace-nowrap text-muted-foreground">{p.dentistName ?? "—"}</TD>
-                      <TD className={`whitespace-nowrap text-right tabular-nums ${balance.gt(0) ? "font-medium text-danger" : "text-muted-foreground"}`}>
-                        {formatMoney(balance, settings.currency)}
-                      </TD>
+                      {billing && (
+                        <TD className={`whitespace-nowrap text-right tabular-nums ${balance.gt(0) ? "font-medium text-danger" : "text-muted-foreground"}`}>
+                          {formatMoney(balance, settings.currency)}
+                        </TD>
+                      )}
                       <TD className="whitespace-nowrap text-muted-foreground">{formatDate(p.registrationDate)}</TD>
                     </TR>
                   );

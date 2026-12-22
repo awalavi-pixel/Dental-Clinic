@@ -1075,10 +1075,10 @@ export const notifications = pgTable(
     staffId: uuid("staff_id")
       .notNull()
       .references(() => staff.id, { onDelete: "cascade" }),
-    type: notificationType("type").notNull(),
+    type: notificationType("type").$type<StaffAlert>().notNull(),
     title: text("title").notNull(),
-    body: text("body"),
-    link: text("link"),
+    body: text("body").notNull(),
+    link: text("link").notNull(),
     dedupeKey: text("dedupe_key").notNull(),
     readAt: timestamp("read_at", { withTimezone: true }),
     createdAt: createdAt(),

@@ -1,9 +1,10 @@
-import { and, desc, eq, gte, ilike, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
+import { and, count, desc, eq, gte, ilike, inArray, isNull, max, or, sql, type SQL } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
   appointments,
   expenses,
   inventory,
+  invoiceItems,
   invoices,
   patients,
   payments,
@@ -18,6 +19,7 @@ import type { SearchResponse, SearchResult } from "@/lib/search-types";
 import { endOfMonth, formatDate, formatDateTime, isDateString, rangeToUtc, toZoned } from "@/lib/dates";
 import { formatMoney, formatQuantity } from "@/lib/money";
 import { expenseCategoryLabels } from "@/lib/labels";
+import { pluralize } from "@/lib/utils";
 
 export function escapeLike(value: string): string {
   return value.replace(/[\\%_]/g, (c) => `\\${c}`);
@@ -90,8 +92,8 @@ export function phoneVariants(q: string): string[] {
   return [...variants];
 }
 
-/** WHERE clause shared by global search and the patient directory's free-text search. */
-export type PatientSearchContext = { today: string; timeZone: string };
+/** Who searches and when. Text is only matched against records this person may read, so a search never tells more than the pages do. */
+export type PatientSearchContext = { permissions: readonly Permission[]; today: string; timeZone: string };
 
 /** Active records, plus an archived or merged one when its exact patient ID is searched (old paper cards). */
 export function activeOrExactCode(q: string | undefined): SQL {
@@ -99,12 +101,14 @@ export function activeOrExactCode(q: string | undefined): SQL {
 }
 
 /**
- * Matches patients on any identifying text (name, ID, phone in local or international form, email,
- * address, CNIC, guardian), an age ("age 35"), a date or month ("December 2026": registration,
- * visit or appointment in that period), treatment names, invoice and receipt numbers, payment
- * references and the assigned dentist's name.
+ * WHERE clause shared by global search, the patient directory and the pickers. Matches patients on
+ * any identifying text (name, ID, phone in local or international form, email, address, CNIC,
+ * guardian), an age ("age 35"), a date or month ("December 2026": registration, visit or
+ * appointment in that period), treatments, invoice and receipt numbers, payment references and the
+ * assigned dentist's name.
  */
 export function patientTextCondition(q: string, ctx: PatientSearchContext): SQL {
+  const may = (permission: Permission) => ctx.permissions.includes(permission);
   const like = `%${escapeLike(q.toLowerCase())}%`;
   const conditions: SQL[] = [sql`${patients.searchText} like ${like}`];
   for (const v of phoneVariants(q)) conditions.push(sql`${patients.searchText} like ${`%${v}%`}`);
@@ -120,19 +124,27 @@ export function patientTextCondition(q: string, ctx: PatientSearchContext): SQL 
     conditions.push(
       sql`${patients.registrationDate} between ${range.from} and ${range.to}`,
       sql`exists (select 1 from ${visits} v where v.patient_id = ${patients.id} and v.visit_date between ${range.from} and ${range.to})`,
-      sql`exists (select 1 from ${appointments} a where a.patient_id = ${patients.id} and (a.starts_at at time zone ${ctx.timeZone})::date between ${range.from} and ${range.to})`,
+    );
+    if (may("appointments.view")) {
+      const { start, end } = rangeToUtc(range.from, range.to, ctx.timeZone);
+      conditions.push(sql`exists (select 1 from ${appointments} a where a.patient_id = ${patients.id} and a.starts_at >= ${start} and a.starts_at < ${end})`);
+    }
+  }
+  conditions.push(sql`exists (select 1 from ${staff} s where s.id = ${patients.assignedDentistId} and s.full_name ilike ${like})`);
+  if (may("medical.view")) conditions.push(sql`exists (select 1 from ${treatmentRecords} tr where tr.patient_id = ${patients.id} and tr.treatment_name ilike ${like})`);
+  if (may("billing.view")) {
+    conditions.push(
+      sql`exists (select 1 from ${invoices} i where i.patient_id = ${patients.id} and i.invoice_number ilike ${like})`,
+      sql`exists (select 1 from ${invoices} i join ${invoiceItems} it on it.invoice_id = i.id where i.patient_id = ${patients.id} and i.status <> 'void' and it.description ilike ${like})`,
+      sql`exists (select 1 from ${payments} p where p.patient_id = ${patients.id} and (p.receipt_number ilike ${like} or p.reference ilike ${like}))`,
     );
   }
-  conditions.push(
-    sql`exists (select 1 from ${treatmentRecords} tr where tr.patient_id = ${patients.id} and tr.treatment_name ilike ${like})`,
-    sql`exists (select 1 from ${invoices} i where i.patient_id = ${patients.id} and i.invoice_number ilike ${like})`,
-    sql`exists (select 1 from ${payments} p where p.patient_id = ${patients.id} and (p.receipt_number ilike ${like} or p.reference ilike ${like}))`,
-    sql`exists (select 1 from ${staff} s where s.id = ${patients.assignedDentistId} and s.full_name ilike ${like})`,
-  );
   return or(...conditions)!;
 }
 
-type Ctx = { permissions: Permission[]; timeZone: string; today: string; currency: string };
+type Ctx = PatientSearchContext & { currency: string };
+
+const MAX_RELATED_PATIENTS = 3;
 
 export async function searchEverything(rawQuery: string, ctx: Ctx): Promise<SearchResponse> {
   const q = rawQuery.trim().replace(/\s+/g, " ").slice(0, 100);
@@ -209,17 +221,18 @@ export async function searchEverything(rawQuery: string, ctx: Ctx): Promise<Sear
       results.push({ id: p.id, group: "Patients", title: p.name, subtitle: `${p.code} · ${p.phone}`, href: `/patients/${p.id}` });
     }
   }
-  const topIds = patientRows.slice(0, 3).map((p) => p.id);
+  // Visits, invoices and so on of the matched patients are shown once the search is about someone in particular, not for "0300" or "Ahmed".
+  const relatedTo = patientRows.length <= MAX_RELATED_PATIENTS ? patientRows.map((p) => p.id) : [];
   const nameById = new Map(patientRows.map((p) => [p.id, p.name]));
 
   /* --- appointments for matched patients --- */
-  if (can("appointments.view") && topIds.length) {
+  if (can("appointments.view") && relatedTo.length) {
     const rows = await db
       .select({ id: appointments.id, patientId: appointments.patientId, startsAt: appointments.startsAt, status: appointments.status })
       .from(appointments)
       .where(
         and(
-          inArray(appointments.patientId, topIds),
+          inArray(appointments.patientId, relatedTo),
           gte(appointments.startsAt, rangeToUtc(ctx.today, ctx.today, ctx.timeZone).start),
           inArray(appointments.status, ["scheduled", "confirmed", "arrived", "in_treatment"]),
         ),
@@ -237,6 +250,25 @@ export async function searchEverything(rawQuery: string, ctx: Ctx): Promise<Sear
     }
   }
 
+  /* --- previous visits of matched patients --- */
+  if (relatedTo.length) {
+    const tab = can("medical.view") ? "?tab=visits" : can("appointments.view") ? "?tab=appointments" : "";
+    const rows = await db
+      .select({ patientId: visits.patientId, count: count(), last: max(visits.visitDate) })
+      .from(visits)
+      .where(inArray(visits.patientId, relatedTo))
+      .groupBy(visits.patientId);
+    for (const v of rows) {
+      results.push({
+        id: v.patientId,
+        group: "Visits",
+        title: `${nameById.get(v.patientId)} · ${pluralize(v.count, "visit")}`,
+        meta: `Last ${formatDate(v.last)}`,
+        href: `/patients/${v.patientId}${tab}`,
+      });
+    }
+  }
+
   /* --- treatments: by procedure name, plus history of matched patients --- */
   if (can("medical.view")) {
     const rows = await db
@@ -250,7 +282,7 @@ export async function searchEverything(rawQuery: string, ctx: Ctx): Promise<Sear
       })
       .from(treatmentRecords)
       .innerJoin(patients, and(eq(patients.id, treatmentRecords.patientId), isNull(patients.deletedAt)))
-      .where(or(ilike(treatmentRecords.treatmentName, like), topIds.length ? inArray(treatmentRecords.patientId, topIds) : undefined))
+      .where(or(ilike(treatmentRecords.treatmentName, like), relatedTo.length ? inArray(treatmentRecords.patientId, relatedTo) : undefined))
       .orderBy(desc(treatmentRecords.performedOn))
       .limit(6);
     for (const t of rows) {
@@ -274,7 +306,7 @@ export async function searchEverything(rawQuery: string, ctx: Ctx): Promise<Sear
       .where(
         or(
           ilike(invoices.invoiceNumber, like),
-          topIds.length ? and(inArray(invoices.patientId, topIds), sql`${invoices.balance} > 0`, sql`${invoices.status} <> 'void'`) : undefined,
+          relatedTo.length ? and(inArray(invoices.patientId, relatedTo), sql`${invoices.balance} > 0`, sql`${invoices.status} <> 'void'`) : undefined,
         ),
       )
       .orderBy(desc(invoices.issueDate))
@@ -293,7 +325,7 @@ export async function searchEverything(rawQuery: string, ctx: Ctx): Promise<Sear
       .select({ id: payments.id, receipt: payments.receiptNumber, amount: payments.amount, paidAt: payments.paidAt, invoiceId: payments.invoiceId, name: patients.fullName, reference: payments.reference })
       .from(payments)
       .innerJoin(patients, eq(patients.id, payments.patientId))
-      .where(or(ilike(payments.receiptNumber, like), ilike(payments.reference, like), topIds.length ? inArray(payments.patientId, topIds) : undefined))
+      .where(or(ilike(payments.receiptNumber, like), ilike(payments.reference, like), relatedTo.length ? inArray(payments.patientId, relatedTo) : undefined))
       .orderBy(desc(payments.paidAt))
       .limit(5);
     for (const p of payRows) {
@@ -319,7 +351,7 @@ export async function searchEverything(rawQuery: string, ctx: Ctx): Promise<Sear
       .where(
         and(
           isNull(prescriptions.deletedAt),
-          or(ilike(prescriptions.rxNumber, like), ilike(prescriptionItems.medicine, like), topIds.length ? inArray(prescriptions.patientId, topIds) : undefined),
+          or(ilike(prescriptions.rxNumber, like), ilike(prescriptionItems.medicine, like), relatedTo.length ? inArray(prescriptions.patientId, relatedTo) : undefined),
         ),
       )
       .orderBy(desc(prescriptions.issuedOn))

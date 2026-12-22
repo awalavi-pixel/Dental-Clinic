@@ -46,7 +46,7 @@ export default async function TreatmentsPage({ searchParams }: PageProps<"/treat
       awaitingInvoice,
       page,
     },
-    { today, timeZone: settings.timezone },
+    { permissions: user.permissions, today, timeZone: settings.timezone },
   );
   const notation = settings.toothNumbering as ToothNotation;
   const period = from ? `${formatDate(from)} – ${formatDate(to ?? today)}` : "All dates";

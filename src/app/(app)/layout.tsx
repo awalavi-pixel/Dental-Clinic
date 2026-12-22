@@ -6,7 +6,8 @@ import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { NotificationBell } from "@/components/layout/notification-bell";
 import { UserMenu } from "@/components/layout/user-menu";
 import { ROLE_LABELS } from "@/lib/permissions";
-import { formatClock, formatRelative, today } from "@/lib/dates";
+import { formatClock, today } from "@/lib/dates";
+import { notificationItem } from "@/lib/notifications";
 import { logoUrl } from "@/lib/settings";
 import { getSettings, requireUser } from "@/server/auth";
 import { collectAlerts } from "@/server/services/alerts";
@@ -42,18 +43,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             </div>
             <div className="flex items-center gap-2 sm:gap-3">
               <ThemeToggle theme={theme} />
-              <NotificationBell
-                unread={notes.unread}
-                items={notes.items.map((n) => ({
-                  id: n.id,
-                  title: n.title,
-                  body: n.body,
-                  link: n.link,
-                  type: n.type,
-                  read: n.readAt !== null,
-                  when: formatRelative(n.createdAt, settings.timezone),
-                }))}
-              />
+              <NotificationBell unread={notes.unread} items={notes.items.map((n) => notificationItem(n, settings.timezone))} />
               <UserMenu name={user.fullName} roleLabel={roleLabel} email={user.email} />
             </div>
           </div>

@@ -1,3 +1,4 @@
+import { formatRelative } from "./dates";
 import { EXPIRY_WARNING_DAYS } from "./inventory";
 import type { Permission } from "./permissions";
 
@@ -12,3 +13,12 @@ export const STAFF_ALERTS = {
 
 export type StaffAlert = keyof typeof STAFF_ALERTS;
 export const STAFF_ALERT_KEYS = Object.keys(STAFF_ALERTS) as StaffAlert[];
+
+/** A notification as the bell and the notifications page show it. */
+export type NotificationItem = { id: string; type: StaffAlert; title: string; body: string; link: string; when: string; read: boolean };
+
+type StoredNotification = Omit<NotificationItem, "when" | "read"> & { createdAt: Date; readAt: Date | null };
+
+export function notificationItem({ id, type, title, body, link, createdAt, readAt }: StoredNotification, timeZone: string): NotificationItem {
+  return { id, type, title, body, link, when: formatRelative(createdAt, timeZone), read: readAt !== null };
+}

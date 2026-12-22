@@ -1,26 +1,16 @@
 "use client";
 import Link from "next/link";
-import { useTransition } from "react";
-import { Bell, BellOff, CheckCheck } from "lucide-react";
+import { useState } from "react";
+import { Bell, BellOff } from "lucide-react";
+import { MarkAllReadButton, NotificationList } from "../notification-list";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
-import { markAllNotificationsRead, markNotificationRead } from "@/server/actions/notifications";
-import { cn } from "@/lib/utils";
-
-export type NotificationItem = { id: string; title: string; body: string | null; link: string | null; when: string; read: boolean; type: string };
-
-const dotColor: Record<string, string> = {
-  low_stock: "bg-amber-500",
-  expiry: "bg-amber-500",
-  follow_up: "bg-violet-500",
-  appointment: "bg-blue-500",
-  payment: "bg-emerald-500",
-  system: "bg-slate-400",
-};
+import type { NotificationItem } from "@/lib/notifications";
 
 export function NotificationBell({ items, unread }: { items: NotificationItem[]; unread: number }) {
-  const [pending, startTransition] = useTransition();
+  const [open, setOpen] = useState(false);
+  const close = () => setOpen(false);
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}
         className="relative grid size-10 cursor-pointer place-items-center rounded-full border border-border bg-card text-muted-foreground shadow-xs outline-none transition hover:bg-accent hover:text-foreground"
@@ -32,19 +22,10 @@ export function NotificationBell({ items, unread }: { items: NotificationItem[];
           </span>
         )}
       </PopoverTrigger>
-      <PopoverContent className="w-[360px] p-0">
-        <div className="flex items-center justify-between border-b border-border px-4 py-3">
+      <PopoverContent className="w-[min(360px,calc(100vw-2rem))] p-0">
+        <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
           <p className="text-sm font-semibold">Notifications</p>
-          {unread > 0 && (
-            <button
-              type="button"
-              disabled={pending}
-              onClick={() => startTransition(() => markAllNotificationsRead())}
-              className="inline-flex items-center gap-1 text-xs font-medium text-brand hover:underline disabled:opacity-50"
-            >
-              <CheckCheck className="size-3.5" /> Mark all read
-            </button>
-          )}
+          {unread > 0 && <MarkAllReadButton variant="link" size="xs" className="px-0" />}
         </div>
         {items.length === 0 ? (
           <div className="flex flex-col items-center gap-2 px-4 py-10 text-center text-[13px] text-muted-foreground">
@@ -52,34 +33,11 @@ export function NotificationBell({ items, unread }: { items: NotificationItem[];
             You&apos;re all caught up.
           </div>
         ) : (
-          <ul className="max-h-[420px] divide-y divide-border overflow-y-auto">
-            {items.map((n) => {
-              const content = (
-                <div className="flex gap-3 px-4 py-3">
-                  <span className={cn("mt-1.5 size-2 shrink-0 rounded-full", n.read ? "bg-transparent" : (dotColor[n.type] ?? "bg-brand"))} />
-                  <div className="min-w-0 flex-1">
-                    <p className={cn("text-[13px] leading-snug", !n.read && "font-medium")}>{n.title}</p>
-                    {n.body && <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">{n.body}</p>}
-                    <p className="mt-1 text-[11px] text-muted-foreground">{n.when}</p>
-                  </div>
-                </div>
-              );
-              return (
-                <li key={n.id} className="transition-colors hover:bg-accent/60">
-                  {n.link ? (
-                    <Link href={n.link} onClick={() => !n.read && startTransition(() => markNotificationRead(n.id))}>
-                      {content}
-                    </Link>
-                  ) : (
-                    <button type="button" className="w-full text-left" onClick={() => !n.read && startTransition(() => markNotificationRead(n.id))}>
-                      {content}
-                    </button>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+          <NotificationList items={items} onOpen={close} className="max-h-[420px] overflow-y-auto" />
         )}
+        <Link href="/notifications" onClick={close} className="block border-t border-border px-4 py-2.5 text-center text-[13px] font-medium text-brand hover:underline">
+          All notifications
+        </Link>
       </PopoverContent>
     </Popover>
   );

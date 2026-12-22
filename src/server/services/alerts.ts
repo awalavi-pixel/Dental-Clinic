@@ -1,14 +1,14 @@
 import { and, asc, eq, lte, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { inventory } from "@/lib/db/schema";
-import { addDays, formatDate, startOfWeek, type DateString } from "@/lib/dates";
+import { addDays, formatDate, startOfWeek, zonedToUtc, type DateString } from "@/lib/dates";
 import { EXPIRY_WARNING_DAYS } from "@/lib/inventory";
 import { formatMoney } from "@/lib/money";
 import type { StaffAlert } from "@/lib/notifications";
 import { pluralize } from "@/lib/utils";
 import { followUpSummary } from "./followups";
 import { inventorySummary } from "./inventory";
-import { notifyStaff, type Notification } from "./notifications";
+import { notifyStaff, retireNotifications, type Notification } from "./notifications";
 import type { ClinicSettings } from "./settings";
 import { bookingsToConfirm, overdueInvoices } from "./tasks";
 
@@ -77,6 +77,14 @@ const COLLECT: Record<StaffAlert, (settings: ClinicSettings, today: DateString) 
   },
 };
 
+/** The first day whose unread alerts are still current. Counts are out of date once the next day or week brings new ones, so they stop adding up under the bell. */
+const CURRENT_FROM: Partial<Record<StaffAlert, (today: DateString) => DateString>> = {
+  follow_up: (today) => today,
+  appointment: (today) => today,
+  payment: startOfWeek,
+  low_stock: startOfWeek,
+};
+
 let collectedFor = "";
 
 /** Writes the alerts due today. The first page opened each day (and the reminder scheduler) runs it; repeating it adds nothing. */
@@ -84,6 +92,9 @@ export async function collectAlerts(settings: ClinicSettings, today: DateString)
   // Collected again when the clinic changes which alerts it wants.
   const run = `${today}:${settings.staffAlerts.join()}`;
   if (collectedFor === run) return;
+  for (const [type, currentFrom] of Object.entries(CURRENT_FROM)) {
+    await retireNotifications(type as StaffAlert, zonedToUtc(currentFrom(today), "00:00", settings.timezone));
+  }
   for (const type of settings.staffAlerts) {
     for (const notification of await COLLECT[type](settings, today)) await notifyStaff(db, type, notification);
   }
