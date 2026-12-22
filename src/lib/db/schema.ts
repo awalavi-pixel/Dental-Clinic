@@ -169,6 +169,9 @@ export const clinicSettings = pgTable(
     phone: text("phone").notNull(),
     email: text("email"),
     website: text("website"),
+    /** The clinic's own legal pages, linked in the footer once their addresses are entered. */
+    privacyPolicyUrl: text("privacy_policy_url"),
+    termsUrl: text("terms_url"),
     /** When the clinic's own logo (clinic_logo) was last changed; null while the built-in tooth mark is used. */
     logoUpdatedAt: timestamp("logo_updated_at", { withTimezone: true }),
     facilities: text("facilities").array().notNull().default(sql`'{}'::text[]`),

@@ -43,6 +43,8 @@ export async function loadSettings(conn: DbOrTx = db): Promise<ClinicSettings> {
 const printed = (max: number) => requiredText(max).refine(isPrintable, UNPRINTABLE);
 const optionalPrinted = (max: number) => optionalText(max).refine((v) => v === null || isPrintable(v), UNPRINTABLE);
 
+const optionalLink = () => optionalText(300).refine((v) => v === null || z.url({ protocol: /^https?$/ }).safeParse(v).success, "Enter the whole address, starting with https://");
+
 const FACILITIES_MAX = 12;
 
 export const profileSchema = z.object({
@@ -54,6 +56,8 @@ export const profileSchema = z.object({
   phone: phone(),
   email: optionalEmail(),
   website: optionalText(200).refine((v) => v === null || /^(https?:\/\/)?([\w-]+\.)+[a-z]{2,}(\/\S*)?$/i.test(v), "Enter a web address, e.g. www.example.com"),
+  privacyPolicyUrl: optionalLink(),
+  termsUrl: optionalLink(),
   /** One per line. */
   facilities: z
     .string()

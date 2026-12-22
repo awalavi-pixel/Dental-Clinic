@@ -29,6 +29,8 @@ export default async function ClinicProfilePage() {
             phone: settings.phone,
             email: settings.email,
             website: settings.website,
+            privacyPolicyUrl: settings.privacyPolicyUrl,
+            termsUrl: settings.termsUrl,
             facilities: settings.facilities,
           }}
         />

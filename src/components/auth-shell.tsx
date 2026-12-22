@@ -1,5 +1,6 @@
 import { ClinicContact, ClinicName } from "./clinic-identity";
 import { HeroTooth } from "./hero-tooth";
+import { LegalLinks } from "./layout/legal-links";
 import { Logo } from "./brand";
 import { logoUrl } from "@/lib/settings";
 import type { ClinicSettings } from "@/server/services/settings";
@@ -42,6 +43,7 @@ export function AuthShell({ settings, children }: { settings: ClinicSettings; ch
             <Logo name={settings.name} src={logoUrl(settings)} />
           </div>
           {children}
+          <LegalLinks settings={settings} className="mt-10" />
         </div>
       </main>
     </div>

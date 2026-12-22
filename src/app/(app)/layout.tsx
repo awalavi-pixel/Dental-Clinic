@@ -3,6 +3,7 @@ import { Sidebar } from "@/components/layout/sidebar";
 import { MobileNav } from "@/components/layout/mobile-nav";
 import { CommandPalette } from "@/components/layout/command-palette";
 import { ConnectionStatus } from "@/components/layout/connection-status";
+import { LegalLinks } from "@/components/layout/legal-links";
 import { LoadingBar } from "@/components/layout/loading-bar";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { NotificationBell } from "@/components/layout/notification-bell";
@@ -57,6 +58,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <span>
             © {day.slice(0, 4)} {settings.name}. All rights reserved.
           </span>
+          <LegalLinks settings={settings} />
         </footer>
       </div>
     </div>

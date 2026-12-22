@@ -13,6 +13,8 @@ type Defaults = {
   phone: string;
   email: string | null;
   website: string | null;
+  privacyPolicyUrl: string | null;
+  termsUrl: string | null;
   facilities: string[];
 };
 
@@ -51,6 +53,14 @@ export function ProfileForm({ defaults }: { defaults: Defaults }) {
       <FormSection title="Facilities" description="Shown on the sign-in screen.">
         <Field label="Facilities" htmlFor="facilities" error={form.error("facilities")} hint="One per line." className="sm:col-span-2">
           <Textarea id="facilities" name="facilities" rows={4} defaultValue={defaults.facilities.join("\n")} />
+        </Field>
+      </FormSection>
+      <FormSection title="Legal pages" description="Linked at the bottom of every screen once you enter their addresses.">
+        <Field label="Privacy policy" htmlFor="privacyPolicyUrl" error={form.error("privacyPolicyUrl")} className="sm:col-span-2">
+          <Input id="privacyPolicyUrl" name="privacyPolicyUrl" type="url" placeholder="https://" defaultValue={defaults.privacyPolicyUrl ?? ""} />
+        </Field>
+        <Field label="Terms & conditions" htmlFor="termsUrl" error={form.error("termsUrl")} className="sm:col-span-2">
+          <Input id="termsUrl" name="termsUrl" type="url" placeholder="https://" defaultValue={defaults.termsUrl ?? ""} />
         </Field>
       </FormSection>
     </SettingsForm>

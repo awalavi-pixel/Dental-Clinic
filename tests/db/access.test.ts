@@ -175,4 +175,13 @@ describe("clinic settings", () => {
     expect(hoursSchema.safeParse({ openingTime: "21:30", closingTime: "11:30", workingDays: ["1"], slotMinutes: "15", defaultAppointmentMinutes: "30", inactivePatientMonths: "12" }).error?.issues[0].message).toMatch(/later than opening/);
     expect(profileSchema.safeParse({ name: "عارفین", address: "C-1", phone: "0334-3538315", facilities: "" }).success).toBe(false);
   });
+
+  it("links legal pages only by a whole web address", () => {
+    const privacyPolicy = (address: string) => profileSchema.safeParse({ name: "Test Clinic", address: "C-1", phone: "0334-3538315", facilities: "", privacyPolicyUrl: address });
+    expect(privacyPolicy("https://example.com/privacy").data?.privacyPolicyUrl).toBe("https://example.com/privacy");
+    expect(privacyPolicy("").data?.privacyPolicyUrl).toBeNull();
+    for (const address of ["example.com/privacy", "javascript:alert(1)", "https://"]) {
+      expect(privacyPolicy(address).error?.issues[0].message).toMatch(/starting with https/);
+    }
+  });
 });
