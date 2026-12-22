@@ -7,9 +7,9 @@ import { hashPassword, temporaryPassword } from "@/lib/auth/password";
 import { ROLE_LABELS, ROLES, type Role } from "@/lib/permissions";
 import { CALENDAR_COLORS, EMPLOYMENT_STATUSES } from "@/lib/staff";
 import { checkbox, optionalDate, optionalEmail, optionalPhone, optionalText, requiredText } from "@/lib/validation";
+import { escapeLike } from "@/lib/search-query";
 import { audit, diff, type Actor } from "./audit";
 import { liveSession } from "./sessions";
-import { escapeLike } from "./search";
 
 /** An active staff member with a dentist profile; returns their name. */
 export async function requireDentist(conn: DbOrTx, id: string): Promise<string> {

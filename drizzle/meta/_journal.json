@@ -57,6 +57,13 @@
       "when": 1797922440525,
       "tag": "0007_notification_text_required",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797923986606,
+      "tag": "0008_cnic_search",
+      "breakpoints": true
     }
   ]
 }

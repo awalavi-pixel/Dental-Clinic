@@ -10,8 +10,8 @@ import { EXPENSE_CATEGORIES, type ExpenseCategory } from "@/lib/expenses";
 import { expenseCategoryLabels } from "@/lib/labels";
 import { formatMoney, money, sum, toDb } from "@/lib/money";
 import { amount, optionalText, requiredDate, requiredText } from "@/lib/validation";
+import { escapeLike } from "@/lib/search-query";
 import { audit, diff, type Actor } from "./audit";
-import { escapeLike } from "./search";
 
 /* ------------------------------------------------------------------ input */
 

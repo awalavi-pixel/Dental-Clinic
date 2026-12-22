@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { discounts, invoiceItems, invoices, patients, payments, staff, treatmentRecords, visits } from "@/lib/db/schema";
 import type { InvoiceFilter, PaymentMethod } from "@/lib/billing";
 import { addDays, rangeToUtc } from "@/lib/dates";
-import { escapeLike, phoneVariants } from "./search";
+import { escapeLike, phoneVariants } from "@/lib/search-query";
 
 const creator = alias(staff, "creator");
 const voider = alias(staff, "voider");

@@ -131,12 +131,14 @@ export function formatCompact(value: MoneyInput, options: { always?: boolean } =
   const abs = Math.abs(n);
   const sign = n < 0 ? "−" : "";
   if (abs < 1_000 || (abs < 10_000 && !options.always)) return `${sign}${numberFormat(0).format(Math.round(abs))}`;
-  for (const [unit, suffix] of [[1_000_000, "M"], [1_000, "K"]] as const) {
-    const x = abs / unit;
-    const rounded = Number(x.toFixed(x >= 100 ? 0 : 1));
-    if (rounded >= 1) return `${sign}${rounded}${suffix}`;
-  }
-  throw new Error(`Cannot compact ${n}`);
+  const inThousands = shorten(abs / 1_000);
+  // 999,950 rounds up to 1,000K, which reads as 1M.
+  return `${sign}${inThousands < 1_000 ? `${inThousands}K` : `${shorten(abs / 1_000_000)}M`}`;
+}
+
+/** Three figures at most: "12.5", "999". */
+function shorten(value: number): number {
+  return Number(value.toFixed(value >= 100 ? 0 : 1));
 }
 
 export function formatNumber(value: number | string): string {

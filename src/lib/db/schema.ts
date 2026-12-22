@@ -329,7 +329,7 @@ export const patients = pgTable(
     searchText: text("search_text")
       .notNull()
       .generatedAlwaysAs(
-        sql`lower(patient_code || ' ' || full_name || ' ' || regexp_replace(phone, '\\D', '', 'g') || ' ' || coalesce(regexp_replace(whatsapp, '\\D', '', 'g'), '') || ' ' || coalesce(email, '') || ' ' || coalesce(address, '') || ' ' || coalesce(city, '') || ' ' || coalesce(cnic, '') || ' ' || coalesce(guardian_name, ''))`,
+        sql`lower(patient_code || ' ' || full_name || ' ' || regexp_replace(phone, '\\D', '', 'g') || ' ' || coalesce(regexp_replace(whatsapp, '\\D', '', 'g'), '') || ' ' || coalesce(email, '') || ' ' || coalesce(address, '') || ' ' || coalesce(city, '') || ' ' || coalesce(regexp_replace(cnic, '\\D', '', 'g'), '') || ' ' || coalesce(guardian_name, ''))`,
       ),
     mergedIntoId: uuid("merged_into_id"),
     createdById: uuid("created_by_id").references(() => staff.id),

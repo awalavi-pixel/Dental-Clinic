@@ -5,9 +5,9 @@ import { db, type Transaction } from "@/lib/db";
 import { doctors, patientMedicalHistory, patients, prescriptionItems, prescriptions, prescriptionTemplates, staff, visits, type PrescriptionTemplateItem } from "@/lib/db/schema";
 import { UserError } from "@/lib/action-result";
 import { optionalText, optionalUuid, requiredDate, requiredText, uuid } from "@/lib/validation";
+import { escapeLike, phoneVariants } from "@/lib/search-query";
 import { audit, type Actor } from "./audit";
 import { requireActivePatient } from "./patients";
-import { escapeLike, phoneVariants } from "./search";
 import { requireDentist } from "./staff";
 
 /* -------------------------------------------------------------- validation */

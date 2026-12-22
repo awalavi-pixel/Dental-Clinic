@@ -25,6 +25,18 @@ export const phone = (message = "Enter a valid phone number") =>
 
 export const optionalPhone = () => z.preprocess(blankToNull, phone().nullable());
 
+/** A national identity card number, always kept as "42101-1234567-1" however it was typed. */
+export const optionalCnic = () =>
+  z.preprocess(
+    blankToNull,
+    z
+      .string()
+      .trim()
+      .regex(/^\d{5}-?\d{7}-?\d$/, "CNIC format: 42101-1234567-1")
+      .transform((v) => v.replace(/^(\d{5})-?(\d{7})-?(\d)$/, "$1-$2-$3"))
+      .nullable(),
+  );
+
 export const optionalEmail = () => z.preprocess(blankToNull, z.email("Enter a valid email address").max(200).nullable());
 
 export const uuid = (message = "Select an option") => z.uuid(message);

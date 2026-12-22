@@ -8,6 +8,7 @@ import { formatDate, today as todayIn } from "@/lib/dates";
 import { money, toDb } from "@/lib/money";
 import { formatTeeth, isTooth, sortTeeth, SURFACES } from "@/lib/teeth";
 import { amount, optionalAmount, optionalDiscountKind, optionalText, optionalUuid, refineLineDiscount, requiredDate, uuid } from "@/lib/validation";
+import { escapeLike } from "@/lib/search-query";
 import { applyAppointmentStatus } from "./appointments";
 import { audit, type Actor } from "./audit";
 import { insertInvoice, insertPayment, normalizeDiscount } from "./billing";
@@ -15,7 +16,7 @@ import { applyChartChange, describeChartChange } from "./dental-chart";
 import { followUpDetailsSchema, insertFollowUp } from "./followups";
 import { requireActivePatient } from "./patients";
 import { requireDentist } from "./staff";
-import { escapeLike, patientTextCondition, type PatientSearchContext } from "./search";
+import { patientTextCondition, type PatientSearchContext } from "./search";
 import type { ClinicSettings } from "./settings";
 import { linkPlanItem, refreshPlanStatus } from "./treatment-plans";
 

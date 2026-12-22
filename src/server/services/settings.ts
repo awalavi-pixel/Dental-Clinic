@@ -1,6 +1,6 @@
 import { desc, eq, ne, sql } from "drizzle-orm";
 import { z } from "zod";
-import { db, type Transaction } from "@/lib/db";
+import { db, type DbOrTx, type Transaction } from "@/lib/db";
 import { clinicLogo, clinicSettings, invoices, prescriptions, staff } from "@/lib/db/schema";
 import { UserError } from "@/lib/action-result";
 import { PAYMENT_METHODS } from "@/lib/billing";
@@ -31,8 +31,8 @@ import { planReminders } from "./reminders";
 
 export type ClinicSettings = typeof clinicSettings.$inferSelect;
 
-export async function loadSettings(): Promise<ClinicSettings> {
-  const [row] = await db.select().from(clinicSettings).where(eq(clinicSettings.id, 1));
+export async function loadSettings(conn: DbOrTx = db): Promise<ClinicSettings> {
+  const [row] = await conn.select().from(clinicSettings).where(eq(clinicSettings.id, 1));
   if (!row) throw new Error("Clinic settings are missing. Run `npm run db:seed` to initialise the database.");
   return row;
 }

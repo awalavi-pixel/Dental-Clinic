@@ -34,3 +34,12 @@ export function readPage(params: SearchParams): number {
 export function flatParams(params: SearchParams): Record<string, string | undefined> {
   return Object.fromEntries(Object.keys(params).map((k) => [k, readParam(params, k)]));
 }
+
+/**
+ * The page of this application to open next, as given in a link; the dashboard for anything that leads
+ * to another site. Browsers decide where a path like "/\example.com" leads, so it is resolved the way they do.
+ */
+export function ownPath(value: string | undefined): string {
+  if (!value?.startsWith("/")) return "/";
+  return URL.parse(value, "http://own.invalid")?.host === "own.invalid" ? value : "/";
+}

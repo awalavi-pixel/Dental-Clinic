@@ -9,7 +9,7 @@ export type Notification = { title: string; body: string; link: string; /** The 
 
 /** Notifies everyone who can sign in and has the permission for this kind of alert, unless the clinic switched the kind off. */
 export async function notifyStaff(conn: DbOrTx, type: StaffAlert, notification: Notification): Promise<void> {
-  const settings = await loadSettings();
+  const settings = await loadSettings(conn);
   if (!settings.staffAlerts.includes(type)) return;
   const members = await conn
     .select({ id: staff.id, role: staff.role })

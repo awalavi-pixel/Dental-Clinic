@@ -26,6 +26,7 @@ import { fieldWords } from "@/lib/audit";
 import { addMonths, ageOn } from "@/lib/dates";
 import {
   checkbox,
+  optionalCnic,
   optionalDate,
   optionalEmail,
   optionalPhone,
@@ -49,10 +50,7 @@ export const patientSchema = z
     phone: phone(),
     whatsapp: optionalPhone(),
     email: optionalEmail(),
-    cnic: z.preprocess(
-      (v) => (v == null || (typeof v === "string" && v.trim() === "") ? null : v),
-      z.string().trim().regex(/^\d{5}-?\d{7}-?\d$/, "CNIC format: 42101-1234567-1").nullable(),
-    ),
+    cnic: optionalCnic(),
     address: optionalText(300),
     city: optionalText(80),
     guardianName: optionalText(120),

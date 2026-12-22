@@ -8,9 +8,9 @@ import { EXPIRY_WARNING_DAYS, isCorrection, isStockIn, MOVEMENT_TYPES } from "@/
 import { movementTypeLabels } from "@/lib/labels";
 import { formatQuantity, money, toDb } from "@/lib/money";
 import { optionalAmount, optionalDate, optionalEmail, optionalPhone, optionalText, optionalUuid, requiredText, stockLevel, stockQuantity } from "@/lib/validation";
+import { escapeLike } from "@/lib/search-query";
 import { audit, diff, type Actor } from "./audit";
 import { notifyStaff } from "./notifications";
-import { escapeLike } from "./search";
 
 /* -------------------------------------------------------------- validation */
 

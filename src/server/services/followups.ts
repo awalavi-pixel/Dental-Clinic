@@ -7,9 +7,9 @@ import { UserError } from "@/lib/action-result";
 import { PRIORITIES, type Priority } from "@/lib/billing";
 import { addDays, formatDate, rangeToUtc, startOfMonth } from "@/lib/dates";
 import { optionalText, optionalUuid, requiredDate, requiredText, uuid } from "@/lib/validation";
+import { escapeLike, phoneVariants } from "@/lib/search-query";
 import { audit, diff, type Actor } from "./audit";
 import { requireActivePatient } from "./patients";
-import { escapeLike, phoneVariants } from "./search";
 import { requireDentist } from "./staff";
 
 /* -------------------------------------------------------------- validation */
