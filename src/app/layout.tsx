@@ -9,6 +9,9 @@ import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
 
+/** Plain messages look like the app's own cards; successes and errors have their colours. */
+const TOAST_COLORS = { "--normal-bg": "var(--popover)", "--normal-text": "var(--popover-foreground)", "--normal-border": "var(--border)" } as React.CSSProperties;
+
 export async function generateMetadata(): Promise<Metadata> {
   const { name } = await getSettings();
   return { title: { default: name, template: `%s · ${name}` }, description: `Clinic management system of ${name}`, robots: { index: false, follow: false } };
@@ -27,7 +30,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="en" className={cn(inter.variable, theme === "dark" && "dark")}>
       <body className="min-h-dvh font-sans text-sm antialiased">
         <TooltipProvider>{children}</TooltipProvider>
-        <Toaster theme={theme} position="top-right" richColors closeButton toastOptions={{ className: "font-sans" }} />
+        <Toaster theme={theme} position="top-right" richColors closeButton toastOptions={{ className: "font-sans" }} style={TOAST_COLORS} />
       </body>
     </html>
   );

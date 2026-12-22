@@ -68,6 +68,18 @@ test("a visit at the front desk: register, book, check in, invoice, part payment
     await expectPdf(page, page.getByRole("link", { name: /Receipt RCP-\d{6} PDF/ }));
   });
 
+  await test.step("it goes to the device's share menu as a file, not as a link", async () => {
+    await page.addInitScript(() => {
+      navigator.canShare = () => true;
+      navigator.share = async (shared) => {
+        document.title = `Shared ${shared?.files?.[0].name}, ${shared?.files?.[0].type}, ${shared?.url}`;
+      };
+    });
+    await page.reload();
+    await page.getByRole("button", { name: "Share" }).click();
+    await expect(page).toHaveTitle(/^Shared INV-\d{6}\.pdf, application\/pdf, undefined$/);
+  });
+
   await test.step("collect the rest later", async () => {
     await page.getByRole("link", { name: patient.name }).click();
     await expect(figure(page, "Outstanding")).toHaveText("PKR 4,999.50");

@@ -4,6 +4,7 @@ import { ChevronDown, ChevronUp, Plus, Trash2, TriangleAlert } from "lucide-reac
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Checkbox, Input, Label, Select, Textarea } from "@/components/ui/input";
+import { FollowUpReasonInput } from "@/components/follow-up-reason";
 import { Field, Form, SubmitButton, useSubmit } from "@/components/form";
 import { TeethPicker } from "@/components/teeth-picker";
 import type { ToothState } from "@/components/dental-chart";
@@ -426,7 +427,7 @@ export function RecordForm(props: Props) {
                 </Select>
               </Field>
               <Field label="Reason" htmlFor="fu-reason" error={form.error("followUp.reason")}>
-                <Input id="fu-reason" value={followUpReason} onChange={(e) => setFollowUpReason(e.target.value)} placeholder={firstTreatment ? `Review after ${firstTreatment.name}` : "Reason for the follow-up"} />
+                <FollowUpReasonInput id="fu-reason" value={followUpReason} onChange={setFollowUpReason} placeholder={firstTreatment ? `Review after ${firstTreatment.name}` : "e.g. Root canal review"} />
               </Field>
             </CardContent>
           )}

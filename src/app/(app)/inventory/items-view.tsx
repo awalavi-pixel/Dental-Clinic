@@ -9,7 +9,7 @@ import { Pagination } from "@/components/pagination";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/table";
 import { ClearFilters, SearchParamInput, SelectParam } from "@/components/url-filters";
 import { formatDate } from "@/lib/dates";
-import { expiryAlert, stockAlert } from "@/lib/inventory";
+import { expiryAlert, formatStock, stockAlert } from "@/lib/inventory";
 import { formatMoney, formatQuantity, money } from "@/lib/money";
 import { flatParams, readEnum, readPage, readParam, readUuid, type SearchParams } from "@/lib/search-params";
 import { StockDialog, type SupplierOption } from "./inventory-actions";
@@ -63,7 +63,6 @@ export async function ItemsView({
             <THead>
               <tr>
                 <TH>Item</TH>
-                <TH>Category</TH>
                 <TH className="text-right">In stock</TH>
                 <TH>Expiry</TH>
                 <TH>Last purchase</TH>
@@ -94,13 +93,10 @@ function ItemRow({ item, today, currency, suppliers, canManage }: { item: Invent
         <Link href={`/inventory/${item.id}`} className="font-medium hover:text-brand">
           {item.name}
         </Link>
-        {(item.sku || item.location) && <span className="block text-xs text-muted-foreground">{[item.sku, item.location].filter(Boolean).join(" · ")}</span>}
+        <span className="block text-xs text-muted-foreground">{[item.category, item.sku, item.location].filter(Boolean).join(" · ")}</span>
       </TD>
-      <TD className="whitespace-nowrap text-muted-foreground">{item.category}</TD>
       <TD className="whitespace-nowrap text-right">
-        <span className="font-medium tabular-nums">
-          {formatQuantity(item.currentStock)} {item.unit}
-        </span>
+        <span className="font-medium tabular-nums">{formatStock(item.currentStock, item.unit)}</span>
         <span className="flex items-center justify-end gap-1.5 text-xs text-muted-foreground">
           {alert === "out" && <Badge tone="red">Out of stock</Badge>}
           {alert === "low" && <Badge tone="amber">Low</Badge>}

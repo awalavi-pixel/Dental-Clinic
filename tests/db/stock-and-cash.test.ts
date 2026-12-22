@@ -43,7 +43,7 @@ describe("inventory", () => {
 
   it("never goes below zero, also when several people take the last pieces at once", async () => {
     const id = await addItem({ name: "Anaesthetic", openingStock: "3", minStock: "0" });
-    expect(await refusal(moveStock(id, "usage", "3.01"))).toMatch(/Only 3 box of Anaesthetic in stock/);
+    expect(await refusal(moveStock(id, "usage", "3.01"))).toMatch(/Only 3 boxes of Anaesthetic in stock/);
     const attempts = await Promise.allSettled(Array.from({ length: 5 }, () => moveStock(id, "usage", "1")));
     expect(attempts.filter((a) => a.status === "fulfilled")).toHaveLength(3);
     expect(await getItem(id)).toMatchObject({ currentStock: "0.00" });
@@ -65,7 +65,7 @@ describe("inventory", () => {
     await Promise.all(ids.map((id) => moveStock(id, "usage", "1")));
     await moveStock(ids[0], "usage", "1");
     const { items } = await listNotifications(clinic.owner.id, { limit: 100 });
-    expect(items.filter((n) => n.title === "Low stock: Burs 0")).toMatchObject([{ type: "low_stock", body: "5 box left.", link: `/inventory/${ids[0]}` }]);
+    expect(items.filter((n) => n.title === "Low stock: Burs 0")).toMatchObject([{ type: "low_stock", body: "5 boxes left.", link: `/inventory/${ids[0]}` }]);
     expect(items.filter((n) => n.title.startsWith("Low stock: Burs"))).toHaveLength(14);
   });
 

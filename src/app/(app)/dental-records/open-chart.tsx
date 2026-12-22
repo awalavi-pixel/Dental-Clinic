@@ -8,7 +8,7 @@ export function OpenChart() {
   const router = useRouter();
   const [patient, setPatient] = useState<PickedPatient | null>(null);
   return (
-    <Field label="Open a patient's dental chart" hint="Search by name, patient ID or phone number." className="max-w-xl">
+    <Field label="Open a patient's dental chart" className="max-w-xl">
       <PatientPicker
         value={patient}
         onChange={(p) => {

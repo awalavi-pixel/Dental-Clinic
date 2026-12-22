@@ -3,7 +3,7 @@ import { ACTIVE_STATUSES, APPOINTMENT_STATUSES, nextPatient, scheduleWindow, TRA
 import { layoutLanes } from "@/lib/calendar";
 import { describeProcedure, fileProblem } from "@/lib/documents";
 import { detectUploadType, formatFileSize, isImage } from "@/lib/files";
-import { expiryAlert, isCorrection, isStockIn, stockAlert } from "@/lib/inventory";
+import { expiryAlert, formatStock, isCorrection, isStockIn, stockAlert } from "@/lib/inventory";
 import { followUpDisplayStatus } from "@/lib/labels";
 import { ARCHES, formatSurfaces, formatTeeth, isTooth, toothKind, toothLabel, toothName } from "@/lib/teeth";
 
@@ -35,6 +35,10 @@ describe("teeth", () => {
 describe("stock", () => {
   it("warns at the minimum, not below it only", () => {
     expect([stockAlert("5", "5"), stockAlert("5.01", "5"), stockAlert("0", "5"), stockAlert("0", "0"), stockAlert("1", "0")]).toEqual(["low", null, "out", "out", null]);
+  });
+
+  it("writes quantities with the unit in the singular or plural, and the clinic's own units as they are", () => {
+    expect([formatStock("1.00", "box"), formatStock("21.00", "box"), formatStock("0", "piece"), formatStock("250", "ml"), formatStock("2", "tray")]).toEqual(["1 box", "21 boxes", "0 pieces", "250 ml", "2 tray"]);
   });
 
   it("warns about stock on hand that expires within 30 days", () => {

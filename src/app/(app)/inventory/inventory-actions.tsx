@@ -8,7 +8,7 @@ import { Field, Form, SubmitButton, useAction, useActionForm } from "@/component
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { createItemAction, recordMovementAction, saveSupplierAction, setItemActiveAction, setSupplierActiveAction, updateItemAction } from "@/server/actions/inventory";
 import type { InventoryItem, SupplierRow } from "@/server/services/inventory";
-import { isCorrection, STOCK_IN_TYPES, STOCK_OUT_TYPES, SUGGESTED_CATEGORIES, SUGGESTED_UNITS, type MovementType } from "@/lib/inventory";
+import { formatStock, isCorrection, STOCK_IN_TYPES, STOCK_OUT_TYPES, SUGGESTED_CATEGORIES, SUGGESTED_UNITS, type MovementType } from "@/lib/inventory";
 import { movementTypeLabels } from "@/lib/labels";
 import { formatQuantity, money } from "@/lib/money";
 
@@ -169,9 +169,7 @@ function StockForm({ item, direction, suppliers, currency, label, onDone }: Stoc
         <DialogTitle>
           {label}: {item.name}
         </DialogTitle>
-        <DialogDescription>
-          {formatQuantity(current)} {item.unit} in stock now.
-        </DialogDescription>
+        <DialogDescription>{formatStock(current, item.unit)} in stock now.</DialogDescription>
       </DialogHeader>
       <DialogBody className="grid gap-4 overflow-y-auto sm:grid-cols-2">
         <Field label="Type" htmlFor="stk-type" className="sm:col-span-2" hint={correction ? "For when a shelf count differs from the recorded stock." : undefined}>
@@ -188,7 +186,7 @@ function StockForm({ item, direction, suppliers, currency, label, onDone }: Stoc
           htmlFor="stk-qty"
           required
           error={form.error("quantity")}
-          hint={after && (after.isNegative() ? <span className="text-danger">More than the stock on hand</span> : `${formatQuantity(after)} ${item.unit} after this`)}
+          hint={after && (after.isNegative() ? <span className="text-danger">More than the stock on hand</span> : `${formatStock(after, item.unit)} after this`)}
         >
           <Input id="stk-qty" name="quantity" inputMode="decimal" value={quantity} onChange={(e) => setQuantity(e.target.value)} autoFocus />
         </Field>

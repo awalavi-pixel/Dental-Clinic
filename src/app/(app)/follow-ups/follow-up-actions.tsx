@@ -9,6 +9,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { Field, Form, SubmitButton, useAction, useSubmit } from "@/components/form";
 import { PatientPicker, type PickedPatient } from "@/components/patient-picker";
+import { FollowUpReasonInput } from "@/components/follow-up-reason";
 import { ReasonDialogContent } from "@/components/reason-dialog";
 import { TreatmentSelect } from "@/components/treatment-select";
 import { cancelFollowUpAction, completeFollowUpAction, createFollowUpAction, updateFollowUpAction } from "@/server/actions/followups";
@@ -115,7 +116,7 @@ function FollowUpForm({ target, context, onDone }: { target: Target; context: Fo
           </Field>
         )}
         <Field label="Reason" htmlFor="fu-reason" required error={form.error("reason")}>
-          <Input id="fu-reason" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Review after root canal treatment" />
+          <FollowUpReasonInput id="fu-reason" value={reason} onChange={setReason} placeholder="e.g. Root canal review" />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Due date" htmlFor="fu-due" required error={form.error("dueDate")}>

@@ -38,7 +38,8 @@ test("a price the owner sets is what the front desk bills, and the log says who 
   await test.step("the owner sees who owes what", async () => {
     await page.goto("/billing?tab=outstanding");
     await page.getByPlaceholder("Patient name, ID or phone").fill(patient.phone);
-    await expect(page.getByRole("row", { name: patient.name })).toContainText("PKR 185,000");
+    await expect(page.getByRole("columnheader", { name: "Balance (PKR)" })).toBeVisible();
+    await expect(page.getByRole("row", { name: patient.name }).getByRole("cell", { name: "185,000" }).last()).toBeVisible();
   });
 
   await test.step("and who did what", async () => {

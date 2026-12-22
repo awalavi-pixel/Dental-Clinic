@@ -11,8 +11,8 @@ import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/empty-state";
 import { Pagination } from "@/components/pagination";
 import { formatDate, today as todayIn } from "@/lib/dates";
-import { expiryAlert, stockAlert } from "@/lib/inventory";
-import { formatMoney, formatQuantity, money } from "@/lib/money";
+import { expiryAlert, formatStock, stockAlert } from "@/lib/inventory";
+import { formatMoney, money } from "@/lib/money";
 import { flatParams, readPage } from "@/lib/search-params";
 import { ItemActiveButton, ItemEditor, StockDialog } from "../inventory-actions";
 import { MovementsTable } from "../movements-table";
@@ -79,8 +79,8 @@ export default async function InventoryItemPage({ params, searchParams }: PagePr
           )}
         </div>
         <dl className="grid grid-cols-2 border-t border-border sm:grid-cols-3 lg:grid-cols-5 [&>div]:border-border [&>div]:px-5 [&>div]:py-4">
-          <Stat label="In stock" value={`${formatQuantity(item.currentStock)} ${item.unit}`} tone={alert ? (alert === "out" ? "red" : "amber") : undefined} />
-          <Stat label="Minimum" value={min.greaterThan(0) ? `${formatQuantity(min)} ${item.unit}` : "No alert"} />
+          <Stat label="In stock" value={formatStock(item.currentStock, item.unit)} tone={alert ? (alert === "out" ? "red" : "amber") : undefined} />
+          <Stat label="Minimum" value={min.greaterThan(0) ? formatStock(min, item.unit) : "No alert"} />
           <Stat label="Purchase price" value={item.purchasePrice ? formatMoney(item.purchasePrice, currency) : "Not recorded"} hint={item.purchasePrice ? `per ${item.unit}` : undefined} />
           <Stat label="Last purchase" value={item.lastPurchaseDate ? formatDate(item.lastPurchaseDate) : "None recorded"} />
           <Stat label="Expiry" value={item.expiryDate ? formatDate(item.expiryDate) : "Not set"} tone={expiry === "expired" ? "red" : expiry ? "amber" : undefined} />

@@ -11,10 +11,10 @@ import { StatCard } from "@/components/stat-card";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/table";
 import { ClearFilters, DateParam, SearchParamInput, SelectParam } from "@/components/url-filters";
 import { INVOICE_FILTERS } from "@/lib/billing";
-import { formatDate, startOfMonth, today as todayIn } from "@/lib/dates";
+import { formatDate, formatPeriod, today as todayIn } from "@/lib/dates";
 import { formatMoney, money } from "@/lib/money";
 import { invoiceStatusMeta } from "@/lib/labels";
-import { flatParams, readDate, readEnum, readPage, readParam, readUuid, type SearchParams } from "@/lib/search-params";
+import { flatParams, readEnum, readPage, readParam, readPeriod, readUuid, type SearchParams } from "@/lib/search-params";
 import { pluralize } from "@/lib/utils";
 
 const STATUS_OPTIONS = [
@@ -31,21 +31,18 @@ export async function InvoicesView({ sp, settings }: { sp: SearchParams; setting
   const q = readParam(sp, "q")?.slice(0, 100);
   const status = readEnum(sp, "status", INVOICE_FILTERS);
   // Searching or looking for open balances spans all dates; otherwise the list starts at this month.
-  const allDates = !!q || status === "open" || status === "overdue";
-  const from = readDate(sp, "from") ?? (allDates ? undefined : startOfMonth(today));
-  const to = readDate(sp, "to");
+  const period = readPeriod(sp, today, !!q || status === "open" || status === "overdue");
   const page = readPage(sp);
   const [{ rows, summary }, dentists] = await Promise.all([
-    listInvoices({ q, status, from, to, dentistId: readUuid(sp, "dentist"), page }, today),
+    listInvoices({ q, status, ...period, dentistId: readUuid(sp, "dentist"), page }, today),
     listDentists(),
   ]);
   const currency = settings.currency;
-  const period = from ? `${formatDate(from)} – ${formatDate(to ?? today)}` : to ? `Up to ${formatDate(to)}` : "All dates";
 
   return (
     <>
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard label="Billed" value={formatMoney(summary.billed, currency)} hint={`${pluralize(summary.count - summary.voided, "invoice")} · ${period}`} />
+        <StatCard label="Billed" value={formatMoney(summary.billed, currency)} hint={`${pluralize(summary.count - summary.voided, "invoice")} · ${formatPeriod(period)}`} />
         <StatCard label="Paid on these invoices" value={formatMoney(summary.paid, currency)} tone={money(summary.paid).greaterThan(0) ? "green" : undefined} />
         <StatCard label="Outstanding" value={formatMoney(summary.outstanding, currency)} tone={money(summary.outstanding).greaterThan(0) ? "red" : undefined} />
         <StatCard label="Discounts given" value={formatMoney(summary.discounts, currency)} hint={summary.voided ? `${pluralize(summary.voided, "void invoice")} not counted` : undefined} />
@@ -57,8 +54,8 @@ export async function InvoicesView({ sp, settings }: { sp: SearchParams; setting
           <div className="flex flex-wrap items-center gap-2">
             <SelectParam name="status" placeholder="Any status" options={STATUS_OPTIONS} />
             <SelectParam name="dentist" placeholder="All dentists" options={dentists.map((d) => ({ value: d.id, label: d.fullName }))} />
-            <DateParam name="from" label="From" />
-            <DateParam name="to" label="to" />
+            <DateParam name="from" label="From" applied={period.from} />
+            <DateParam name="to" label="to" applied={period.to} />
             <ClearFilters keys={["q", "status", "dentist", "from", "to"]} />
           </div>
         </div>

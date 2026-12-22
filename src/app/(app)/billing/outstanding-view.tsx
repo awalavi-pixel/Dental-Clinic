@@ -11,7 +11,7 @@ import { StatCard } from "@/components/stat-card";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/table";
 import { SearchParamInput } from "@/components/url-filters";
 import { daysBetween, formatDate, today as todayIn } from "@/lib/dates";
-import { formatMoney, money } from "@/lib/money";
+import { formatAmount, formatMoney, money } from "@/lib/money";
 import { flatParams, readPage, readParam, type SearchParams } from "@/lib/search-params";
 import { fillTemplate, internationalNumber, pluralize } from "@/lib/utils";
 import { PaymentReminderButton } from "./billing-actions";
@@ -22,7 +22,7 @@ export async function OutstandingView({ sp, settings, canCollect }: { sp: Search
   const q = readParam(sp, "q")?.slice(0, 100);
   const { rows, summary } = await listOutstanding({ q, page }, today);
   const currency = settings.currency;
-  const fmt = (v: string) => (money(v).isZero() ? "—" : formatMoney(v, currency));
+  const amount = (v: string) => (money(v).isZero() ? <span className="text-muted-foreground">—</span> : formatAmount(v));
 
   return (
     <>
@@ -53,7 +53,7 @@ export async function OutstandingView({ sp, settings, canCollect }: { sp: Search
                   <TH className="text-right">31–60</TH>
                   <TH className="text-right">61–90</TH>
                   <TH className="text-right">90+</TH>
-                  <TH className="text-right">Balance</TH>
+                  <TH className="text-right">Balance ({currency})</TH>
                   <TH />
                 </tr>
               </THead>
@@ -78,7 +78,7 @@ export async function OutstandingView({ sp, settings, canCollect }: { sp: Search
                         {r.archived && <Badge tone="red">Archived</Badge>}
                       </TD>
                       <TD className="max-w-[200px]">
-                        <span className="block truncate font-mono text-xs text-muted-foreground" title={r.invoiceNumbers}>
+                        <span className="line-clamp-2 font-mono text-xs text-muted-foreground" title={r.invoiceNumbers}>
                           {r.invoiceNumbers}
                         </span>
                       </TD>
@@ -86,11 +86,11 @@ export async function OutstandingView({ sp, settings, canCollect }: { sp: Search
                         {formatDate(r.oldest)}
                         <span className="block text-xs">{pluralize(daysBetween(r.oldest, today), "day")} ago</span>
                       </TD>
-                      <TD className="whitespace-nowrap text-right tabular-nums">{fmt(r.current)}</TD>
-                      <TD className="whitespace-nowrap text-right tabular-nums">{fmt(r.days31to60)}</TD>
-                      <TD className="whitespace-nowrap text-right tabular-nums text-amber-700 dark:text-amber-400">{fmt(r.days61to90)}</TD>
-                      <TD className="whitespace-nowrap text-right tabular-nums text-danger">{fmt(r.over90)}</TD>
-                      <TD className="whitespace-nowrap text-right font-semibold tabular-nums">{formatMoney(r.balance, currency)}</TD>
+                      <TD className="whitespace-nowrap text-right tabular-nums">{amount(r.current)}</TD>
+                      <TD className="whitespace-nowrap text-right tabular-nums">{amount(r.days31to60)}</TD>
+                      <TD className="whitespace-nowrap text-right tabular-nums text-amber-700 dark:text-amber-400">{amount(r.days61to90)}</TD>
+                      <TD className="whitespace-nowrap text-right tabular-nums text-danger">{amount(r.over90)}</TD>
+                      <TD className="whitespace-nowrap text-right font-semibold tabular-nums">{formatAmount(r.balance)}</TD>
                       <TD>
                         {!r.archived && (
                           <div className="flex items-center justify-end gap-1">

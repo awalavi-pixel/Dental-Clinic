@@ -7,6 +7,7 @@ import { can, getSettings, requireUser } from "@/server/auth";
 import { getInvoice, type InvoiceDetail } from "@/server/services/billing-reads";
 import { NoAccess } from "@/components/no-access";
 import { Alert } from "@/components/alert";
+import { ShareButton } from "@/components/share-button";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -106,6 +107,7 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
                 <FileDown /> PDF
               </a>
             </Button>
+            <ShareButton href={`/billing/invoices/${invoice.id}/pdf`} />
             {canCorrect && (
               <Button variant="outline" size="sm" asChild>
                 <Link href={`/billing/invoices/${invoice.id}/edit`}>

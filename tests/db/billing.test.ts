@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
 import { addDays } from "@/lib/dates";
 import { collectPayment, collectPaymentSchema, invoiceEditSchema, listDiscountAuthorizers, newInvoiceSchema, updateInvoice, voidInvoice, voidPayment, type InvoiceEditFormInput } from "@/server/services/billing";
-import { getInvoice, listBillableRecords, listDiscountRegister, listInvoices, listOutstanding } from "@/server/services/billing-reads";
+import { getInvoice, listBillableRecords, listDiscountRegister, listInvoices, listOutstanding, listPayments } from "@/server/services/billing-reads";
 import { outstandingOn, receivables } from "@/server/services/finance-analytics";
 import { getPatientStats } from "@/server/services/patients";
 import { bill, hire, openClinic, pay, refusal, register, treat, treatmentId, value, type Clinic } from "../support/clinic";
@@ -286,5 +286,19 @@ describe("lists", () => {
     expect(await list({ q: "03457770001" })).toMatchObject({ count: 3 });
     const [debtor] = (await listOutstanding({ q: "Filter Person", page: 1 }, clinic.today)).rows;
     expect(debtor).toMatchObject({ balance: "650.00", current: "400.00", days31to60: "250.00", over90: "0" });
+  });
+
+  it("finds a receipt of any age, by its number, its invoice or the patient", async () => {
+    const person = await register(clinic, { fullName: "Receipt Person", phone: "0345-7770002" });
+    const paidOn = addDays(clinic.today, -90);
+    const invoiceId = await bill(clinic, person.id, { items: [{ unitPrice: "300" }], issueDate: paidOn });
+    const { receiptNumber } = await pay(clinic, person.id, invoiceId, "300", { paidOn, paidTime: "23:30" });
+    const { invoiceNumber } = (await getInvoice(invoiceId))!;
+    const found = async (filters: object) => (await listPayments({ page: 1, ...filters }, clinic.settings.timezone)).rows.map((p) => p.receiptNumber);
+    for (const q of [receiptNumber, invoiceNumber, "Receipt Person", "03457770002"]) expect(await found({ q })).toEqual([receiptNumber]);
+    // Half past eleven at night in Karachi still belongs to that day.
+    expect(await found({ q: receiptNumber, from: paidOn, to: paidOn })).toEqual([receiptNumber]);
+    expect(await found({ q: receiptNumber, from: addDays(paidOn, 1) })).toEqual([]);
+    expect(await found({ q: receiptNumber, to: addDays(paidOn, -1) })).toEqual([]);
   });
 });

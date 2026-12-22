@@ -197,6 +197,12 @@ export function formatRange({ from, to }: DateRange): string {
   return `${formatDate(from)} – ${formatDate(to)}`;
 }
 
+/** A period that may be open at one end or both. */
+export function formatPeriod({ from, to }: Partial<DateRange>): string {
+  if (from && to) return formatRange({ from, to });
+  return from ? `Since ${formatDate(from)}` : to ? `Up to ${formatDate(to)}` : "All dates";
+}
+
 /** "2:30 PM" in the clinic's zone (plain ASCII, so it also prints in PDFs). */
 export function formatTime(instant: Date, timeZone: string): string {
   return formatClock(toZoned(instant, timeZone).time);

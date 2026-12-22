@@ -9,18 +9,17 @@ import { Pagination } from "@/components/pagination";
 import { StatCard } from "@/components/stat-card";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/table";
 import { ClearFilters, DateParam, SelectParam } from "@/components/url-filters";
-import { formatDate, formatDateTime, startOfMonth, today as todayIn } from "@/lib/dates";
+import { formatDateTime, formatPeriod, today as todayIn } from "@/lib/dates";
 import { formatMoney, money } from "@/lib/money";
-import { flatParams, readDate, readPage, readUuid, type SearchParams } from "@/lib/search-params";
+import { flatParams, readPage, readPeriod, readUuid, type SearchParams } from "@/lib/search-params";
 import { cn, pluralize } from "@/lib/utils";
 
 export async function DiscountsView({ sp, settings }: { sp: SearchParams; settings: ClinicSettings }) {
   const today = todayIn(settings.timezone);
-  const from = readDate(sp, "from") ?? startOfMonth(today);
-  const to = readDate(sp, "to") ?? today;
+  const period = readPeriod(sp, today);
   const page = readPage(sp);
   const [{ rows, byAuthorizer, summary }, authorizers] = await Promise.all([
-    listDiscountRegister({ from, to, authorizerId: readUuid(sp, "authorizer"), page }, settings.timezone),
+    listDiscountRegister({ ...period, authorizerId: readUuid(sp, "authorizer"), page }, settings.timezone),
     listDiscountAuthorizers(settings),
   ]);
   const currency = settings.currency;
@@ -31,7 +30,7 @@ export async function DiscountsView({ sp, settings }: { sp: SearchParams; settin
         <StatCard
           label="Discounts given"
           value={formatMoney(summary.amount, currency)}
-          hint={`${pluralize(summary.count - summary.superseded, "entry", "entries")} · ${formatDate(from)} – ${formatDate(to)}${summary.superseded ? ` · ${summary.superseded} replaced or voided, not counted` : ""}`}
+          hint={`${pluralize(summary.count - summary.superseded, "entry", "entries")} · ${formatPeriod(period)}${summary.superseded ? ` · ${summary.superseded} replaced or voided, not counted` : ""}`}
         />
         <Card className="px-5 py-4">
           <p className="text-xs text-muted-foreground">Authorised by</p>
@@ -40,7 +39,7 @@ export async function DiscountsView({ sp, settings }: { sp: SearchParams; settin
           ) : (
             <ul className="mt-2 space-y-1 text-[13px]">
               {byAuthorizer.map((a) => (
-                <li key={a.name} className="flex justify-between gap-3">
+                <li key={a.id} className="flex justify-between gap-3">
                   <span>{a.name}</span>
                   <span className="font-medium tabular-nums">
                     {formatMoney(a.amount, currency)} <span className="font-normal text-muted-foreground">({a.count})</span>
@@ -55,8 +54,8 @@ export async function DiscountsView({ sp, settings }: { sp: SearchParams; settin
       <Card className="overflow-hidden">
         <div className="flex flex-wrap items-center gap-2 border-b border-border p-4">
           <SelectParam name="authorizer" placeholder="Anyone authorising" options={authorizers.map((a) => ({ value: a.id, label: a.fullName }))} />
-          <DateParam name="from" label="From" />
-          <DateParam name="to" label="to" />
+          <DateParam name="from" label="From" applied={period.from} />
+          <DateParam name="to" label="to" applied={period.to} />
           <ClearFilters keys={["authorizer", "from", "to"]} />
         </div>
         {rows.length === 0 ? (

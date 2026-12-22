@@ -20,7 +20,8 @@ import {
 import { OPEN_STATUSES } from "@/lib/appointments";
 import { formatDate, formatDateTime, rangeToUtc, toZoned, type DateRange } from "@/lib/dates";
 import { expenseCategoryLabels } from "@/lib/labels";
-import { formatMoney, formatQuantity, money } from "@/lib/money";
+import { formatStock } from "@/lib/inventory";
+import { formatMoney, money } from "@/lib/money";
 import { ROLE_LABELS, type Permission } from "@/lib/permissions";
 import { escapeLike, parseAge, parseDay, parseMonth } from "@/lib/search-query";
 import { SEARCH_GROUPS, type SearchResult } from "@/lib/search-types";
@@ -251,7 +252,7 @@ async function findItems({ q, like }: Search): Promise<Found[]> {
     .where(or(hasWords(inventory.name, q), ilike(inventory.sku, like), hasWords(inventory.category, q)))
     .orderBy(desc(inventory.isActive), asc(inventory.name))
     .limit(4);
-  return rows.map((i) => ({ id: i.id, group: "Inventory", title: i.name, subtitle: [`${formatQuantity(i.stock)} ${i.unit} in stock`, i.sku, !i.isActive && "Inactive"].filter(Boolean).join(" · "), href: `/inventory/${i.id}` }));
+  return rows.map((i) => ({ id: i.id, group: "Inventory", title: i.name, subtitle: [`${formatStock(i.stock, i.unit)} in stock`, i.sku, !i.isActive && "Inactive"].filter(Boolean).join(" · "), href: `/inventory/${i.id}` }));
 }
 
 async function findExpenses({ q, like, reader }: Search): Promise<Found[]> {

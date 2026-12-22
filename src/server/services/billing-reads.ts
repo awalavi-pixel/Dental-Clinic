@@ -1,11 +1,16 @@
 import { and, asc, desc, eq, gt, gte, ilike, inArray, isNull, lt, lte, ne, or, sql, type SQL } from "drizzle-orm";
-import { alias } from "drizzle-orm/pg-core";
+import { alias, type AnyPgColumn } from "drizzle-orm/pg-core";
 import { db } from "@/lib/db";
 import { discounts, invoiceItems, invoices, patients, payments, staff, treatmentRecords, visits } from "@/lib/db/schema";
 import type { InvoiceFilter, PaymentMethod } from "@/lib/billing";
-import { addDays, rangeToUtc } from "@/lib/dates";
+import { addDays, zonedToUtc, type DateRange } from "@/lib/dates";
 import { escapeLike } from "@/lib/search-query";
 import { identifiesPatient } from "./matching";
+
+/** Whether a moment falls on the clinic's days of a period, which may be open at either end. */
+function during(moment: AnyPgColumn, { from, to }: Partial<DateRange>, timeZone: string): SQL | undefined {
+  return and(from ? gte(moment, zonedToUtc(from, "00:00", timeZone)) : undefined, to ? lt(moment, zonedToUtc(addDays(to, 1), "00:00", timeZone)) : undefined);
+}
 
 const creator = alias(staff, "creator");
 const voider = alias(staff, "voider");
@@ -13,7 +18,7 @@ const authorizer = alias(staff, "authorizer");
 
 /* ---------------------------------------------------------------- invoices */
 
-export type InvoiceFilters = { q?: string; status?: InvoiceFilter; from?: string; to?: string; dentistId?: string; page: number };
+export type InvoiceFilters = Partial<DateRange> & { q?: string; status?: InvoiceFilter; dentistId?: string; page: number };
 export const INVOICES_PAGE_SIZE = 50;
 
 function invoiceStatusCondition(status: InvoiceFilter | undefined, today: string): SQL | undefined {
@@ -195,15 +200,13 @@ export type InvoiceDetail = NonNullable<Awaited<ReturnType<typeof getInvoice>>>;
 
 /* ---------------------------------------------------------------- payments */
 
-export type PaymentFilters = { q?: string; method?: PaymentMethod; status?: "completed" | "void"; from: string; to: string; page: number };
+export type PaymentFilters = Partial<DateRange> & { q?: string; method?: PaymentMethod; status?: "completed" | "void"; page: number };
 export const PAYMENTS_PAGE_SIZE = 50;
 
 export async function listPayments(filters: PaymentFilters, timeZone: string) {
-  const { start, end } = rangeToUtc(filters.from, filters.to, timeZone);
   const like = `%${escapeLike(filters.q ?? "")}%`;
   const base = and(
-    gte(payments.paidAt, start),
-    lt(payments.paidAt, end),
+    during(payments.paidAt, filters, timeZone),
     filters.q ? or(ilike(payments.receiptNumber, like), ilike(payments.reference, like), ilike(invoices.invoiceNumber, like), identifiesPatient(filters.q)) : undefined,
     filters.method ? eq(payments.method, filters.method) : undefined,
   );
@@ -341,9 +344,8 @@ export async function listOutstanding(filters: { q?: string; page: number }, tod
 
 export const DISCOUNTS_PAGE_SIZE = 50;
 
-export async function listDiscountRegister(filters: { from: string; to: string; authorizerId?: string; page: number }, timeZone: string) {
-  const { start, end } = rangeToUtc(filters.from, filters.to, timeZone);
-  const where = and(gte(discounts.createdAt, start), lt(discounts.createdAt, end), filters.authorizerId ? eq(discounts.authorizedById, filters.authorizerId) : undefined);
+export async function listDiscountRegister(filters: Partial<DateRange> & { authorizerId?: string; page: number }, timeZone: string) {
+  const where = and(during(discounts.createdAt, filters, timeZone), filters.authorizerId ? eq(discounts.authorizedById, filters.authorizerId) : undefined);
   const active = and(isNull(discounts.supersededAt), ne(invoices.status, "void"));
   const [rows, byAuthorizer, [summary]] = await Promise.all([
     db
@@ -376,12 +378,12 @@ export async function listDiscountRegister(filters: { from: string; to: string; 
       .limit(DISCOUNTS_PAGE_SIZE)
       .offset((filters.page - 1) * DISCOUNTS_PAGE_SIZE),
     db
-      .select({ name: authorizer.fullName, amount: sql<string>`sum(${discounts.amount})`, count: sql<number>`count(*)::int` })
+      .select({ id: authorizer.id, name: authorizer.fullName, amount: sql<string>`sum(${discounts.amount})`, count: sql<number>`count(*)::int` })
       .from(discounts)
       .innerJoin(invoices, eq(invoices.id, discounts.invoiceId))
       .innerJoin(authorizer, eq(authorizer.id, discounts.authorizedById))
       .where(and(where, active))
-      .groupBy(authorizer.fullName)
+      .groupBy(authorizer.id)
       .orderBy(desc(sql`sum(${discounts.amount})`)),
     db
       .select({

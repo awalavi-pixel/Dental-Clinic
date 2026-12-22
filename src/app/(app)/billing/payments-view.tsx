@@ -10,25 +10,24 @@ import { StatCard } from "@/components/stat-card";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/table";
 import { ClearFilters, DateParam, SearchParamInput, SelectParam } from "@/components/url-filters";
 import { PAYMENT_METHODS } from "@/lib/billing";
-import { formatDate, formatDateTime, startOfMonth, today as todayIn } from "@/lib/dates";
+import { formatDateTime, formatPeriod, today as todayIn } from "@/lib/dates";
 import { formatMoney, money } from "@/lib/money";
 import { paymentMethodLabels } from "@/lib/labels";
-import { flatParams, readDate, readEnum, readPage, readParam, type SearchParams } from "@/lib/search-params";
+import { flatParams, readEnum, readPage, readParam, readPeriod, type SearchParams } from "@/lib/search-params";
 import { cn, pluralize } from "@/lib/utils";
 import { VoidPaymentButton } from "./billing-actions";
 
 export async function PaymentsView({ sp, settings, canVoid }: { sp: SearchParams; settings: ClinicSettings; canVoid: boolean }) {
   const today = todayIn(settings.timezone);
-  const from = readDate(sp, "from") ?? startOfMonth(today);
-  const to = readDate(sp, "to") ?? today;
+  const q = readParam(sp, "q")?.slice(0, 100);
+  const period = readPeriod(sp, today, !!q);
   const page = readPage(sp);
   const { rows, byMethod, summary } = await listPayments(
     {
-      q: readParam(sp, "q")?.slice(0, 100),
+      q,
       method: readEnum(sp, "method", PAYMENT_METHODS),
       status: readEnum(sp, "status", ["completed", "void"] as const),
-      from,
-      to,
+      ...period,
       page,
     },
     settings.timezone,
@@ -40,7 +39,7 @@ export async function PaymentsView({ sp, settings, canVoid }: { sp: SearchParams
     <>
       <div className="mb-6 grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
         <div className="grid grid-cols-2 gap-4">
-          <StatCard label="Collected" value={formatMoney(collected, currency)} tone={collected.greaterThan(0) ? "green" : undefined} hint={`${pluralize(summary.receipts, "receipt")} · ${formatDate(from)} – ${formatDate(to)}`} />
+          <StatCard label="Collected" value={formatMoney(collected, currency)} tone={collected.greaterThan(0) ? "green" : undefined} hint={`${pluralize(summary.receipts, "receipt")} · ${formatPeriod(period)}`} />
           <StatCard label="Voided" value={formatMoney(summary.voidedAmount, currency)} hint={summary.voided ? `${pluralize(summary.voided, "receipt")}, kept on record` : "None"} />
         </div>
         <Card className="px-5 py-4">
@@ -81,13 +80,13 @@ export async function PaymentsView({ sp, settings, canVoid }: { sp: SearchParams
                 { value: "void", label: "Void" },
               ]}
             />
-            <DateParam name="from" label="From" />
-            <DateParam name="to" label="to" />
+            <DateParam name="from" label="From" applied={period.from} />
+            <DateParam name="to" label="to" applied={period.to} />
             <ClearFilters keys={["q", "method", "status", "from", "to"]} />
           </div>
         </div>
         {rows.length === 0 ? (
-          <EmptyState icon={Receipt} title="No payments found" description="No payment was recorded in this period with the current filters." />
+          <EmptyState icon={Receipt} title="No payments found" description="No payment matches the current filters." />
         ) : (
           <>
             <Table>

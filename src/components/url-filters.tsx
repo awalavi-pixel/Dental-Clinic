@@ -118,7 +118,7 @@ export function SelectParam({
 /** Browsers report every digit of a typed year ("0002-12-01" on the way to 2026); earlier dates are still being typed. */
 const FIRST_FULL_YEAR = "1900";
 
-/** A date box that applies its value once the date is complete. */
+/** A date box that applies its value once the date is complete. Left empty, it shows the date in use again. */
 function DateInput({ value, onCommit, className, ...props }: { value: string; onCommit: (value: string) => void } & Omit<React.ComponentProps<typeof Input>, "value" | "onChange" | "type">) {
   const [draft, setDraft] = useState(value);
   const [applied, setApplied] = useState(value);
@@ -136,17 +136,19 @@ function DateInput({ value, onCommit, className, ...props }: { value: string; on
         setDraft(next);
         if (next === "" || next >= FIRST_FULL_YEAR) onCommit(next);
       }}
+      onBlur={() => draft === "" && setDraft(value)}
       {...props}
     />
   );
 }
 
-export function DateParam({ name, label, className }: { name: string; label: string; className?: string }) {
+/** `applied` is the date the list goes by while none is chosen. */
+export function DateParam({ name, label, applied = "", className }: { name: string; label: string; applied?: string; className?: string }) {
   const { params, update } = useUpdateParams();
   return (
     <label className={cn("flex items-center gap-2 text-[13px] text-muted-foreground", className)}>
       <span className="shrink-0">{label}</span>
-      <DateInput value={params.get(name) ?? ""} onCommit={(v) => update({ [name]: v || null })} />
+      <DateInput value={params.get(name) ?? applied} onCommit={(v) => update({ [name]: v || null })} />
     </label>
   );
 }

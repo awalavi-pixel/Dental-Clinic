@@ -4,8 +4,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { handleActionError, success, validationFailure, type ActionResult } from "@/lib/action-result";
 import { today } from "@/lib/dates";
-import { isStockIn } from "@/lib/inventory";
-import { formatQuantity } from "@/lib/money";
+import { formatStock, isStockIn } from "@/lib/inventory";
 import { formToObject } from "@/lib/validation";
 import { actorFor, getSettings, requirePermission } from "../auth";
 import {
@@ -69,7 +68,7 @@ export async function recordMovementAction(itemId: string, formData: FormData, s
     const settings = await getSettings();
     const { balance, unit } = await recordMovement(await actorFor(user), z.uuid().parse(itemId), parsed.data, today(settings.timezone), z.uuid().parse(submissionId));
     revalidatePath("/", "layout");
-    return success(`${isStockIn(parsed.data.type) ? "Stock added" : "Stock removed"}. ${formatQuantity(balance)} ${unit} now in stock.`);
+    return success(`${isStockIn(parsed.data.type) ? "Stock added" : "Stock removed"}. ${formatStock(balance, unit)} now in stock.`);
   } catch (error) {
     return handleActionError(error);
   }

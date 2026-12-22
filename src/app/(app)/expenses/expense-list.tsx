@@ -124,10 +124,10 @@ export async function ExpenseList({
             </TBody>
             <tfoot>
               <tr className="bg-subtle">
-                <td colSpan={4} className="px-4 py-3 text-[13px] text-muted-foreground first:pl-5">
+                <TD colSpan={4} className="border-0 text-[13px] text-muted-foreground">
                   {removed ? "Removed, not counted in totals" : filtered ? "Total for these filters" : "Total of all expenses"} · {pluralize(total, "expense")}
-                </td>
-                <td className="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums">{formatMoney(amount, currency)}</td>
+                </TD>
+                <TD className="whitespace-nowrap border-0 text-right font-semibold tabular-nums">{formatMoney(amount, currency)}</TD>
                 <td colSpan={editable ? 2 : 1} />
               </tr>
             </tfoot>

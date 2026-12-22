@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { hashPassword, passwordProblem, temporaryPassword, verifyPassword } from "@/lib/auth/password";
-import { filteredHref, flatParams, ownPath, readDate, readEnum, readPage, readParam, readUuid } from "@/lib/search-params";
+import { filteredHref, flatParams, ownPath, readDate, readEnum, readPage, readParam, readPeriod, readUuid } from "@/lib/search-params";
 import { describeDevice, greetingName } from "@/lib/staff";
 import { digits, formatList, initials, internationalNumber, pluralize } from "@/lib/utils";
 
@@ -69,6 +69,15 @@ describe("the address bar", () => {
     expect(readUuid(params, "dentist")).toBeUndefined();
     expect([readPage(params), readPage({ page: "4" }), readPage({ page: "2.5" })]).toEqual([1, 4, 1]);
     expect(flatParams({ q: ["a", "b"], page: "2" })).toEqual({ q: "a", page: "2" });
+  });
+
+  it("starts lists with the month of the chosen end, or this month, except while searching", () => {
+    const today = "2026-12-22";
+    expect(readPeriod({}, today)).toEqual({ from: "2026-12-01", to: today });
+    expect(readPeriod({ from: "2026-10-05" }, today)).toEqual({ from: "2026-10-05", to: today });
+    expect(readPeriod({ to: "2026-11-30" }, today)).toEqual({ from: "2026-11-01", to: "2026-11-30" });
+    expect(readPeriod({}, today, true)).toEqual({ from: undefined, to: undefined });
+    expect(readPeriod({ from: "2026-10-05" }, today, true)).toEqual({ from: "2026-10-05", to: undefined });
   });
 
   it("builds links that keep the filters and leave out the empty ones", () => {

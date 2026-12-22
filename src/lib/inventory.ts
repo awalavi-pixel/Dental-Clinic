@@ -1,5 +1,5 @@
 import { addDays, type DateString } from "./dates";
-import { money, type MoneyInput } from "./money";
+import { formatQuantity, money, type MoneyInput } from "./money";
 
 /** Movements that add stock, then those that remove it (the order the stock dialogs offer them). */
 export const STOCK_IN_TYPES = ["purchase", "adjustment_in"] as const;
@@ -18,7 +18,15 @@ export function isCorrection(type: MovementType): boolean {
 
 /** Typing suggestions for new items; the clinic uses whatever categories and units it likes. */
 export const SUGGESTED_CATEGORIES = ["Gloves", "Masks", "Dental composites", "Anaesthetics", "Needles", "Dental burs", "Sterilisation supplies", "Impression materials", "Crowns", "Other consumables"];
-export const SUGGESTED_UNITS = ["piece", "box", "pack", "pair", "bottle", "tube", "syringe", "cartridge", "kit", "roll", "ml", "g"];
+const UNIT_PLURALS: Record<string, string> = {
+  piece: "pieces", box: "boxes", pack: "packs", pair: "pairs", bottle: "bottles", tube: "tubes", syringe: "syringes", cartridge: "cartridges", kit: "kits", roll: "rolls", ml: "ml", g: "g",
+};
+export const SUGGESTED_UNITS = Object.keys(UNIT_PLURALS);
+
+/** "1 box", "21 boxes", "250 ml". A unit of the clinic's own is shown the way it is written. */
+export function formatStock(quantity: MoneyInput, unit: string): string {
+  return `${formatQuantity(quantity)} ${money(quantity).eq(1) ? unit : (UNIT_PLURALS[unit] ?? unit)}`;
+}
 
 /** Stock on hand that expires within this many days is flagged. */
 export const EXPIRY_WARNING_DAYS = 30;

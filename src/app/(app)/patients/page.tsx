@@ -14,7 +14,7 @@ import { EmptyState } from "@/components/empty-state";
 import { Pagination } from "@/components/pagination";
 import { SortableTH, Table, TBody, TD, TH, THead, TR } from "@/components/table";
 import { ClearFilters, DateParam, SearchParamInput, SelectParam } from "@/components/url-filters";
-import { addMonths, formatDate, formatDateTime, today } from "@/lib/dates";
+import { addMonths, formatDate, formatTime, today, toZoned } from "@/lib/dates";
 import { formatMoney, money } from "@/lib/money";
 import { genderLabels, patientCategoryLabels } from "@/lib/labels";
 import { flatParams, readDate, readEnum, readPage, readParam, readUuid } from "@/lib/search-params";
@@ -152,7 +152,6 @@ export default async function PatientsPage({ searchParams }: PageProps<"/patient
                 <tr>
                   <SortableTH label="Patient" sortKey="name" params={params} basePath="/patients" />
                   <TH>Phone</TH>
-                  <TH>Age / Gender</TH>
                   <SortableTH label="Last visit" sortKey="lastVisit" params={params} basePath="/patients" />
                   <TH>Next appointment</TH>
                   <TH>Dentist</TH>
@@ -175,19 +174,26 @@ export default async function PatientsPage({ searchParams }: PageProps<"/patient
                               {p.status === "inactive" && <Badge>Inactive</Badge>}
                               {p.deletedAt && <Badge tone="red">Archived</Badge>}
                             </span>
-                            <span className="block whitespace-nowrap font-mono text-xs text-muted-foreground">{p.patientCode}</span>
+                            <span className="block whitespace-nowrap text-xs text-muted-foreground">
+                              <span className="font-mono">{p.patientCode}</span>
+                              {[p.age !== null && `${p.age} yrs`, p.gender && genderLabels[p.gender]].filter(Boolean).map((detail) => ` · ${detail}`)}
+                            </span>
                           </span>
                         </Link>
                       </TD>
                       <TD className="whitespace-nowrap tabular-nums">{p.phone}</TD>
-                      <TD className="whitespace-nowrap text-muted-foreground">
-                        {[p.age !== null ? `${p.age} yrs` : null, p.gender ? genderLabels[p.gender] : null].filter(Boolean).join(" · ") || "—"}
-                      </TD>
                       <TD className="whitespace-nowrap">{p.lastVisit ? formatDate(p.lastVisit) : <span className="text-muted-foreground">Never</span>}</TD>
                       <TD className="whitespace-nowrap">
-                        {p.nextAppointment ? formatDateTime(p.nextAppointment, settings.timezone) : <span className="text-muted-foreground">—</span>}
+                        {p.nextAppointment ? (
+                          <>
+                            {formatDate(toZoned(p.nextAppointment, settings.timezone).date)}
+                            <span className="block text-xs text-muted-foreground">{formatTime(p.nextAppointment, settings.timezone)}</span>
+                          </>
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
                       </TD>
-                      <TD className="whitespace-nowrap text-muted-foreground">{p.dentistName ?? "—"}</TD>
+                      <TD className="text-muted-foreground">{p.dentistName ?? "—"}</TD>
                       {billing && (
                         <TD className={`whitespace-nowrap text-right tabular-nums ${balance.gt(0) ? "font-medium text-danger" : "text-muted-foreground"}`}>
                           {formatMoney(balance, settings.currency)}

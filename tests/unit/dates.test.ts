@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  addDays, addMonths, ageOn, clockFromMinutes, daysBetween, eachDay, endOfMonth, formatClock, formatDate, formatDateTime, formatDuration, formatRange, formatRelative,
+  addDays, addMonths, ageOn, clockFromMinutes, daysBetween, eachDay, endOfMonth, formatClock, formatDate, formatDateTime, formatDuration, formatPeriod, formatRange, formatRelative,
   formatWorkingDays, isDateString, isTimeString, lastMonths, minutesOfDay, rangeToUtc, startOfWeek, toZoned, zonedToUtc,
 } from "@/lib/dates";
 
@@ -74,6 +74,13 @@ describe("display", () => {
     expect(range("2026-12-01", "2026-12-22")).toBe("1 – 22 Dec 2026");
     expect(range("2026-11-01", "2026-12-22")).toBe("1 Nov – 22 Dec 2026");
     expect(range("2025-11-01", "2026-12-22")).toBe("1 Nov 2025 – 22 Dec 2026");
+  });
+
+  it("writes periods that are open at one end or both", () => {
+    expect(formatPeriod({ from: "2026-12-01", to: "2026-12-22" })).toBe("1 – 22 Dec 2026");
+    expect(formatPeriod({ from: "2026-12-01" })).toBe("Since 1 Dec 2026");
+    expect(formatPeriod({ to: "2026-12-22" })).toBe("Up to 22 Dec 2026");
+    expect(formatPeriod({})).toBe("All dates");
   });
 
   it("says how long ago something was", () => {

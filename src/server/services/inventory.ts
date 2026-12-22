@@ -4,7 +4,7 @@ import { db, type Transaction } from "@/lib/db";
 import { inventory, inventoryMovements, staff, suppliers } from "@/lib/db/schema";
 import { UserError } from "@/lib/action-result";
 import { addDays, rangeToUtc } from "@/lib/dates";
-import { EXPIRY_WARNING_DAYS, isCorrection, isStockIn, MOVEMENT_TYPES } from "@/lib/inventory";
+import { EXPIRY_WARNING_DAYS, formatStock, isCorrection, isStockIn, MOVEMENT_TYPES } from "@/lib/inventory";
 import { movementTypeLabels } from "@/lib/labels";
 import { formatQuantity, money, toDb } from "@/lib/money";
 import { optionalAmount, optionalDate, optionalEmail, optionalPhone, optionalText, optionalUuid, requiredText, stockLevel, stockQuantity } from "@/lib/validation";
@@ -99,7 +99,7 @@ export async function createItem(actor: Actor, input: NewItemInput): Promise<{ i
       action: "inventory.create",
       entityType: "inventory",
       entityId: row.id,
-      summary: `Added the inventory item ${input.name}${opening.greaterThan(0) ? ` with ${formatQuantity(opening)} ${input.unit} in stock` : ""}`,
+      summary: `Added the inventory item ${input.name}${opening.greaterThan(0) ? ` with ${formatStock(opening, input.unit)} in stock` : ""}`,
     });
     return row;
   });
@@ -170,7 +170,7 @@ export async function recordMovement(actor: Actor, itemId: string, input: Moveme
     const change = isStockIn(input.type) ? quantity : quantity.negated();
     const balance = before.plus(change);
     if (balance.isNegative()) {
-      throw new UserError(`Only ${formatQuantity(before)} ${item.unit} of ${item.name} in stock. If the shelf count is different, record a count correction first.`, "quantity");
+      throw new UserError(`Only ${formatStock(before, item.unit)} of ${item.name} in stock. If the shelf count is different, record a count correction first.`, "quantity");
     }
 
     await tx.insert(inventoryMovements).values({
@@ -200,7 +200,7 @@ export async function recordMovement(actor: Actor, itemId: string, input: Moveme
       action: "inventory.movement",
       entityType: "inventory",
       entityId: itemId,
-      summary: `${movementTypeLabels[input.type]}: ${change.isNegative() ? "-" : "+"}${formatQuantity(quantity)} ${item.unit} of ${item.name}, ${formatQuantity(balance)} left`,
+      summary: `${movementTypeLabels[input.type]}: ${change.isNegative() ? "-" : "+"}${formatStock(quantity, item.unit)} of ${item.name}, ${formatQuantity(balance)} left`,
     });
 
     // Alert when stock falls to its minimum, rather than waiting for the daily check.
@@ -208,7 +208,7 @@ export async function recordMovement(actor: Actor, itemId: string, input: Moveme
     if (min.greaterThan(0) && balance.lessThanOrEqualTo(min) && before.greaterThan(min)) {
       await notifyStaff(tx, "low_stock", {
         title: `Low stock: ${item.name}`,
-        body: `${formatQuantity(balance)} ${item.unit} left.`,
+        body: `${formatStock(balance, item.unit)} left.`,
         link: `/inventory/${itemId}`,
         dedupeKey: `low_stock:${itemId}:${today}`,
       });

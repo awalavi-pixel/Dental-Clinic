@@ -4,7 +4,8 @@ import type { MovementRow } from "@/server/services/inventory";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/table";
 import { formatDate, formatDateTime } from "@/lib/dates";
 import { movementTypeLabels } from "@/lib/labels";
-import { formatMoney, formatQuantity, money } from "@/lib/money";
+import { formatStock } from "@/lib/inventory";
+import { formatMoney, money } from "@/lib/money";
 import { cn } from "@/lib/utils";
 
 /** Stock movements, newest first; `showItem` adds the item column for the clinic-wide list. */
@@ -46,11 +47,9 @@ export function MovementsTable({ rows, showItem, timeZone, currency }: { rows: M
               <TD className="whitespace-nowrap">{movementTypeLabels[m.type]}</TD>
               <TD className={cn("whitespace-nowrap text-right font-medium tabular-nums", change.isNegative() ? "text-danger" : "text-success")}>
                 {change.isNegative() ? "−" : "+"}
-                {formatQuantity(change.abs())} {m.unit}
+                {formatStock(change.abs(), m.unit)}
               </TD>
-              <TD className="whitespace-nowrap text-right tabular-nums">
-                {formatQuantity(m.balanceAfter)} {m.unit}
-              </TD>
+              <TD className="whitespace-nowrap text-right tabular-nums">{formatStock(m.balanceAfter, m.unit)}</TD>
               <TD className="min-w-48 max-w-md text-muted-foreground">
                 {details.length > 0 && (
                   <span className="block">

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { isDateString } from "./dates";
+import { isDateString, startOfMonth, type DateRange, type DateString } from "./dates";
 
 export type SearchParams = Record<string, string | string[] | undefined>;
 
@@ -18,6 +18,15 @@ export function readEnum<T extends string>(params: SearchParams, key: string, va
 export function readDate(params: SearchParams, key: string): string | undefined {
   const value = readParam(params, key);
   return value && isDateString(value) ? value : undefined;
+}
+
+/**
+ * The period of a list: the dates in the address, or else the month up to today. With `allDates` that
+ * default does not apply, so that a search finds a record of any age.
+ */
+export function readPeriod(params: SearchParams, today: DateString, allDates = false): Partial<DateRange> {
+  const [from, to] = [readDate(params, "from"), readDate(params, "to")];
+  return allDates ? { from, to } : { from: from ?? startOfMonth(to ?? today), to: to ?? today };
 }
 
 export function readUuid(params: SearchParams, key: string): string | undefined {

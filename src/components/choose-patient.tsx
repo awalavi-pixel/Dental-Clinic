@@ -9,7 +9,7 @@ export function ChoosePatient({ basePath }: { basePath: string }) {
   const router = useRouter();
   const [patient, setPatient] = useState<PickedPatient | null>(null);
   return (
-    <Field label="Patient" hint="Search by name, patient ID or phone number.">
+    <Field label="Patient">
       <PatientPicker
         value={patient}
         autoFocus

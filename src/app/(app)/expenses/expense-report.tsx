@@ -70,7 +70,7 @@ export async function ExpenseReportView({ year, today, currency }: { year: numbe
         {report.count === 0 ? (
           <EmptyState icon={ReceiptText} title={`No expenses in ${year}`} description="Expenses recorded with a date in this year appear here." />
         ) : (
-          <Table>
+          <Table className="[&_td]:px-1.5 [&_th]:px-1.5">
             <THead>
               <tr>
                 <TH>Category</TH>
@@ -80,7 +80,6 @@ export async function ExpenseReportView({ year, today, currency }: { year: numbe
                   </TH>
                 ))}
                 <TH className="text-right">Total</TH>
-                <TH className="text-right">Share</TH>
               </tr>
             </THead>
             <TBody>
@@ -94,21 +93,23 @@ export async function ExpenseReportView({ year, today, currency }: { year: numbe
                   {report.months.map((m) => {
                     const amount = m.byCategory[c.category];
                     return (
-                      <TD key={m.month} className={cn("whitespace-nowrap text-right text-[13px] tabular-nums", !amount && "text-muted-foreground/50")}>
+                      <TD key={m.month} className={cn("whitespace-nowrap text-right text-xs tabular-nums", !amount && "text-muted-foreground/50")}>
                         {amount ? formatAmount(amount) : "–"}
                       </TD>
                     );
                   })}
-                  <TD className="whitespace-nowrap text-right font-semibold tabular-nums">{formatAmount(c.amount)}</TD>
-                  <TD className="whitespace-nowrap text-right tabular-nums text-muted-foreground">{formatPercent(c.share)}</TD>
+                  <TD className="whitespace-nowrap text-right font-semibold tabular-nums">
+                    {formatAmount(c.amount)}
+                    <span className="block text-xs font-normal text-muted-foreground">{formatPercent(c.share)}</span>
+                  </TD>
                 </TR>
               ))}
             </TBody>
             <tfoot>
               <tr className="bg-subtle font-semibold">
-                <td className="px-4 py-3 pl-5">Total</td>
+                <TD className="border-0">Total</TD>
                 {report.months.map((m) => (
-                  <td key={m.month} className="whitespace-nowrap px-4 py-3 text-right text-[13px] tabular-nums">
+                  <TD key={m.month} className="whitespace-nowrap border-0 text-right text-xs tabular-nums">
                     {m.count ? (
                       <Link href={`/expenses?${monthRange(year, m.month)}`} className="hover:text-brand">
                         {formatAmount(m.amount)}
@@ -116,10 +117,9 @@ export async function ExpenseReportView({ year, today, currency }: { year: numbe
                     ) : (
                       <span className="font-normal text-muted-foreground/50">–</span>
                     )}
-                  </td>
+                  </TD>
                 ))}
-                <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">{formatAmount(report.amount)}</td>
-                <td className="px-4 py-3 pr-5 text-right tabular-nums text-muted-foreground">100%</td>
+                <TD className="whitespace-nowrap border-0 text-right tabular-nums">{formatAmount(report.amount)}</TD>
               </tr>
             </tfoot>
           </Table>

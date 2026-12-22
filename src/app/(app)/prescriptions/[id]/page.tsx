@@ -7,6 +7,7 @@ import { can, getSettings, requireUser } from "@/server/auth";
 import { getPrescription } from "@/server/services/prescriptions";
 import { NoAccess } from "@/components/no-access";
 import { Alert } from "@/components/alert";
+import { ShareButton } from "@/components/share-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -75,6 +76,7 @@ export default async function PrescriptionPage({ params, searchParams }: PagePro
                 <FileDown /> PDF
               </a>
             </Button>
+            <ShareButton href={`/prescriptions/${prescription.id}/pdf`} />
             {canWrite && prescription.items.length > 0 && (
               <SaveAsTemplateButton
                 content={{

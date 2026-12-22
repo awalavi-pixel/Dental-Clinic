@@ -26,14 +26,14 @@ export function TR({ className, ...props }: React.ComponentProps<"tr">) {
 export function TH({ className, ...props }: React.ComponentProps<"th">) {
   return (
     <th
-      className={cn("h-10 whitespace-nowrap px-4 text-left align-middle text-xs font-medium text-muted-foreground first:pl-5 last:pr-5", className)}
+      className={cn("h-10 whitespace-nowrap px-3 text-left align-middle text-xs font-medium text-muted-foreground first:pl-5 last:pr-5 2xl:px-4", className)}
       {...props}
     />
   );
 }
 
 export function TD({ className, ...props }: React.ComponentProps<"td">) {
-  return <td className={cn("border-b border-border px-4 py-3 align-middle first:pl-5 last:pr-5", className)} {...props} />;
+  return <td className={cn("border-b border-border px-3 py-3 align-middle first:pl-5 last:pr-5 2xl:px-4", className)} {...props} />;
 }
 
 /** Column header that toggles ?sort=<key>&dir=asc|desc while keeping the other query params. */
