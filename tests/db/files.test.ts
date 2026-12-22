@@ -6,7 +6,7 @@ import { MAX_UPLOAD_BYTES } from "@/lib/files";
 import { readUpload, storedFileResponse, storeFile } from "@/server/files";
 import { documentPreview, profilePhoto } from "@/server/images";
 import { consentSchema, createDocument, documentSchema, getDocumentFile, listGallery, listPatientConsents, listPatientDocuments, recordConsent, removeDocument, setMarketingApproval, updateDocument, withdrawConsent, type StoredFile } from "@/server/services/documents";
-import { storageStatus } from "@/server/storage";
+import { storageProblem, storageStatus } from "@/server/storage";
 import { listPatientVisits } from "@/server/services/clinical";
 import { startStorage } from "../support/fake-storage";
 import { openClinic, refusal, register, treat, treatmentId, value, type Clinic } from "../support/clinic";
@@ -44,6 +44,15 @@ describe("before storage is set up", () => {
     expect(storageStatus()).toMatchObject({ ready: false, error: expect.stringContaining("STORAGE_ENDPOINT") });
     Object.entries(storage.environment).forEach(([name, setting]) => vi.stubEnv(name, setting));
     expect(storageStatus()).toEqual({ ready: true, error: null });
+  });
+
+  it("is asked whether it works, so a wrong setting shows before the first upload fails", async () => {
+    expect(await storageProblem()).toBeNull();
+    vi.stubEnv("STORAGE_BUCKET", "patient-fils");
+    vi.resetModules();
+    const withWrongName = await import("@/server/storage");
+    expect(await withWrongName.storageProblem()).toContain("no bucket named patient-fils");
+    vi.stubEnv("STORAGE_BUCKET", storage.environment.STORAGE_BUCKET);
   });
 });
 

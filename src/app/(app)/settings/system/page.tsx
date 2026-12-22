@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { can, getSettings, requireUser } from "@/server/auth";
 import { messagingStatus } from "@/server/messaging";
-import { storageStatus } from "@/server/storage";
+import { storageProblem, storageStatus } from "@/server/storage";
 import { NoAccess } from "@/components/no-access";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -38,7 +38,7 @@ export default async function SystemSettingsPage() {
   const storage = storageStatus();
   const messaging = messagingStatus();
   const services: Service[] = [
-    keyed("File storage", "X-rays, photos, reports and receipts that staff upload.", storage.ready, storage.error),
+    keyed("File storage", "X-rays, photos, reports and receipts that staff upload.", storage.ready, storage.ready ? await storageProblem() : storage.error),
     keyed("WhatsApp", "Automatic appointment reminders by WhatsApp.", messaging.whatsapp, messaging.error),
     keyed("SMS", "Automatic appointment reminders by SMS.", messaging.sms, messaging.error),
     scheduler(settings.schedulerRanAt, new Date(), settings.timezone),

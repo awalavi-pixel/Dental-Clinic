@@ -7,6 +7,7 @@ import "./env";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import * as schema from "../src/lib/db/schema";
+import { databaseUrl } from "../src/lib/db/url";
 
 type CatalogueEntry = {
   name: string;
@@ -40,7 +41,7 @@ const catalogue: CatalogueEntry[] = [
 ];
 
 async function main() {
-  const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
+  const pool = new Pool({ connectionString: databaseUrl(), max: 1 });
   const db = drizzle(pool, { schema });
 
   await db

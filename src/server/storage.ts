@@ -6,8 +6,7 @@
  * The bucket must be private. Files are only ever served through the application's own routes,
  * after a permission check, never through a public or pre-signed URL.
  */
-import "server-only";
-import { GetObjectCommand, NoSuchKey, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { GetObjectCommand, HeadBucketCommand, HeadObjectCommand, NoSuchKey, NotFound, PutObjectCommand, S3Client, S3ServiceException } from "@aws-sdk/client-s3";
 import { UserError } from "@/lib/action-result";
 
 const VARIABLES = {
@@ -59,9 +58,34 @@ function bucket(): { bucket: string; client: S3Client } {
   return connection;
 }
 
+/** Asks the storage itself, because settings can be complete and still be wrong. Null when it works. */
+export async function storageProblem(): Promise<string | null> {
+  const { bucket: name, client } = bucket();
+  try {
+    await client.send(new HeadBucketCommand({ Bucket: name }));
+    return null;
+  } catch (error) {
+    const status = error instanceof S3ServiceException ? error.$metadata.httpStatusCode : undefined;
+    if (status === 404) return `The storage has no bucket named ${name} (STORAGE_BUCKET).`;
+    if (status === 403) return "The storage refuses the access key (STORAGE_ACCESS_KEY_ID and STORAGE_SECRET_ACCESS_KEY).";
+    return `The storage does not answer: ${(error as Error).message}`;
+  }
+}
+
 export async function putFile(key: string, body: Uint8Array, contentType: string): Promise<void> {
   const { bucket: name, client } = bucket();
   await client.send(new PutObjectCommand({ Bucket: name, Key: key, Body: body, ContentType: contentType, ContentLength: body.byteLength }));
+}
+
+export async function hasFile(key: string): Promise<boolean> {
+  const { bucket: name, client } = bucket();
+  try {
+    await client.send(new HeadObjectCommand({ Bucket: name, Key: key }));
+    return true;
+  } catch (error) {
+    if (error instanceof NotFound) return false;
+    throw error;
+  }
 }
 
 /** The file's contents as a stream, or null when the bucket no longer has it. */

@@ -27,6 +27,10 @@ export async function createDatabase(server: string, name: string, template?: st
 export async function dropWithCopies(server: string, name: string): Promise<void> {
   await onServer(server, async (client) => {
     const { rows } = await client.query<{ datname: string }>("select datname from pg_database where datname = $1 or starts_with(datname, $1 || '_')", [name]);
-    for (const { datname } of rows) await client.query(`drop database ${datname} with (force)`);
+    for (const { datname } of rows) {
+      // Not "with (force)": that is refused while the server's own vacuum is at work in the database, which a plain drop waits for.
+      await client.query("select pg_terminate_backend(pid) from pg_stat_activity where datname = $1 and usename = current_user", [datname]);
+      await client.query(`drop database ${datname}`);
+    }
   });
 }

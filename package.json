@@ -4,7 +4,7 @@
   "private": true,
   "description": "ARFEEN DENTAL CARE — dental clinic management system",
   "engines": {
-    "node": ">=20.9"
+    "node": ">=22.13"
   },
   "scripts": {
     "dev": "next dev",
@@ -16,6 +16,8 @@
     "db:migrate": "tsx scripts/migrate.ts",
     "db:seed": "tsx scripts/seed.ts",
     "db:seed-demo": "tsx scripts/seed-demo.ts",
+    "backup": "tsx scripts/backup.ts",
+    "restore": "tsx scripts/restore.ts",
     "test": "vitest run",
     "test:e2e": "playwright test --trace off"
   },
@@ -33,6 +35,7 @@
     "lucide-react": "1.94.0",
     "next": "16.5.3",
     "pg": "8.23.1",
+    "pg-connection-string": "2.14.1",
     "radix-ui": "1.9.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
@@ -41,6 +44,7 @@
     "sharp": "0.35.6",
     "sonner": "2.0.8",
     "tailwind-merge": "3.7.3",
+    "tsx": "4.23.16",
     "zod": "4.6.7"
   },
   "devDependencies": {
@@ -51,11 +55,10 @@
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "drizzle-kit": "0.31.11",
-    "eslint": "9.39.5",
+    "eslint": "10.17.0",
     "eslint-config-next": "16.5.3",
     "postcss": "8.5.35",
     "tailwindcss": "4.3.5",
-    "tsx": "4.23.16",
     "typescript": "5.9.3",
     "vitest": "5.1.2"
   },
@@ -67,5 +70,8 @@
     "@esbuild-kit/core-utils": {
       "esbuild": "0.25.12"
     }
+  },
+  "allowScripts": {
+    "esbuild": false
   }
 }

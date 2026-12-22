@@ -1,0 +1,33 @@
+# Everything that runs on the clinic's server: docker compose up -d --build (README, Deployment).
+# The records are not in here: they are in the database and the file storage named in .env.
+services:
+  app:
+    build: .
+    image: arfeen-dental-care
+    env_file: .env
+    restart: unless-stopped
+
+  # Answers at https://DOMAIN. Caddy gets the certificate and renews it by itself.
+  web:
+    image: caddy:2
+    command: caddy reverse-proxy --from ${DOMAIN:?Set DOMAIN in .env, for example clinic.example.com} --to app:3000
+    ports: ["80:80", "443:443"]
+    volumes: ["certificates:/data"]
+    restart: unless-stopped
+
+  # Every five minutes: sends the reminders that are due and collects the day's alerts.
+  scheduler:
+    image: busybox:1
+    environment:
+      CRON_SECRET: ${CRON_SECRET:?Set CRON_SECRET in .env to a long random value}
+    command:
+      - sh
+      - -c
+      - |
+        while sleep 300; do
+          wget -q -O /dev/null --header "Authorization: Bearer $$CRON_SECRET" http://app:3000/api/cron/reminders
+        done
+    restart: unless-stopped
+
+volumes:
+  certificates:

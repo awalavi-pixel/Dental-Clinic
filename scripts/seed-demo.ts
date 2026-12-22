@@ -697,9 +697,16 @@ async function main() {
   /* ------------------------------------------------- expenses and inventory */
 
   const expenses: (typeof schema.expenses.$inferInsert & { id: string })[] = [];
-  const spend = (date: string, category: (typeof schema.expenseCategory.enumValues)[number], amount: number, description: string, paidTo: string | null, paymentMethod: PaymentMethod = "bank_transfer") => {
+  const cashFloat = money(15_000);
+  const cashReceived = (day: string) => payments.filter((p) => p.status !== "void" && p.method === "cash" && toZoned(p.paidAt, tz).date === day).map((p) => p.amount);
+  const cashSpent = (day: string) => expenses.filter((e) => e.paymentMethod === "cash" && e.expenseDate === day).map((e) => e.amount);
+  /** The cash in the drawer in the evening of a day. */
+  const inDrawer = (day: string) => cashFloat.plus(sum(cashReceived(day))).minus(sum(cashSpent(day)));
+  const spend = (date: string, category: (typeof schema.expenseCategory.enumValues)[number], amount: number, description: string, paidTo: string | null, method: PaymentMethod = "bank_transfer") => {
     if (date > today) return;
     const recordedAt = new Date(Math.min(at(date, opening + 90).getTime(), now.getTime()));
+    // The drawer keeps some change, so larger amounts are paid from the bank.
+    const paymentMethod = method === "cash" && inDrawer(date).minus(amount).lessThan(1_000) ? "bank_transfer" : method;
     expenses.push({ id: randomUUID(), category, amount: toDb(money(amount)), expenseDate: date, description, paidTo, paymentMethod, recordedById: kamran.id, createdAt: recordedAt, updatedAt: recordedAt });
   };
   const round500 = (n: number) => Math.round(n / 500) * 500;
@@ -722,15 +729,12 @@ async function main() {
 
   // The cash was counted each evening for the past two months; yesterday's count is still to be done.
   const closings: (typeof schema.dailyClosings.$inferInsert)[] = [];
-  const cashFloat = money(15_000);
   const closing = minutesOfDay(settings.closingTime);
   const surprises = new Map<number, [string, string | null]>([[9, ["-500", "Change given from the drawer, not recorded as an expense"]], [23, ["100", "Counted twice; a patient left the change"]], [41, ["-200", "Counted twice; no explanation found"]]]);
   for (let daysAgo = 60; daysAgo >= 2; daysAgo--) {
     const day = addDays(today, -daysAgo);
-    const received = payments.filter((p) => p.status !== "void" && p.method === "cash" && toZoned(p.paidAt, tz).date === day).map((p) => p.amount);
-    const paidOut = expenses.filter((e) => e.paymentMethod === "cash" && e.expenseDate === day).map((e) => e.amount);
-    if (!received.length && !paidOut.length) continue;
-    const expected = cashFloat.plus(sum(received)).minus(sum(paidOut));
+    if (!cashReceived(day).length && !cashSpent(day).length) continue;
+    const expected = inDrawer(day);
     const [difference, notes] = surprises.get(daysAgo) ?? ["0", null];
     closings.push({ closingDate: day, openingCash: toDb(cashFloat), expectedCash: toDb(expected), countedCash: toDb(expected.plus(difference)), difference: toDb(money(difference)), notes, closedById: kamran.id, closedAt: at(day, closing + 20) });
   }

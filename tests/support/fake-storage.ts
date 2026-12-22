@@ -1,6 +1,8 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 
+const BUCKET = "patient-files";
+
 /** A minimal S3-compatible server in this process, so the real storage client is tested without an account. */
 export async function startStorage() {
   const files = new Map<string, { body: Buffer; type: string }>();
@@ -10,6 +12,10 @@ export async function startStorage() {
       const chunks: Buffer[] = [];
       for await (const chunk of request) chunks.push(chunk);
       files.set(key, { body: Buffer.concat(chunks), type: request.headers["content-type"] ?? "" });
+      response.end();
+      return;
+    }
+    if (key === `/${BUCKET}/`) {
       response.end();
       return;
     }
@@ -26,7 +32,7 @@ export async function startStorage() {
   const { port } = server.address() as AddressInfo;
   return {
     files,
-    environment: { STORAGE_ENDPOINT: `http://127.0.0.1:${port}`, STORAGE_REGION: "auto", STORAGE_BUCKET: "patient-files", STORAGE_ACCESS_KEY_ID: "test", STORAGE_SECRET_ACCESS_KEY: "test" },
+    environment: { STORAGE_ENDPOINT: `http://127.0.0.1:${port}`, STORAGE_REGION: "auto", STORAGE_BUCKET: BUCKET, STORAGE_ACCESS_KEY_ID: "test", STORAGE_SECRET_ACCESS_KEY: "test" },
     stop: () => new Promise<void>((resolve) => server.close(() => resolve())),
   };
 }
