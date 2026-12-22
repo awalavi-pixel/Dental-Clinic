@@ -51,6 +51,15 @@ describe("a cell", () => {
   });
 });
 
+describe("the template's drop-down lists", () => {
+  it("fit into Excel, which takes 255 characters with a comma between the choices", () => {
+    for (const { kind } of Object.values(IMPORT_COLUMNS)) {
+      expect((kind.choices ?? []).join(",").length).toBeLessThanOrEqual(255);
+      expect((kind.choices ?? []).filter((choice) => /[,"]/.test(choice))).toEqual([]);
+    }
+  });
+});
+
 describe("a row", () => {
   it("says everything that is wrong with it", () => {
     const { values, problems } = readRow(["fullName", null, "phone", "gender", "ageYears"], ["", "17", "", "x", "old"]);

@@ -162,7 +162,7 @@ This starts three containers: the app, a web server that gets and renews the HTT
 6. **Messages.** Read the texts of the WhatsApp messages and change them to the clinic's wording.
 7. **Privacy policy and terms.** Enter the addresses of the two pages in the clinic profile. The app then links to them at the bottom of every page.
 8. **Backups.** Set them up before the first patient is registered, and bring one back as a trial.
-9. **Existing patients.** *Settings → Import patients* takes the clinic's list from Excel or CSV, in the template or with headings of its own. Before anything is saved it shows how it understood every column, which rows have mistakes, and who is registered already; those are left out, so a corrected list can simply be imported again. Put in a column "Last visit" if the clinic knows it: the recall list goes by it. What somebody owes from before goes in as an invoice with a line such as "Balance from before".
+9. **Existing patients.** *Settings → Import patients* takes the clinic's list from Excel or CSV, in the template or with headings of its own. Before anything is saved it shows how it understood every column, which rows have mistakes, and who is registered already; those are left out, so a corrected list can simply be imported again. Put in a column "Last visit" if the clinic knows it: the recall list goes by it. What somebody owes from before goes in as an invoice with its old date and a line such as "Balance from before"; dated today, it would count as today's revenue.
 
 ### Reminders
 

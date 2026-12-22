@@ -6,12 +6,13 @@ import { startsWith } from "@/lib/files";
 /** Reads the lists clinics keep in Excel or save as CSV, as text. Days come as 2026-03-15, however the cell shows them. */
 
 export type Sheet = { name: string; rows: SheetRow[] };
-/** A row that is not empty, with the number it has in Excel. */
+/** A row that is not empty, with the number it has in Excel and its cells up to the last one that is filled in. */
 export type SheetRow = { number: number; cells: string[] };
 
 function cellText(value: ExcelJS.CellValue): string {
   if (value === null || value === undefined) return "";
-  if (value instanceof Date) return value.toISOString().slice(0, 10); // ExcelJS gives what the cell shows as UTC
+  // ExcelJS gives what the cell shows as UTC. A number too large for a day is shown by Excel as ##### as well.
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? "#####" : value.toISOString().slice(0, 10);
   if (typeof value !== "object") return String(value);
   if ("richText" in value) return value.richText.map((part) => part.text).join("");
   if ("hyperlink" in value) return cellText(value.text);
@@ -55,8 +56,12 @@ export async function readSpreadsheet(bytes: Uint8Array<ArrayBuffer>): Promise<S
   return workbook.worksheets.map((sheet) => {
     const rows: SheetRow[] = [];
     sheet.eachRow((row, number) => {
-      const cells = Array.from({ length: row.cellCount }, (_, i) => cellText(row.getCell(i + 1).value).trim());
-      if (cells.some(Boolean)) rows.push({ number, cells });
+      const filled: (string | undefined)[] = [];
+      row.eachCell((cell, column) => {
+        const text = cellText(cell.value).trim();
+        if (text) filled[column - 1] = text;
+      });
+      if (filled.length) rows.push({ number, cells: Array.from(filled, (text = "") => text) });
     });
     return { name: sheet.name, rows };
   });
