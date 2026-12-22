@@ -83,6 +83,20 @@ test("a visit at the front desk: register, book, check in, invoice, part payment
     await expect(figure(page, "Outstanding")).toHaveText("PKR 0");
     await expect(figure(page, "Paid")).toHaveText("PKR 9,999.50");
   });
+
+  await test.step("a call to make next month, noted from the dashboard", async () => {
+    await page.goto("/");
+    await page.getByRole("link", { name: "Add follow-up" }).click();
+    const form = page.getByRole("dialog");
+    await pickPatient(page, patient.name);
+    await field(form, "Reason").fill("Ask how the night guard fits");
+    await form.getByRole("button", { name: "In 1 month" }).click();
+    await form.getByRole("button", { name: "Schedule follow-up" }).click();
+    await expect(form).toBeHidden();
+    await expect(page).toHaveURL("/follow-ups");
+    await page.getByRole("link", { name: "Upcoming" }).click();
+    await expect(page.getByRole("row", { name: patient.name })).toContainText("Ask how the night guard fits");
+  });
 });
 
 test("a time that is taken cannot be booked again, and a booking can be moved and cancelled", async ({ page }) => {
@@ -121,6 +135,54 @@ test("a time that is taken cannot be booked again, and a booking can be moved an
   await expect(page.getByRole("button", { name: "Reinstate" })).toBeVisible();
   await page.reload();
   await expect(page.getByText("Travelling that week").first()).toBeVisible();
+});
+
+test("a booking is confirmed, moved and cancelled without leaving the calendar", async ({ page }) => {
+  const patient = someone("Khadija");
+  await register(page, patient);
+  const date = inDays(43);
+  await page.goto("/appointments/new");
+  await pickPatient(page, patient.name);
+  await field(page, "Date").fill(date);
+  await page.getByRole("button", { name: "3:00 PM", exact: true }).click();
+  await page.getByRole("button", { name: "Book appointment" }).click();
+  await expect(page.getByText("Appointment booked")).toBeVisible();
+
+  await page.goto(`/calendar?view=day&date=${date}`);
+  const entry = page.getByRole("button", { name: patient.name });
+  const card = page.getByRole("dialog", { name: patient.name });
+  await entry.click();
+  await card.getByRole("button", { name: "Confirm" }).click();
+  await expect(card).toContainText("Confirmed");
+
+  await card.getByRole("button", { name: "Reschedule" }).click();
+  await page.getByRole("button", { name: "5:00 PM", exact: true }).click();
+  await page.getByRole("button", { name: "Save new time" }).click();
+  await expect(card).toContainText("5:00 PM – 5:30 PM");
+  await expect(card).toContainText("Scheduled");
+
+  await card.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("dialog").getByRole("textbox").fill("Found another day");
+  await page.getByRole("button", { name: "Cancel appointment" }).click();
+  await expect(entry).toHaveCount(0);
+  await expect(page).toHaveURL(`/calendar?view=day&date=${date}`);
+});
+
+test("the search above a list gives way to a click, and empties with the filters", async ({ page }) => {
+  const patient = someone("Rukhsana");
+  await register(page, patient);
+  await page.goto("/patients");
+  const search = page.getByPlaceholder(/^Name, ID, phone/);
+  await search.fill(patient.name);
+  await expect(page.getByText("1–1 of 1", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await expect(search).toHaveValue("");
+  await expect(page.getByText("1–1 of 1", { exact: true })).toBeHidden();
+
+  // Chosen before the search has even started.
+  await search.fill(patient.phone);
+  await page.getByRole("link", { name: patient.name }).first().click();
+  await expect(page.getByRole("heading", { level: 1, name: patient.name })).toBeVisible();
 });
 
 test("registering someone twice shows the patient who is already there", async ({ page }) => {

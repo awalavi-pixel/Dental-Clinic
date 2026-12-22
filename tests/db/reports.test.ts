@@ -11,7 +11,7 @@ import { changeAppointmentStatus } from "@/server/services/appointments";
 import { voidInvoice, voidPayment } from "@/server/services/billing";
 import { closeDay, closingSchema } from "@/server/services/closing";
 import { createExpense, expenseSchema, removeExpense } from "@/server/services/expenses";
-import { financeByPeriod, financialSummary, outstandingOn, receivables, revenueByDentist, revenueByTreatment } from "@/server/services/finance-analytics";
+import { financeByPeriod, financialSummary, outstandingByPeriod, outstandingOn, receivables, revenueByDentist, revenueByTreatment } from "@/server/services/finance-analytics";
 import { createFollowUp, newFollowUpSchema } from "@/server/services/followups";
 import { createItem, newItemSchema, saveSupplier, supplierSchema } from "@/server/services/inventory";
 import { patientsByPeriod, patientSummary } from "@/server/services/patient-analytics";
@@ -106,6 +106,12 @@ describe("the financial report", () => {
     expect(await outstandingOn(middle, tz())).toBe(
       await text(sql`select (select sum(total) from invoices where status <> 'void' and issue_date <= ${middle}) - (select sum(amount) from payments where status = 'completed' and (paid_at at time zone ${tz()})::date <= ${middle}::date)`),
     );
+  });
+
+  it.each(GRANULARITIES)("follows what was owed %s to today's total", async (granularity) => {
+    const periods = await outstandingByPeriod(range, granularity, tz());
+    expect(periods.map((p) => p.outstanding)).toEqual(await Promise.all(periods.map((p) => outstandingOn(p.to, tz()))));
+    expect(periods.at(-1)!.outstanding).toBe((await receivables(clinic.today)).amount);
   });
 });
 

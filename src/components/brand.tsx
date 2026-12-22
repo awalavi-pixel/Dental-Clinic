@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { cn } from "@/lib/utils";
 
 export const TOOTH_PATH =
@@ -14,6 +15,8 @@ export function ToothIcon({ className, strokeWidth = 1.75 }: { className?: strin
 
 /** The clinic's logo, or the tooth mark until it uploads one. Logos sit on white, so dark lettering stays readable on the dark theme. */
 export function LogoMark({ src, className }: { src: string | null; className?: string }) {
+  // Its own name for each logo: a gradient inside a hidden one, such as the sidebar's on a phone, paints nothing.
+  const gradient = useId();
   if (src) {
     // eslint-disable-next-line @next/next/no-img-element -- already sized on upload and cached for good
     return <img src={src} alt="" className={cn("h-10 w-auto max-w-24 rounded-lg bg-white object-contain p-1", className)} />;
@@ -21,13 +24,13 @@ export function LogoMark({ src, className }: { src: string | null; className?: s
   return (
     <svg viewBox="0 0 24 24" fill="none" className={cn("size-10", className)} aria-hidden>
       <defs>
-        <linearGradient id="logo-stroke" x1="3" y1="3" x2="21" y2="22" gradientUnits="userSpaceOnUse">
+        <linearGradient id={gradient} x1="3" y1="3" x2="21" y2="22" gradientUnits="userSpaceOnUse">
           <stop stopColor="#7cc0ff" />
           <stop offset="1" stopColor="#2f6fe4" />
         </linearGradient>
       </defs>
-      <path d={TOOTH_PATH} stroke="url(#logo-stroke)" strokeWidth={1.6} strokeLinejoin="round" />
-      <path d="M7.4 6.2c.9-.9 2.4-1.1 3.6-.4" stroke="url(#logo-stroke)" strokeWidth={1.2} strokeLinecap="round" opacity={0.7} />
+      <path d={TOOTH_PATH} stroke={`url(#${gradient})`} strokeWidth={1.6} strokeLinejoin="round" />
+      <path d="M7.4 6.2c.9-.9 2.4-1.1 3.6-.4" stroke={`url(#${gradient})`} strokeWidth={1.2} strokeLinecap="round" opacity={0.7} />
     </svg>
   );
 }

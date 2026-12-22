@@ -1,9 +1,9 @@
-import { and, gt, gte, inArray, lt, ne, sql } from "drizzle-orm";
+import { and, gt, lt, ne, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { appointments, invoices, treatmentRecords } from "@/lib/db/schema";
-import { OPEN_STATUSES } from "@/lib/appointments";
-import { addDays, formatDate, rangeToUtc, weekday, type DateString } from "@/lib/dates";
+import { invoices, treatmentRecords } from "@/lib/db/schema";
+import { addDays, formatDate, weekday, type DateString } from "@/lib/dates";
 import type { Permission } from "@/lib/permissions";
+import { countAppointments } from "./appointments";
 import { awaitingInvoice } from "./clinical";
 import { listDaysToClose } from "./closing";
 import { followUpSummary } from "./followups";
@@ -21,20 +21,11 @@ function nextWorkingDay(date: DateString, workingDays: number[]): DateString {
   return addDays(date, 1);
 }
 
-async function countAppointments(from: DateString, to: DateString, statuses: typeof OPEN_STATUSES, timeZone: string): Promise<number> {
-  const { start, end } = rangeToUtc(from, to, timeZone);
-  const [row] = await db
-    .select({ count: countSql })
-    .from(appointments)
-    .where(and(gte(appointments.startsAt, start), lt(appointments.startsAt, end), inArray(appointments.status, statuses)));
-  return row.count;
-}
-
 /** The bookings of the next working day that nobody has confirmed yet. */
 export async function bookingsToConfirm(settings: ClinicSettings, today: DateString): Promise<{ count: number; dayName: string; href: string }> {
   const day = nextWorkingDay(today, settings.workingDays);
   return {
-    count: await countAppointments(day, day, ["scheduled"], settings.timezone),
+    count: await countAppointments(day, day, "scheduled", settings.timezone),
     dayName: day === addDays(today, 1) ? "tomorrow" : formatDate(day, "weekdayLong"),
     href: `/appointments?from=${day}&to=${day}&status=scheduled`,
   };
@@ -53,9 +44,10 @@ export async function overdueInvoices(today: DateString): Promise<{ count: numbe
 export async function listPendingTasks(permissions: Permission[], settings: ClinicSettings, today: DateString): Promise<PendingTask[]> {
   const has = (p: Permission) => permissions.includes(p);
   const tz = settings.timezone;
-  const [followUps, unfinished, unconfirmed, daysToClose, overdue, [toInvoice], stock] = await Promise.all([
+  const [followUps, notReminded, unfinished, unconfirmed, daysToClose, overdue, [toInvoice], stock] = await Promise.all([
     has("followups.manage") ? followUpSummary(today, tz) : null,
-    has("appointments.manage") ? countAppointments(addDays(today, -30), addDays(today, -1), OPEN_STATUSES, tz) : 0,
+    has("appointments.manage") ? countAppointments(today, addDays(today, 30), "not_reminded", tz) : 0,
+    has("appointments.manage") ? countAppointments(addDays(today, -30), addDays(today, -1), "open", tz) : 0,
     has("appointments.manage") ? bookingsToConfirm(settings, today) : null,
     has("closing.manage") ? listDaysToClose(today, tz) : [],
     has("billing.view") ? overdueInvoices(today) : null,
@@ -73,6 +65,7 @@ export async function listPendingTasks(permissions: Permission[], settings: Clin
       href: "/follow-ups",
       urgent: !!followUps?.overdue,
     },
+    { key: "notReminded", count: notReminded, label: "Reminders that did not arrive", detail: "Call the patients about their appointment", href: "/appointments?range=upcoming&status=not_reminded", urgent: true },
     { key: "unfinished", count: unfinished, label: "Past appointments without an outcome", detail: "Mark them completed, cancelled or missed", href: "/appointments?range=past&status=open", urgent: true },
     {
       key: "closing",

@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { BellPlus, CalendarPlus, Check, Ellipsis, MessageCircle, Pencil, Phone, X } from "lucide-react";
 import { Button, type ButtonProps } from "@/components/ui/button";
@@ -57,6 +58,12 @@ export function NewFollowUpButton({ patient, context, size = "default" }: { pati
       <FollowUpFormDialog open={open} onOpenChange={setOpen} target={{ kind: "create", patient }} context={context} />
     </>
   );
+}
+
+/** The same form, opened by the address of the page (a shortcut from elsewhere). Closing it goes on to `closeHref`. */
+export function NewFollowUpByLink({ context, closeHref }: { context: FollowUpFormContext; closeHref: string }) {
+  const router = useRouter();
+  return <FollowUpFormDialog open onOpenChange={() => router.replace(closeHref)} target={{ kind: "create", patient: null }} context={context} />;
 }
 
 function FollowUpFormDialog({ open, onOpenChange, target, context }: { open: boolean; onOpenChange: (open: boolean) => void; target: Target; context: FollowUpFormContext }) {

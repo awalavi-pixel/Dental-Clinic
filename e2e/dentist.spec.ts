@@ -96,8 +96,18 @@ test("a dentist's visit: history, chart, plan, treatment, prescription, follow-u
     await expect(page.getByRole("row", { name: patient.name })).toContainText("Crown on 36");
   });
 
-  await test.step("write a prescription, with the allergy in view", async () => {
+  await test.step("plan the crown from the tooth itself", async () => {
     await page.getByRole("link", { name: patient.name, exact: true }).click();
+    await tab("Chart").click();
+    await tooth(" — Root Canal").click();
+    await field(page, "Plan a treatment").selectOption({ label: "Dental Crowns" });
+    await field(page, "Estimate (PKR)").fill("22000");
+    await page.getByRole("button", { name: /^Save/ }).click();
+    await expect(tooth(" — Root Canal, planned: Dental Crowns")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Record as done" })).toBeVisible();
+  });
+
+  await test.step("write a prescription, with the allergy in view", async () => {
     await tab("Prescriptions").click();
     await page.getByRole("link", { name: /New prescription/ }).first().click();
     await expect(page.getByText("Check before prescribing")).toBeVisible();

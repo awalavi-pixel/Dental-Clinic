@@ -47,7 +47,7 @@ export function formatCode(prefix: string, n: number, padding: number): string {
 
 /* --------------------------------------------------- reminders and messages */
 
-/** How long before an appointment automatic reminders can go out (minutes). */
+/** The usual times for an automatic reminder before the appointment (minutes); the clinic can add one of its own. */
 export const REMINDER_OFFSETS = [2880, 1440, 240, 120, 60];
 
 /** "2 days", "1 day", "4 hours". */

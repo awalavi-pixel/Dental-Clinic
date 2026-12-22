@@ -20,7 +20,7 @@ import { formatDate, formatDateTime, formatRelative, today as todayIn } from "@/
 import { followUpDisplayMeta, followUpDisplayStatus, priorityMeta } from "@/lib/labels";
 import { filteredHref, flatParams, readEnum, readPage, readParam, readUuid } from "@/lib/search-params";
 import { fillTemplate, internationalNumber, pluralize } from "@/lib/utils";
-import { FollowUpRowActions, NewFollowUpButton, type FollowUpFormContext } from "./follow-up-actions";
+import { FollowUpRowActions, NewFollowUpButton, NewFollowUpByLink, type FollowUpFormContext } from "./follow-up-actions";
 import { DueText } from "./due-text";
 
 export const metadata: Metadata = { title: "Follow-ups" };
@@ -59,6 +59,7 @@ export default async function FollowUpsPage({ searchParams }: PageProps<"/follow
         description="Patients the clinic should contact after treatment. Message them, book their visit, or record what happened."
         actions={<NewFollowUpButton patient={null} context={context} />}
       />
+      {readParam(sp, "new") && <NewFollowUpByLink context={context} closeHref={viewHref(view)} />}
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard label="Overdue" value={String(summary.overdue)} tone={summary.overdue ? "red" : undefined} hint="Past their due date" />
         <StatCard label="Due today" value={String(summary.dueToday)} tone={summary.dueToday ? "amber" : undefined} />

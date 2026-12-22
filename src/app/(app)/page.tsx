@@ -8,17 +8,17 @@ import { rangeToUtc, toZoned } from "@/lib/dates";
 import { greetingName } from "@/lib/staff";
 import { pluralize } from "@/lib/utils";
 import {
-  Hero,
   NextPatientCard,
   OutstandingBalancesCard,
   PendingTasksCard,
-  QuickActionsCard,
+  QuickActions,
   RecentCard,
   TodaySchedule,
   TopTreatmentsCard,
   UpcomingFollowUpsCard,
   type NextPatient,
 } from "./dashboard-cards";
+import { Hero } from "./dashboard-hero";
 import { RevenueSection } from "./dashboard-revenue";
 import { KpiTiles } from "./dashboard-tiles";
 
@@ -70,8 +70,9 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
 
   return (
     <div className="space-y-6">
-      <Hero greeting={greetingName(user.fullName)} date={today} summary={summary || null} tagline={settings.tagline} />
+      <Hero greeting={greetingName(user.fullName)} today={today} summary={summary} settings={settings} />
       <KpiTiles user={user} settings={settings} today={today} now={now} schedule={schedule} />
+      <QuickActions user={user} />
       {can(user, "reports.financial") && <RevenueSection sp={sp} settings={settings} today={today} />}
       <div className="grid items-start gap-6 xl:grid-cols-3">
         <div className="space-y-6 xl:col-span-2">
@@ -80,7 +81,6 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
         </div>
         <div className="space-y-6">
           {schedule && can(user, "patients.view") && <NextPatientCard next={next} user={user} timeZone={tz} currency={currency} today={today} />}
-          <QuickActionsCard user={user} />
           <PendingTasksCard user={user} settings={settings} today={today} />
         </div>
       </div>

@@ -1,14 +1,15 @@
+import { Banknote, CalendarDays, ChartNoAxesColumnIncreasing, CircleCheck, Hourglass, Stethoscope, Users, Wallet } from "lucide-react";
 import { can, type CurrentUser } from "@/server/auth";
 import { listAppointmentsBetween, type AppointmentRow } from "@/server/services/appointments";
-import { countTreatments, treatmentsByPeriod, treatmentValue } from "@/server/services/clinic-analytics";
-import { financeByPeriod, financialSummary, outstandingOn, receivables } from "@/server/services/finance-analytics";
+import { appointmentsByPeriod, countTreatments, treatmentsByPeriod, treatmentValue } from "@/server/services/clinic-analytics";
+import { financeByPeriod, financialSummary, outstandingByPeriod, receivables } from "@/server/services/finance-analytics";
 import { patientsByPeriod, patientSummary } from "@/server/services/patient-analytics";
 import type { ClinicSettings } from "@/server/services/settings";
-import { SparkBars, type SparkPoint } from "@/components/charts/spark-bars";
+import { SparkLine } from "@/components/charts/spark-line";
 import { Delta } from "@/components/measure-tiles";
 import { StatCard } from "@/components/stat-card";
 import { OPEN_STATUSES } from "@/lib/appointments";
-import { addDays, addMonths, endOfMonth, formatClock, formatDate, formatRange, rangeToUtc, startOfMonth, toZoned, type DateString } from "@/lib/dates";
+import { addDays, formatClock, formatDate, formatRange, rangeToUtc, toZoned, type DateString } from "@/lib/dates";
 import { formatCompact, formatMoney, formatNumber } from "@/lib/money";
 import { lastTwelveMonths, monthToDate, previousRange } from "@/lib/reports";
 import { cn, pluralize } from "@/lib/utils";
@@ -35,7 +36,7 @@ export async function KpiTiles({ user, settings, today, now, schedule }: TilePro
     ])
   ).flat();
   if (!tiles.length) return null;
-  return <div className={cn("grid grid-cols-2 gap-3 sm:gap-4", TILE_GRID[tiles.length] ?? "xl:grid-cols-4")}>{tiles}</div>;
+  return <div className={cn("grid grid-cols-2 gap-3", TILE_GRID[tiles.length] ?? "xl:grid-cols-4")}>{tiles}</div>;
 }
 
 function Lines({ children }: { children: React.ReactNode[] }) {
@@ -46,11 +47,6 @@ function Lines({ children }: { children: React.ReactNode[] }) {
   ));
 }
 
-/** Columns for the last months or days, for a tile. */
-function spark(label: string, points: SparkPoint[]) {
-  return <SparkBars label={label} points={points} />;
-}
-
 async function patientsTile({ today }: TileProps) {
   const month = monthToDate(today);
   const previous = previousRange(month);
@@ -58,7 +54,7 @@ async function patientsTile({ today }: TileProps) {
   return [
     <StatCard
       key="patients"
-      label="Registered patients"
+      label="Total patients"
       value={formatNumber(current.registered)}
       hint={
         <Lines>
@@ -66,10 +62,8 @@ async function patientsTile({ today }: TileProps) {
           {`${before.added} by ${formatDate(previous.to, "short")}`}
         </Lines>
       }
-      trend={spark(
-        "New patients per month over the last 12 months",
-        months.map((m) => ({ label: m.title, value: m.added, display: pluralize(m.added, "new patient") })),
-      )}
+      look={{ icon: Users, color: "blue" }}
+      trend={<SparkLine label="New patients per month over the last 12 months" points={months.map((m) => ({ label: m.title, value: m.added, display: pluralize(m.added, "new patient") }))} />}
       href="/patients"
     />,
   ];
@@ -78,7 +72,11 @@ async function patientsTile({ today }: TileProps) {
 async function appointmentTiles({ settings, today, now, schedule }: TileProps & { now: Date; schedule: AppointmentRow[] }) {
   const lastWeek = addDays(today, -7);
   const { start, end } = rangeToUtc(lastWeek, lastWeek, settings.timezone);
-  const before = await listAppointmentsBetween(start, end, { includeInactive: true });
+  const [before, days] = await Promise.all([
+    listAppointmentsBetween(start, end, { includeInactive: true }),
+    appointmentsByPeriod({ from: addDays(today, -13), to: addDays(today, 13) }, "day", settings.timezone),
+  ]);
+  const [lastDays, nextDays] = [days.slice(0, 14), days.slice(13)];
   const thisTimeLastWeek = new Date(now.getTime() - 7 * 86_400_000);
   const weekday = `Last ${formatDate(lastWeek, "weekdayLong")}`;
 
@@ -92,7 +90,7 @@ async function appointmentTiles({ settings, today, now, schedule }: TileProps & 
   return [
     <StatCard
       key="today"
-      label="Today's appointments"
+      label="Appointments today"
       value={formatNumber(schedule.length)}
       hint={
         <Lines>
@@ -100,6 +98,8 @@ async function appointmentTiles({ settings, today, now, schedule }: TileProps & 
           {`${weekday}: ${before.length}`}
         </Lines>
       }
+      look={{ icon: CalendarDays, color: "violet" }}
+      trend={<SparkLine label="Appointments per day over the last 14 days" points={lastDays.map((d) => ({ label: d.title, value: d.booked, display: pluralize(d.booked, "appointment") }))} />}
       href="/appointments"
     />,
     <StatCard
@@ -112,6 +112,8 @@ async function appointmentTiles({ settings, today, now, schedule }: TileProps & 
           {`${weekday} by this time: ${before.filter((a) => a.status === "completed" && a.endsAt <= thisTimeLastWeek).length}`}
         </Lines>
       }
+      look={{ icon: CircleCheck, color: "green" }}
+      trend={<SparkLine label="Completed appointments per day over the last 14 days" points={lastDays.map((d) => ({ label: d.title, value: d.completed, display: `${d.completed} completed` }))} />}
       href="/appointments?status=completed"
     />,
     <StatCard
@@ -124,6 +126,8 @@ async function appointmentTiles({ settings, today, now, schedule }: TileProps & 
           {nextUp ? `Next at ${formatClock(toZoned(nextUp.startsAt, settings.timezone).time)}` : open.length ? "" : "Nothing left to do"}
         </Lines>
       }
+      look={{ icon: Hourglass, color: "violet" }}
+      trend={<SparkLine label="Appointments still to come, per day for the next 14 days" now={0} points={nextDays.map((d) => ({ label: d.title, value: d.expected + d.inClinic, display: `${d.expected + d.inClinic} to come` }))} />}
       href="/appointments?status=open"
     />,
   ];
@@ -156,7 +160,8 @@ async function revenueTiles({ settings, today }: TileProps) {
           {`Last ${formatDate(lastWeek, "weekdayLong")}: ${formatMoney(sameDayLastWeek.billed, currency)}`}
         </Lines>
       }
-      trend={spark("Billed per day over the last 14 days", billed(days))}
+      look={{ icon: Banknote, color: "blue" }}
+      trend={<SparkLine label="Billed per day over the last 14 days" points={billed(days)} />}
       href={`/billing?from=${today}&to=${today}`}
     />,
     <StatCard
@@ -172,7 +177,8 @@ async function revenueTiles({ settings, today }: TileProps) {
           </>
         </Lines>
       }
-      trend={spark("Billed per month over the last 12 months", billed(months))}
+      look={{ icon: ChartNoAxesColumnIncreasing, color: "blue" }}
+      trend={<SparkLine label="Billed per month over the last 12 months" points={billed(months)} />}
       href={`/reports?tab=financial&from=${month.from}&to=${month.to}`}
     />,
   ];
@@ -180,22 +186,24 @@ async function revenueTiles({ settings, today }: TileProps) {
 
 async function outstandingTile({ settings, today }: TileProps) {
   const { currency } = settings;
-  const lastMonth = endOfMonth(addMonths(startOfMonth(today), -1));
-  const [owed, before] = await Promise.all([receivables(today), outstandingOn(lastMonth, settings.timezone)]);
+  const [owed, months] = await Promise.all([receivables(today), outstandingByPeriod(lastTwelveMonths(today), "month", settings.timezone)]);
+  const lastMonth = months[months.length - 2];
   return [
     <StatCard
       key="outstanding"
-      label="Outstanding payments"
+      label="Outstanding"
       value={`${currency} ${formatCompact(owed.amount)}`}
       title={formatMoney(owed.amount, currency)}
       hint={
         <Lines>
           {owed.invoices ? `On ${pluralize(owed.invoices, "unpaid invoice")}` : "Every invoice is paid"}
           <>
-            <Delta measure={{ label: "", kind: "money", value: owed.amount, previous: before, better: "down" }} currency={currency} /> since {formatDate(lastMonth, "short")}
+            <Delta measure={{ label: "", kind: "money", value: owed.amount, previous: lastMonth.outstanding, better: "down" }} currency={currency} /> since {formatDate(lastMonth.to, "short")}
           </>
         </Lines>
       }
+      look={{ icon: Wallet, color: "amber" }}
+      trend={<SparkLine label="Outstanding at the end of each month over the last 12 months" points={months.map((m) => ({ label: m.title, value: Number(m.outstanding), display: `${formatMoney(m.outstanding, currency)} outstanding` }))} />}
       href="/billing?tab=outstanding"
     />,
   ];
@@ -208,7 +216,7 @@ async function treatmentsTile({ today }: { today: DateString }) {
   return [
     <StatCard
       key="treatments"
-      label="Treatments performed"
+      label="Total treatments"
       value={formatNumber(total)}
       hint={
         <Lines>
@@ -216,10 +224,8 @@ async function treatmentsTile({ today }: { today: DateString }) {
           {`${before.treatments} by ${formatDate(previous.to, "short")}`}
         </Lines>
       }
-      trend={spark(
-        "Treatments per month over the last 12 months",
-        months.map((m) => ({ label: m.title, value: m.count, display: pluralize(m.count, "treatment") })),
-      )}
+      look={{ icon: Stethoscope, color: "green" }}
+      trend={<SparkLine label="Treatments per month over the last 12 months" points={months.map((m) => ({ label: m.title, value: m.count, display: pluralize(m.count, "treatment") }))} />}
       href="/reports?tab=patients"
     />,
   ];

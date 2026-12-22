@@ -1,4 +1,4 @@
-import { aliasedTable, and, asc, desc, eq, gte, inArray, isNull, lt, ne, sql, type SQL } from "drizzle-orm";
+import { aliasedTable, and, asc, count, desc, eq, gte, inArray, isNull, lt, ne, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { db, type Transaction } from "@/lib/db";
 import {
@@ -13,7 +13,7 @@ import {
   visits,
 } from "@/lib/db/schema";
 import { UserError } from "@/lib/action-result";
-import { formatClock, formatDate, minutesOfDay, rangeToUtc, toZoned, today as todayIn, weekday, WEEKDAYS, zonedToUtc } from "@/lib/dates";
+import { formatClock, formatDate, minutesOfDay, rangeToUtc, toZoned, today as todayIn, weekday, WEEKDAYS, zonedToUtc, type DateString } from "@/lib/dates";
 import { checkbox, optionalText, optionalUuid, requiredDate, requiredTime, uuid } from "@/lib/validation";
 import { ACTIVE_STATUSES, APPOINTMENT_SOURCES, OPEN_STATUSES, TRANSITIONS, type AppointmentFilter, type AppointmentStatus } from "@/lib/appointments";
 import { audit, type Actor } from "./audit";
@@ -324,13 +324,32 @@ export type AppointmentListFilters = {
 
 export const APPOINTMENTS_PAGE_SIZE = 50;
 
+function matchesFilter(filter: AppointmentFilter): SQL | undefined {
+  if (filter === "open") return inArray(appointments.status, OPEN_STATUSES);
+  if (filter !== "not_reminded") return eq(appointments.status, filter);
+  return and(
+    eq(appointments.status, "scheduled"),
+    sql`(select bool_or(r.status = 'failed') and not bool_or(r.status = 'sent') from ${appointmentReminders} r where r.appointment_id = ${appointments.id})`,
+  );
+}
+
+/** How many appointments the list shows for these days and this filter. */
+export async function countAppointments(from: DateString, to: DateString, filter: AppointmentFilter, timeZone: string): Promise<number> {
+  const { start, end } = rangeToUtc(from, to, timeZone);
+  const [row] = await db
+    .select({ count: count() })
+    .from(appointments)
+    .where(and(gte(appointments.startsAt, start), lt(appointments.startsAt, end), matchesFilter(filter)));
+  return row.count;
+}
+
 export async function listAppointments(filters: AppointmentListFilters, timeZone: string) {
   const { start, end } = rangeToUtc(filters.from, filters.to, timeZone);
   const conditions: (SQL | undefined)[] = [
     gte(appointments.startsAt, start),
     lt(appointments.startsAt, end),
     filters.dentistId ? eq(appointments.dentistId, filters.dentistId) : undefined,
-    filters.status === "open" ? inArray(appointments.status, OPEN_STATUSES) : filters.status ? eq(appointments.status, filters.status) : undefined,
+    filters.status ? matchesFilter(filters.status) : undefined,
     filters.q ? identifiesPatient(filters.q) : undefined,
   ];
   const where = and(...conditions);

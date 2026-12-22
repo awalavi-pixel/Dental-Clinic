@@ -1,6 +1,8 @@
 @import "tailwindcss";
 
 @custom-variant dark (&:where(.dark, .dark *));
+/* What a small laptop shows between the browser's bars: around 650 pixels. */
+@custom-variant short (@media (max-height: 760px));
 
 /* ---------------------------------------------------------------- tokens */
 :root {

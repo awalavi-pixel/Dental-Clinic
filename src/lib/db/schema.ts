@@ -1068,7 +1068,12 @@ export const communications = pgTable(
     createdAt: createdAt(),
     sentAt: timestamp("sent_at", { withTimezone: true }),
   },
-  (t) => [index("communications_patient_idx").on(t.patientId, t.createdAt)],
+  (t) => [
+    index("communications_patient_idx").on(t.patientId, t.createdAt),
+    index("communications_provider_message_idx")
+      .on(t.providerMessageId)
+      .where(sql`${t.providerMessageId} is not null`),
+  ],
 );
 
 export const notifications = pgTable(

@@ -39,7 +39,7 @@ describe("messages", () => {
   });
 
   it("names lead times", () => {
-    expect([2880, 1440, 240, 60, 45].map(formatLeadTime)).toEqual(["2 days", "1 day", "4 hours", "1 hour", "45 minutes"]);
+    expect([2880, 1440, 240, 90, 60, 45].map(formatLeadTime)).toEqual(["2 days", "1 day", "4 hours", "90 minutes", "1 hour", "45 minutes"]);
   });
 });
 

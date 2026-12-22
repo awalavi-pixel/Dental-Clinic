@@ -7,6 +7,7 @@ import { NoAccess } from "@/components/no-access";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { SelectParam } from "@/components/url-filters";
+import { actionable, rescheduleContext, type RescheduleContext } from "@/lib/appointments";
 import { layoutLanes } from "@/lib/calendar";
 import { appointmentStatusMeta } from "@/lib/labels";
 import {
@@ -26,6 +27,7 @@ import {
 } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import { filteredHref, readDate, readEnum, readUuid } from "@/lib/search-params";
+import { CalendarEvent } from "./calendar-event";
 
 export const metadata: Metadata = { title: "Calendar" };
 
@@ -46,9 +48,10 @@ export default async function CalendarPage({ searchParams }: PageProps<"/calenda
   if (!can(user, "appointments.view")) return <NoAccess what="the calendar" />;
   const [settings, sp, dentists] = await Promise.all([getSettings(), searchParams, listBookableDentists()]);
   const tz = settings.timezone;
-  const now = toZoned(new Date(), tz);
+  const now = new Date();
+  const today = toZoned(now, tz).date;
   const view: View = readEnum(sp, "view", VIEWS) ?? "week";
-  const anchor = readDate(sp, "date") ?? now.date;
+  const anchor = readDate(sp, "date") ?? today;
   const dentistId = readUuid(sp, "dentist");
 
   const [from, to] =
@@ -64,7 +67,6 @@ export default async function CalendarPage({ searchParams }: PageProps<"/calenda
       : view === "week"
         ? `${formatDate(from, "short")} – ${formatDate(to, "medium")}`
         : formatDate(anchor, "month");
-  const canBook = can(user, "appointments.manage");
 
   return (
     <div className="space-y-4">
@@ -92,7 +94,7 @@ export default async function CalendarPage({ searchParams }: PageProps<"/calenda
               </Link>
             </Button>
             <Button variant="outline" size="sm" asChild>
-              <Link href={href({ date: now.date })}>Today</Link>
+              <Link href={href({ date: today })}>Today</Link>
             </Button>
             <Button variant="outline" size="icon-sm" asChild>
               <Link href={href({ date: shift(1) })} aria-label="Next">
@@ -106,7 +108,7 @@ export default async function CalendarPage({ searchParams }: PageProps<"/calenda
               <List /> List
             </Link>
           </Button>
-          {canBook && (
+          {can(user, "appointments.manage") && (
             <Button variant="brand" size="sm" asChild>
               <Link href="/appointments/new">
                 <CalendarPlus /> Book
@@ -118,7 +120,7 @@ export default async function CalendarPage({ searchParams }: PageProps<"/calenda
 
       <Card className="overflow-hidden">
         {view === "month" ? (
-          <MonthGrid from={from} anchor={anchor} today={now.date} rows={rows} tz={tz} dayHref={(d) => href({ view: "day", date: d })} />
+          <MonthGrid from={from} anchor={anchor} today={today} rows={rows} tz={tz} dayHref={(d) => href({ view: "day", date: d })} />
         ) : (
           <TimeGrid
             columns={
@@ -132,7 +134,8 @@ export default async function CalendarPage({ searchParams }: PageProps<"/calenda
             closing={settings.closingTime}
             workingDays={settings.workingDays}
             now={now}
-            canBook={canBook}
+            reschedule={can(user, "appointments.manage") ? rescheduleContext(settings, dentists, now) : null}
+            canRecord={can(user, "clinical.write")}
             view={view}
             dayHref={(d) => href({ view: "day", date: d })}
           />
@@ -161,7 +164,8 @@ function TimeGrid({
   closing,
   workingDays,
   now,
-  canBook,
+  reschedule,
+  canRecord,
   view,
   dayHref,
 }: {
@@ -171,8 +175,10 @@ function TimeGrid({
   opening: string;
   closing: string;
   workingDays: number[];
-  now: { date: string; time: string };
-  canBook: boolean;
+  now: Date;
+  /** For people who manage appointments: they can book from an empty time and act on an appointment. */
+  reschedule: RescheduleContext | null;
+  canRecord: boolean;
   view: View;
   dayHref: (date: string) => string;
 }) {
@@ -181,14 +187,15 @@ function TimeGrid({
     const e = toZoned(r.endsAt, tz);
     const startMin = minutesOfDay(s.time);
     const endMin = e.date === s.date ? Math.max(minutesOfDay(e.time), startMin + 10) : 24 * 60;
-    return { row: r, date: s.date, start: startMin, end: endMin, startTime: s.time };
+    return { row: r, date: s.date, start: startMin, end: endMin, startTime: s.time, endTime: e.time };
   });
   const gridStart = Math.floor(Math.min(minutesOfDay(opening), ...events.map((e) => e.start)) / 60) * 60;
   const gridEnd = Math.ceil(Math.max(minutesOfDay(closing), ...events.map((e) => e.end)) / 60) * 60;
   const hours: number[] = [];
   for (let m = gridStart; m < gridEnd; m += 60) hours.push(m);
   const height = (gridEnd - gridStart) * PX_PER_MIN;
-  const nowMin = minutesOfDay(now.time);
+  const { date: today, time } = toZoned(now, tz);
+  const nowMin = minutesOfDay(time);
 
   return (
     <div className="overflow-x-auto">
@@ -196,7 +203,7 @@ function TimeGrid({
         <div className="sticky top-0 z-10 grid border-b border-border bg-card" style={{ gridTemplateColumns: `64px repeat(${columns.length}, minmax(0, 1fr))` }}>
           <div />
           {columns.map((c) => (
-            <div key={c.key} className={cn("border-l border-border px-3 py-2.5 text-[13px] font-medium", c.date === now.date && view === "week" && "text-brand")}>
+            <div key={c.key} className={cn("border-l border-border px-3 py-2.5 text-[13px] font-medium", c.date === today && view === "week" && "text-brand")}>
               {view === "week" ? (
                 <Link href={dayHref(c.date)} className="hover:text-brand">
                   {c.label}
@@ -231,11 +238,11 @@ function TimeGrid({
                 {/* outside opening hours */}
                 <div className="absolute inset-x-0 top-0 bg-muted/50" style={{ height: Math.max(0, open - gridStart) * PX_PER_MIN }} />
                 <div className="absolute inset-x-0 bottom-0 bg-muted/50" style={{ height: Math.max(0, gridEnd - close) * PX_PER_MIN }} />
-                {canBook &&
+                {reschedule &&
                   !closed &&
-                  c.date >= now.date &&
+                  c.date >= today &&
                   Array.from({ length: (close - open) / 30 }, (_, i) => open + i * 30)
-                    .filter((m) => c.date > now.date || m + 30 > nowMin)
+                    .filter((m) => c.date > today || m + 30 > nowMin)
                     .map((m) => (
                       <Link
                         key={m}
@@ -248,11 +255,15 @@ function TimeGrid({
                       </Link>
                     ))}
                 {colEvents.map((e) => (
-                  <Link
+                  <CalendarEvent
                     key={e.row.id}
-                    href={`/appointments/${e.row.id}`}
+                    row={e.row}
+                    starts={formatClock(e.startTime)}
+                    ends={formatClock(e.endTime)}
+                    actions={reschedule && { appointment: actionable(e.row, now, tz), reschedule }}
+                    canRecord={canRecord}
                     className={cn(
-                      "absolute overflow-hidden rounded-md border-l-[3px] px-1.5 py-1 text-[11px] leading-tight shadow-xs ring-1 ring-black/5 transition hover:z-20 hover:shadow-md",
+                      "absolute flex cursor-pointer flex-col items-stretch overflow-hidden rounded-md border-l-[3px] px-1.5 py-0.5 text-left text-[11px] leading-[1.2] shadow-xs ring-1 ring-black/5 transition hover:z-20 hover:shadow-md data-[state=open]:z-20 data-[state=open]:ring-2 data-[state=open]:ring-brand",
                       STATUS_STYLE[e.row.status],
                     )}
                     style={{
@@ -262,15 +273,9 @@ function TimeGrid({
                       width: `calc(${100 / e.lanes}% - 4px)`,
                       borderLeftColor: e.row.dentistColor ?? undefined,
                     }}
-                    title={`${formatClock(e.startTime)} ${e.row.patientName} · ${e.row.treatmentName ?? "Consultation"} · ${e.row.dentistName}`}
-                  >
-                    <span className="block truncate font-semibold">{e.row.patientName}</span>
-                    <span className="block truncate opacity-80">
-                      {formatClock(e.startTime)} · {e.row.treatmentName ?? "Consultation"}
-                    </span>
-                  </Link>
+                  />
                 ))}
-                {c.date === now.date && nowMin >= gridStart && nowMin <= gridEnd && (
+                {c.date === today && nowMin >= gridStart && nowMin <= gridEnd && (
                   <div className="pointer-events-none absolute inset-x-0 z-10 border-t-2 border-danger" style={{ top: (nowMin - gridStart) * PX_PER_MIN }}>
                     <span className="absolute -left-1 -top-[5px] size-2 rounded-full bg-danger" />
                   </div>

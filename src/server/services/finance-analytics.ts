@@ -2,7 +2,7 @@ import { and, desc, eq, gte, isNull, lt, lte, ne, sql, type SQL } from "drizzle-
 import { db, type DbOrTx } from "@/lib/db";
 import { expenses, invoiceItems, invoices, payments, staff, treatmentCategory, treatments } from "@/lib/db/schema";
 import type { PaymentMethod } from "@/lib/billing";
-import { rangeToUtc, type DateRange, type DateString } from "@/lib/dates";
+import { addDays, rangeToUtc, type DateRange, type DateString } from "@/lib/dates";
 import type { ExpenseCategory } from "@/lib/expenses";
 import { money } from "@/lib/money";
 import { splitRange, type Granularity, type Period } from "@/lib/reports";
@@ -104,6 +104,16 @@ export async function financeByPeriod(range: DateRange, granularity: Granularity
       expenses: spent,
       net: money(collected).minus(spent).toFixed(2),
     };
+  });
+}
+
+/** What patients owed at the end of each period, by today's records (see outstandingOn). */
+export async function outstandingByPeriod(range: DateRange, granularity: Granularity, timeZone: string): Promise<(Period & { outstanding: string })[]> {
+  const [before, periods] = await Promise.all([outstandingOn(addDays(range.from, -1), timeZone), financeByPeriod(range, granularity, timeZone)]);
+  let owed = money(before);
+  return periods.map(({ billed, collected, ...period }) => {
+    owed = owed.plus(billed).minus(collected);
+    return { ...period, outstanding: owed.toFixed(2) };
   });
 }
 

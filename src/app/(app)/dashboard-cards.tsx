@@ -16,7 +16,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Avatar } from "@/components/avatar";
 import { EmptyState } from "@/components/empty-state";
 import { RankedBars } from "@/components/charts/ranked-bars";
-import { HeroTooth } from "@/components/hero-tooth";
 import { canOpenPage } from "@/components/layout/nav-items";
 import { scheduleWindow } from "@/lib/appointments";
 import { auditHref } from "@/lib/audit";
@@ -25,26 +24,6 @@ import { appointmentStatusMeta, genderLabels, paymentMethodLabels, registrationS
 import { formatMoney, formatNumber, money } from "@/lib/money";
 import { QUICK_ACTIONS } from "@/lib/quick-actions";
 import { cn, pluralize } from "@/lib/utils";
-
-/* ------------------------------------------------------------------- hero */
-
-export function Hero({ greeting, date, summary, tagline }: { greeting: string; date: string; summary: string | null; tagline: string | null }) {
-  return (
-    <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#14283f] via-[#173459] to-[#1f4b7d] text-white shadow-card dark:border dark:border-border dark:from-[#0e1829] dark:via-[#0f1f37] dark:to-[#12294a]">
-      <div className="grid items-center gap-4 px-6 py-7 sm:px-8 lg:grid-cols-[minmax(0,1fr)_240px] lg:py-6">
-        <div className="min-w-0">
-          <p className="text-[13px] text-white/65">{formatDate(date, "long")}</p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-[28px]">
-            Welcome back, {greeting} <span aria-hidden>👋</span>
-          </h1>
-          {summary && <p className="mt-2 max-w-xl text-sm text-white/80">{summary}</p>}
-          {tagline && <p className="mt-4 text-xs font-medium uppercase tracking-[0.14em] text-sky-200/80">{tagline}</p>}
-        </div>
-        <HeroTooth className="hidden lg:block" />
-      </div>
-    </section>
-  );
-}
 
 /* --------------------------------------------------------- today's schedule */
 
@@ -213,30 +192,22 @@ export function NextPatientCard({ next, user, timeZone, currency, today }: { nex
 
 /* ------------------------------------------------------------ quick actions */
 
-export function QuickActionsCard({ user }: { user: CurrentUser }) {
+export function QuickActions({ user }: { user: CurrentUser }) {
   const actions = QUICK_ACTIONS.filter((a) => can(user, a.permission));
   if (!actions.length) return null;
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Quick actions</CardTitle>
-      </CardHeader>
-      <CardContent className="pt-3">
-        <ul className="space-y-1.5">
-          {actions.map((a) => (
-            <li key={a.href}>
-              <Link href={a.href} className="group flex items-center gap-3 rounded-lg border border-border px-3 py-2 text-[13px] font-medium transition-colors hover:border-brand/40 hover:bg-brand-soft">
-                <span className="grid size-7 shrink-0 place-items-center rounded-md bg-brand-soft text-brand">
-                  <a.icon className="size-4" />
-                </span>
-                <span className="min-w-0 flex-1 truncate">{a.label}</span>
-                <ArrowRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </CardContent>
-    </Card>
+    <ul aria-label="Quick actions" className="grid grid-cols-3 gap-3 sm:auto-cols-fr sm:grid-flow-col sm:grid-cols-none">
+      {actions.map((a) => (
+        <li key={a.href}>
+          <Link
+            href={a.href}
+            className="flex h-full flex-col items-center gap-2 rounded-xl border border-border bg-card px-2 py-3.5 text-center text-[13px] font-medium leading-snug shadow-card transition-colors hover:border-brand/40 hover:bg-brand-soft"
+          >
+            <a.icon className="size-5 text-brand" /> {a.label}
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }
 

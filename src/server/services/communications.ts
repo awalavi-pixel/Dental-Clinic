@@ -1,8 +1,9 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { communications, followUps, patients, staff } from "@/lib/db/schema";
+import { appointmentReminders, communications, followUps, patients, staff } from "@/lib/db/schema";
 import { UserError } from "@/lib/action-result";
+import type { DeliveryReport } from "../messaging";
 import { audit, type Actor } from "./audit";
 
 export const COMMUNICATION_PURPOSES = ["appointment_reminder", "follow_up", "payment_reminder", "general"] as const;
@@ -52,6 +53,27 @@ export async function logManualMessage(actor: Actor, input: ManualMessage): Prom
       summary: `Contacted ${patient.name} by ${input.channel.replace("_", " ")} (${input.purpose.replace("_", " ")})`,
     });
   });
+}
+
+/**
+ * Records what became of messages a provider took, with the reminders they were. Reports can come twice
+ * or out of order: a message that arrived stays delivered.
+ */
+export async function recordDeliveries(reports: DeliveryReport[]): Promise<void> {
+  for (const { messageId, status, error } of reports) {
+    await db.transaction(async (tx) => {
+      const [message] = await tx
+        .update(communications)
+        .set({ status, error })
+        .where(and(eq(communications.providerMessageId, messageId), inArray(communications.status, status === "delivered" ? ["sent", "failed"] : ["sent"])))
+        .returning({ id: communications.id });
+      if (!message) return;
+      await tx
+        .update(appointmentReminders)
+        .set({ status: status === "delivered" ? "sent" : "failed", lastError: error })
+        .where(eq(appointmentReminders.communicationId, message.id));
+    });
+  }
 }
 
 export async function listPatientCommunications(patientId: string) {

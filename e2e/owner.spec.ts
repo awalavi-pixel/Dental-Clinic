@@ -7,12 +7,13 @@ test.use({ storageState: signedInAs("owner") });
 test("a price the owner sets is what the front desk bills, and the log says who did what", async ({ page, browser }) => {
   const patient = someone("Shaista");
 
-  await test.step("the owner sets the price of a treatment", async () => {
+  await test.step("the owner sets the price of a treatment, and who does it", async () => {
     await page.goto("/settings");
     await page.getByRole("link", { name: /^Treatments & prices/ }).click();
     await page.getByRole("button", { name: "Edit Aligners" }).click();
     const form = page.getByRole("dialog");
     await field(form, "Standard price (PKR)").fill("185000");
+    await field(form, "Dentist").selectOption({ label: "Dr. Maryam Khan" });
     await form.getByRole("button", { name: "Save" }).click();
     await expect(page.getByRole("row", { name: /^Aligners/ })).toContainText("PKR 185,000");
   });
@@ -28,6 +29,9 @@ test("a price the owner sets is what the front desk bills, and the log says who 
     await expect(field(desk, "Price (PKR)")).toHaveValue("185000");
     await desk.getByRole("button", { name: "Create invoice" }).click();
     await expect(figure(desk, "Balance due")).toHaveText("PKR 185,000");
+    await desk.goto("/appointments/new");
+    await field(desk, "Treatment").selectOption({ label: "Aligners" });
+    await expect(field(desk, "Dentist").locator("option:checked")).toHaveText("Dr. Maryam Khan");
     await context.close();
   });
 

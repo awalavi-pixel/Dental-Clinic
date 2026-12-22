@@ -13,9 +13,11 @@ import { Avatar } from "@/components/avatar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/badge";
+import { actionable, rescheduleContext } from "@/lib/appointments";
 import { appointmentSourceLabels, appointmentStatusMeta, commStatusMeta, communicationPurposeLabels, reminderStatusMeta } from "@/lib/labels";
-import { formatClock, formatDate, formatDateTime, formatDuration, minutesOfDay, toZoned } from "@/lib/dates";
-import { fillTemplate, internationalNumber } from "@/lib/utils";
+import { formatClock, formatDate, formatDateTime, formatDuration, toZoned } from "@/lib/dates";
+import { formatLeadTime } from "@/lib/settings";
+import { fillTemplate, formatList, internationalNumber } from "@/lib/utils";
 import { readParam } from "@/lib/search-params";
 import { AppointmentActionBar } from "../appointment-actions";
 import { ReminderButtons } from "./reminder-panel";
@@ -36,7 +38,6 @@ export default async function AppointmentPage({ params, searchParams }: PageProp
   const start = toZoned(appt.startsAt, tz);
   const end = toZoned(appt.endsAt, tz);
   const now = new Date();
-  const nowZoned = toZoned(now, tz);
   const duration = Math.round((appt.endsAt.getTime() - appt.startsAt.getTime()) / 60_000);
   const upcoming = (appt.status === "scheduled" || appt.status === "confirmed") && appt.startsAt > now;
 
@@ -107,24 +108,7 @@ export default async function AppointmentPage({ params, searchParams }: PageProp
           </div>
           <div className="flex flex-col gap-2 lg:items-end">
             {canManage && !appt.patientDeletedAt && (
-              <AppointmentActionBar
-                appointment={{
-                  id: appt.id,
-                  status: appt.status,
-                  dentistId: appt.dentistId,
-                  date: start.date,
-                  time: start.time,
-                  durationMinutes: duration,
-                  started: appt.startsAt <= now,
-                  future: start.date > nowZoned.date,
-                }}
-                reschedule={{
-                  dentists,
-                  hours: { opening: settings.openingTime, closing: settings.closingTime, step: settings.slotMinutes },
-                  today: nowZoned.date,
-                  nowMinutes: minutesOfDay(nowZoned.time),
-                }}
-              />
+              <AppointmentActionBar appointment={actionable(appt, now, tz)} reschedule={rescheduleContext(settings, dentists, now)} />
             )}
             {(appt.status === "arrived" || appt.status === "in_treatment") && can(user, "clinical.write") && (
               <Button asChild size="sm" variant="secondary">
@@ -192,7 +176,7 @@ export default async function AppointmentPage({ params, searchParams }: PageProp
                 </CardTitle>
                 <CardDescription>
                   {settings.remindersEnabled
-                    ? `Automatic ${channel === "sms" ? "SMS" : "WhatsApp"} reminders: ${settings.reminderOffsetsMinutes.map((m) => (m >= 60 ? `${m / 60} h` : `${m} min`)).join(" and ")} before.`
+                    ? `Automatic ${channel === "sms" ? "SMS" : "WhatsApp"} reminders: ${formatList(settings.reminderOffsetsMinutes.map(formatLeadTime))} before.`
                     : "Automatic reminders are switched off in Settings."}
                   {settings.remindersEnabled && !providerReady && ` ${channel === "sms" ? "SMS" : "WhatsApp"} sending is not configured, so automatic reminders are skipped.`}
                 </CardDescription>
@@ -204,7 +188,7 @@ export default async function AppointmentPage({ params, searchParams }: PageProp
                   {appt.reminders.map((r) => (
                     <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 text-[13px]">
                       <span>
-                        {r.offsetMinutes >= 60 ? `${r.offsetMinutes / 60} h` : `${r.offsetMinutes} min`} before · {formatDateTime(r.scheduledFor, tz)}
+                        {formatLeadTime(r.offsetMinutes)} before · {formatDateTime(r.scheduledFor, tz)}
                       </span>
                       <span className="flex items-center gap-2">
                         {r.lastError && <span className="max-w-64 truncate text-xs text-muted-foreground" title={r.lastError}>{r.lastError}</span>}

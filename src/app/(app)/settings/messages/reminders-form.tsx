@@ -1,6 +1,6 @@
 "use client";
 import { Field, FormSection, useActionForm } from "@/components/form";
-import { Checkbox, Select } from "@/components/ui/input";
+import { Checkbox, Input, Select } from "@/components/ui/input";
 import { commChannelLabels } from "@/lib/labels";
 import { formatLeadTime, REMINDER_CHANNELS, REMINDER_OFFSETS, type ReminderChannel } from "@/lib/settings";
 import { updateRemindersAction } from "@/server/actions/settings";
@@ -12,6 +12,7 @@ type Defaults = { remindersEnabled: boolean; reminderChannel: ReminderChannel; r
 export function RemindersForm({ defaults, status }: { defaults: Defaults; status: MessagingStatus }) {
   const form = useActionForm(updateRemindersAction);
   const canSend = status.whatsapp || status.sms;
+  const other = defaults.reminderOffsetsMinutes.find((minutes) => !REMINDER_OFFSETS.includes(minutes));
   return (
     <SettingsForm form={form}>
       <FormSection title="Automatic reminders" description="Sent to the patient before every scheduled or confirmed appointment, without anyone pressing a button.">
@@ -52,6 +53,15 @@ export function RemindersForm({ defaults, status }: { defaults: Defaults; status
           error={form.error("reminderOffsetsMinutes")}
           className="sm:col-span-2"
         />
+        <Field
+          label="Another time, in hours before"
+          htmlFor="otherReminderHours"
+          error={form.error("otherReminderHours")}
+          hint="Such as 3, 1.5, or 72 for three days. Leave it empty if the times above are enough."
+          className="sm:col-span-2"
+        >
+          <Input id="otherReminderHours" name="otherReminderHours" inputMode="decimal" defaultValue={other === undefined ? "" : other / 60} className="w-32" />
+        </Field>
       </FormSection>
     </SettingsForm>
   );

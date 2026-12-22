@@ -24,7 +24,7 @@ import {
 } from "@/lib/settings";
 import { TOOTH_NOTATIONS } from "@/lib/teeth";
 import { formatList } from "@/lib/utils";
-import { checkbox, isPrintable, listOf, optionalEmail, optionalText, phone, requiredText, requiredTime, UNPRINTABLE } from "@/lib/validation";
+import { checkbox, isPrintable, listOf, optionalEmail, optionalHours, optionalText, phone, requiredText, requiredTime, UNPRINTABLE } from "@/lib/validation";
 import { messagingStatus } from "../messaging";
 import { audit, diff, type Actor } from "./audit";
 import { planReminders } from "./reminders";
@@ -112,7 +112,12 @@ export const remindersSchema = z
   .object({
     remindersEnabled: checkbox(),
     reminderChannel: z.enum(REMINDER_CHANNELS),
-    reminderOffsetsMinutes: listOf(z.coerce.number().refine((n) => REMINDER_OFFSETS.includes(n))).transform((offsets) => offsets.sort((a, b) => b - a)),
+    reminderOffsetsMinutes: listOf(z.coerce.number().refine((n) => REMINDER_OFFSETS.includes(n))),
+    otherReminderHours: optionalHours(0.5, 336),
+  })
+  .transform(({ otherReminderHours: other, reminderOffsetsMinutes: usual, ...values }) => {
+    const offsets = new Set(other === null ? usual : [...usual, other * 60]);
+    return { ...values, reminderOffsetsMinutes: [...offsets].sort((a, b) => b - a) };
   })
   .refine((v) => !v.remindersEnabled || v.reminderOffsetsMinutes.length > 0, { path: ["reminderOffsetsMinutes"], message: "Choose when reminders go out" });
 

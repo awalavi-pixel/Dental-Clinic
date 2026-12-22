@@ -72,6 +72,18 @@ export function refineLineDiscount(line: DiscountedLine, ctx: z.core.$Refinement
   }
 }
 
+/** Hours to the quarter, such as 1.5. */
+export const optionalHours = (min: number, max: number) =>
+  z.preprocess(
+    blankToNull,
+    z.coerce
+      .number({ message: "Enter a number of hours" })
+      .min(min, `At least ${min} hours`)
+      .max(max, `At most ${max} hours`)
+      .multipleOf(0.25, "Use whole, half or quarter hours, such as 1.5")
+      .nullable(),
+  );
+
 export const quantity = () => z.coerce.number().refine((n) => Number.isFinite(n) && n > 0, "Enter a quantity above zero");
 
 const stockNumber = (message: string) =>

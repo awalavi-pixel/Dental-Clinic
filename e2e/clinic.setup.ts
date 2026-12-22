@@ -17,7 +17,7 @@ setup("the owner sets up a new system", async ({ page }) => {
 
   await field(page, "Setup token").fill(SETUP_TOKEN);
   await page.getByRole("button", { name: "Create owner account" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Dr. Abdullah");
+  await expect(page.getByText("Welcome back, Dr. Abdullah")).toBeVisible();
   await page.context().storageState({ path: signedInAs("owner") });
 
   // Nobody can claim the clinic a second time.

@@ -1,10 +1,11 @@
 "use client";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { ChevronLeft, ChevronRight, LoaderCircle, Search, X } from "lucide-react";
 import { Button } from "./ui/button";
 import { Input, Select } from "./ui/input";
 import { addDays, type DateRange, type DateString } from "@/lib/dates";
+import { onNavigation } from "@/lib/navigation";
 import type { Granularity, RangePreset } from "@/lib/reports";
 import { cn } from "@/lib/utils";
 
@@ -26,12 +27,37 @@ function useUpdateParams() {
   return { params, update, pending };
 }
 
-/** Debounced search box bound to a query-string parameter (default `q`). */
+/** A search box kept in the URL (as `q` by default). It searches once the person pauses, unless they have chosen another page by then. */
 export function SearchParamInput({ name = "q", placeholder, className, autoFocus }: { name?: string; placeholder: string; className?: string; autoFocus?: boolean }) {
   const { params, update, pending } = useUpdateParams();
-  const [value, setValue] = useState(params.get(name) ?? "");
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
+  const inUrl = params.get(name) ?? "";
+  const [value, setValue] = useState(inUrl);
+  const [searched, setSearched] = useState(inUrl);
+  const [previousInUrl, setPreviousInUrl] = useState(inUrl);
+  if (inUrl !== previousInUrl) {
+    setPreviousInUrl(inUrl);
+    // Not what this box searched for: "Clear filters", or the Back button.
+    if (inUrl !== searched) {
+      setSearched(inUrl);
+      setValue(inUrl);
+    }
+  }
+  const search = (text: string) => {
+    setSearched(text);
+    update({ [name]: text });
+  };
+
+  const text = value.trim();
+  useEffect(() => {
+    if (text === searched) return;
+    const timer = setTimeout(() => search(text), 300);
+    const stopListening = onNavigation(() => clearTimeout(timer));
+    return () => {
+      clearTimeout(timer);
+      stopListening();
+    };
+  });
+
   return (
     <div className={cn("relative w-full sm:max-w-sm", className)}>
       <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -42,12 +68,7 @@ export function SearchParamInput({ name = "q", placeholder, className, autoFocus
         placeholder={placeholder}
         aria-label={placeholder}
         className="pl-9 pr-9 [&::-webkit-search-cancel-button]:hidden"
-        onChange={(e) => {
-          const v = e.target.value;
-          setValue(v);
-          clearTimeout(timer.current);
-          timer.current = setTimeout(() => update({ [name]: v.trim() || null }), 300);
-        }}
+        onChange={(e) => setValue(e.target.value)}
       />
       {pending ? (
         <LoaderCircle className="absolute right-3 top-1/2 size-4 -translate-y-1/2 animate-spin text-muted-foreground" />
@@ -58,7 +79,7 @@ export function SearchParamInput({ name = "q", placeholder, className, autoFocus
           className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:text-foreground"
           onClick={() => {
             setValue("");
-            update({ [name]: null });
+            search("");
           }}
         >
           <X className="size-3.5" />

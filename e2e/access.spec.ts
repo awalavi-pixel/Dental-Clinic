@@ -75,4 +75,6 @@ test("nothing of the clinic opens without signing in", async ({ request }) => {
     expect(response.headers().location, path).toContain("/login");
   }
   expect((await request.get("/api/cron/reminders")).status()).not.toBe(200);
+  expect((await request.post("/api/messages/whatsapp", { data: {} })).status()).toBe(403);
+  expect((await request.post("/api/messages/sms", { form: {} })).status()).toBe(403);
 });

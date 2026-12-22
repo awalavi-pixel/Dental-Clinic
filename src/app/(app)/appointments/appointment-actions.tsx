@@ -10,7 +10,7 @@ import { Alert } from "@/components/alert";
 import { ReasonDialogContent } from "@/components/reason-dialog";
 import { SlotPicker } from "@/components/slot-picker";
 import { serverAnswer } from "@/components/server-answer";
-import { TRANSITIONS, type AppointmentStatus } from "@/lib/appointments";
+import { TRANSITIONS, type ActionableAppointment, type AppointmentStatus, type RescheduleContext } from "@/lib/appointments";
 import { APPOINTMENT_DURATIONS } from "@/lib/labels";
 import { formatDuration } from "@/lib/dates";
 import { busySlots, changeAppointmentStatusAction, rescheduleAppointmentAction } from "@/server/actions/appointments";
@@ -26,20 +26,10 @@ const ACTION_META: Record<AppointmentStatus, { label: string; icon: LucideIcon }
   scheduled: { label: "Reinstate", icon: RotateCcw },
 };
 
-export type RescheduleContext = {
-  dentists: { id: string; fullName: string; accepting: boolean }[];
-  hours: { opening: string; closing: string; step: number };
-  today: string;
-  nowMinutes: number;
-};
-
-type Props = {
-  appointment: { id: string; status: AppointmentStatus; dentistId: string; date: string; time: string; durationMinutes: number; started: boolean; future: boolean };
-  reschedule: RescheduleContext;
-};
+type Props = { appointment: ActionableAppointment; reschedule: RescheduleContext };
 
 /** Which next steps make sense now (e.g. no check-in for a future day, no no-show before the start time). */
-function availableTransitions(a: Props["appointment"]): AppointmentStatus[] {
+function availableTransitions(a: ActionableAppointment): AppointmentStatus[] {
   return TRANSITIONS[a.status].filter((next) => {
     if ((next === "arrived" || next === "in_treatment" || next === "completed") && a.future) return false;
     if (next === "no_show" && !a.started) return false;
@@ -48,7 +38,7 @@ function availableTransitions(a: Props["appointment"]): AppointmentStatus[] {
   });
 }
 
-/** Full action bar for the appointment page. */
+/** Every step that makes sense now, as buttons. */
 export function AppointmentActionBar({ appointment, reschedule }: Props) {
   const [cancelOpen, setCancelOpen] = useState(false);
   const status = useAction(changeAppointmentStatusAction);
@@ -57,7 +47,7 @@ export function AppointmentActionBar({ appointment, reschedule }: Props) {
   const canReschedule = appointment.status === "scheduled" || appointment.status === "confirmed";
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2 empty:hidden">
       {primary.map((next, i) => {
         const { label, icon: Icon } = ACTION_META[next];
         return (
@@ -83,7 +73,7 @@ export function AppointmentActionBar({ appointment, reschedule }: Props) {
 }
 
 /** Compact menu for table rows. */
-export function AppointmentRowMenu({ appointment }: { appointment: Props["appointment"] }) {
+export function AppointmentRowMenu({ appointment }: { appointment: ActionableAppointment }) {
   const [cancelOpen, setCancelOpen] = useState(false);
   const status = useAction(changeAppointmentStatusAction);
   const transitions = availableTransitions(appointment);
@@ -137,7 +127,7 @@ function CancelDialog({ appointmentId, open, onOpenChange }: { appointmentId: st
   );
 }
 
-function RescheduleDialog({ appointment, context }: { appointment: Props["appointment"]; context: RescheduleContext }) {
+function RescheduleDialog({ appointment, context }: { appointment: ActionableAppointment; context: RescheduleContext }) {
   const [open, setOpen] = useState(false);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -154,7 +144,7 @@ function RescheduleDialog({ appointment, context }: { appointment: Props["appoin
 }
 
 // Rendered inside DialogContent, which unmounts on close: each opening starts from the appointment's current time, without old errors.
-function RescheduleForm({ appointment, context, onDone }: { appointment: Props["appointment"]; context: RescheduleContext; onDone: () => void }) {
+function RescheduleForm({ appointment, context, onDone }: { appointment: ActionableAppointment; context: RescheduleContext; onDone: () => void }) {
   const [dentistId, setDentistId] = useState(appointment.dentistId);
   const [date, setDate] = useState(appointment.date < context.today ? context.today : appointment.date);
   const [time, setTime] = useState(appointment.time);

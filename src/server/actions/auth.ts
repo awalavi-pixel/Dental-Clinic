@@ -11,6 +11,7 @@ import { hashPassword, passwordProblem, verifyPassword } from "@/lib/auth/passwo
 import { failure, handleActionError, success, UserError, validationFailure, type ActionResult } from "@/lib/action-result";
 import { ownPath } from "@/lib/search-params";
 import { formToObject, optionalText, requiredText } from "@/lib/validation";
+import { isSecret } from "../secrets";
 import { audit } from "../services/audit";
 import { createSession, deleteOtherSessions, deleteSession, deleteStaffSessions } from "../services/sessions";
 import { loadSettings } from "../services/settings";
@@ -83,7 +84,7 @@ export async function completeSetup(formData: FormData): Promise<ActionResult> {
   const parsed = setupSchema.safeParse(formToObject(formData));
   if (!parsed.success) return validationFailure(parsed.error);
   const input = parsed.data;
-  if (input.setupToken !== expected) return failure("The setup token is incorrect.", { setupToken: ["Incorrect token"] });
+  if (!isSecret(input.setupToken, expected)) return failure("The setup token is incorrect.", { setupToken: ["Incorrect token"] });
 
   try {
     const passwordHash = await hashPassword(input.password);

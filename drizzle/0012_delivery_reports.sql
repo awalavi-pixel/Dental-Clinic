@@ -1,0 +1,1 @@
+CREATE INDEX "communications_provider_message_idx" ON "communications" USING btree ("provider_message_id") WHERE "communications"."provider_message_id" is not null;
