@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { TriangleAlert, ExternalLink } from "lucide-react";
-import { Field, FormSection, SubmitButton, useActionForm } from "@/components/form";
+import { Field, Form, FormSection, SubmitButton, useActionForm } from "@/components/form";
 import { Checkbox, Input, Select, Textarea } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { PatientPicker, type PickedPatient } from "@/components/patient-picker";
@@ -97,7 +97,7 @@ export function PatientForm({
   const conditions = new Set(defaults.medical?.conditions ?? []);
 
   return (
-    <form
+    <Form
       ref={formRef}
       noValidate
       onSubmit={(e) => {
@@ -305,7 +305,7 @@ export function PatientForm({
           {mode === "create" ? "Register patient" : "Save changes"}
         </SubmitButton>
       </div>
-    </form>
+    </Form>
   );
 }
 

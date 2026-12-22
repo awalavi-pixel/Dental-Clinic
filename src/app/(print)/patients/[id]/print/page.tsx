@@ -28,6 +28,7 @@ import {
   treatmentRecordStatusMeta,
   visitStatusMeta,
 } from "@/lib/labels";
+import { fullAddress, logoUrl } from "@/lib/settings";
 import { formatSurfaces, formatTeeth, toothLabel, toothOrder, type ToothNotation } from "@/lib/teeth";
 import { cn } from "@/lib/utils";
 import { PrintToolbar } from "../../../print-toolbar";
@@ -86,11 +87,11 @@ export default async function PrintPatientPage({ params }: PageProps<"/patients/
         <article className="mx-auto w-[210mm] bg-white px-[12mm] py-[12mm] text-[12px] leading-relaxed shadow-lg print:w-auto print:p-0 print:shadow-none">
           <header className="flex items-start justify-between gap-6 border-b-2 border-[#14283F] pb-4">
             <div className="flex items-center gap-3">
-              <LogoMark className="size-11" />
+              <LogoMark src={logoUrl(settings)} className="h-11" />
               <div>
                 <p className="text-[17px] font-bold tracking-[0.04em] text-[#14283F]">{settings.name}</p>
-                <p className="text-[11px] text-slate-600">{[settings.address, settings.city].filter(Boolean).join(", ")}</p>
-                <p className="text-[11px] text-slate-600">{[settings.phone, settings.email].filter(Boolean).join(" · ")}</p>
+                <p className="text-[11px] text-slate-600">{fullAddress(settings)}</p>
+                <p className="text-[11px] text-slate-600">{[settings.phone, settings.email, settings.website].filter(Boolean).join(" · ")}</p>
               </div>
             </div>
             <div className="text-right">

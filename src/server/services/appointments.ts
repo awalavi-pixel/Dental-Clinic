@@ -13,12 +13,13 @@ import {
   visits,
 } from "@/lib/db/schema";
 import { UserError } from "@/lib/action-result";
-import { formatClock, formatDate, minutesOfDay, rangeToUtc, toZoned, today as todayIn, weekday, zonedToUtc } from "@/lib/dates";
+import { formatClock, formatDate, minutesOfDay, rangeToUtc, toZoned, today as todayIn, weekday, WEEKDAYS, zonedToUtc } from "@/lib/dates";
 import { checkbox, optionalText, optionalUuid, requiredDate, requiredTime, uuid } from "@/lib/validation";
 import { ACTIVE_STATUSES, APPOINTMENT_SOURCES, OPEN_STATUSES, TRANSITIONS, type AppointmentFilter, type AppointmentStatus } from "@/lib/appointments";
 import { audit, type Actor } from "./audit";
 import { patientTextCondition } from "./search";
 import { requireActivePatient } from "./patients";
+import { cancelReminders, planReminders } from "./reminders";
 import type { ClinicSettings } from "./settings";
 
 /* ------------------------------------------------------------- validation */
@@ -47,11 +48,9 @@ export type RescheduleInput = z.infer<typeof rescheduleSchema>;
 /** The chosen time is outside opening hours or on a closed day; staff may confirm to book anyway. */
 export class OutsideHoursError extends UserError {}
 
-const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-
 function assertWithinHours(settings: ClinicSettings, date: string, time: string, minutes: number) {
   const problems: string[] = [];
-  if (!settings.workingDays.includes(weekday(date))) problems.push(`the clinic is closed on ${WEEKDAY_NAMES[weekday(date)]}s`);
+  if (!settings.workingDays.includes(weekday(date))) problems.push(`the clinic is closed on ${WEEKDAYS[weekday(date)]}s`);
   const start = minutesOfDay(time);
   if (start < minutesOfDay(settings.openingTime) || start + minutes > minutesOfDay(settings.closingTime)) {
     problems.push(`it is outside opening hours (${formatClock(settings.openingTime)} – ${formatClock(settings.closingTime)})`);
@@ -73,48 +72,6 @@ async function activeDentist(tx: Transaction, dentistId: string) {
   if (!dentist) throw new UserError("Select an active dentist.");
   if (!dentist.accepting) throw new UserError(`${dentist.name} is not accepting appointments at the moment.`);
   return dentist;
-}
-
-/* -------------------------------------------------------------- reminders */
-
-/** (Re)creates the automatic reminders for an appointment from the clinic's reminder settings. */
-async function scheduleReminders(tx: Transaction, appointmentId: string, startsAt: Date, settings: ClinicSettings) {
-  await tx
-    .update(appointmentReminders)
-    .set({ status: "cancelled", processedAt: new Date() })
-    .where(and(eq(appointmentReminders.appointmentId, appointmentId), eq(appointmentReminders.status, "pending")));
-  if (!settings.remindersEnabled) return;
-  const now = Date.now();
-  const rows = settings.reminderOffsetsMinutes
-    .map((offset) => ({
-      appointmentId,
-      channel: settings.reminderChannel,
-      offsetMinutes: offset,
-      scheduledFor: new Date(startsAt.getTime() - offset * 60_000),
-    }))
-    .filter((r) => r.scheduledFor.getTime() > now);
-  if (!rows.length) return;
-  await tx
-    .insert(appointmentReminders)
-    .values(rows)
-    .onConflictDoUpdate({
-      target: [appointmentReminders.appointmentId, appointmentReminders.channel, appointmentReminders.offsetMinutes],
-      set: {
-        scheduledFor: sql`excluded.scheduled_for`,
-        status: "pending",
-        attempts: 0,
-        lastError: null,
-        communicationId: null,
-        processedAt: null,
-      },
-    });
-}
-
-async function cancelReminders(tx: Transaction, appointmentId: string) {
-  await tx
-    .update(appointmentReminders)
-    .set({ status: "cancelled", processedAt: new Date() })
-    .where(and(eq(appointmentReminders.appointmentId, appointmentId), eq(appointmentReminders.status, "pending")));
 }
 
 /* ------------------------------------------------------------------ writes */
@@ -150,7 +107,7 @@ export async function insertAppointment(
       createdById: actor.id,
     })
     .returning({ id: appointments.id });
-  await scheduleReminders(tx, created.id, startsAt, settings);
+  await planReminders(tx, settings, created.id);
   if (input.followUpId) {
     await tx
       .update(followUps)
@@ -180,7 +137,7 @@ export async function rescheduleAppointment(actor: Actor, id: string, input: Res
       .update(appointments)
       .set({ startsAt, endsAt, dentistId: input.dentistId, status: "scheduled", confirmedAt: null })
       .where(eq(appointments.id, id));
-    await scheduleReminders(tx, id, startsAt, settings);
+    await planReminders(tx, settings, id);
     const before = toZoned(appt.startsAt, settings.timezone);
     await audit(tx, actor, {
       action: "appointment.reschedule",
@@ -261,7 +218,7 @@ export async function applyAppointmentStatus(
     await tx.update(visits).set({ status: "completed", checkOutAt: now }).where(and(eq(visits.id, update.visitId!), eq(visits.status, "in_progress")));
   }
   if (next === "scheduled") {
-    await scheduleReminders(tx, id, appt.startsAt, settings);
+    await planReminders(tx, settings, id);
   } else if (next !== "confirmed") {
     await cancelReminders(tx, id);
   }

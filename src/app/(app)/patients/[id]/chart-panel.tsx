@@ -3,7 +3,7 @@ import { useState } from "react";
 import { History, MousePointerClick } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, Textarea } from "@/components/ui/input";
-import { Field, SubmitButton, useSubmit } from "@/components/form";
+import { Field, Form, SubmitButton, useSubmit } from "@/components/form";
 import { ChartLegend, DentalChart, Segmented, ToothGlyph } from "@/components/dental-chart";
 import { EmptyState } from "@/components/empty-state";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/table";
@@ -195,7 +195,7 @@ function ToothPanel({
       </div>
 
       {canEdit && (
-        <form
+        <Form
           className="space-y-3 border-b border-border px-5 py-4"
           onSubmit={(e) => {
             e.preventDefault();
@@ -242,7 +242,7 @@ function ToothPanel({
             Save to chart
           </SubmitButton>
           <p className="text-xs text-muted-foreground">The previous entry stays in the history; nothing is overwritten.</p>
-        </form>
+        </Form>
       )}
 
       <div className="px-5 py-4">

@@ -10,11 +10,14 @@
  *   audit logs can never be deleted (enforced by triggers).
  */
 import { sql } from "drizzle-orm";
+import type { AuditEntity } from "../audit";
 import type { UploadType } from "../files";
+import type { StaffAlert } from "../notifications";
 import {
   bigint,
   boolean,
   check,
+  customType,
   date,
   index,
   integer,
@@ -31,6 +34,7 @@ import {
 } from "drizzle-orm/pg-core";
 
 const money = (name: string) => numeric(name, { precision: 14, scale: 2 });
+const bytea = customType<{ data: Uint8Array }>({ dataType: () => "bytea" });
 const createdAt = () => timestamp("created_at", { withTimezone: true }).defaultNow().notNull();
 const updatedAt = () =>
   timestamp("updated_at", { withTimezone: true })
@@ -165,7 +169,8 @@ export const clinicSettings = pgTable(
     phone: text("phone").notNull(),
     email: text("email"),
     website: text("website"),
-    logoKey: text("logo_key"),
+    /** When the clinic's own logo (clinic_logo) was last changed; null while the built-in tooth mark is used. */
+    logoUpdatedAt: timestamp("logo_updated_at", { withTimezone: true }),
     facilities: text("facilities").array().notNull().default(sql`'{}'::text[]`),
     timezone: text("timezone").notNull().default("Asia/Karachi"),
     currency: text("currency").notNull().default("PKR"),
@@ -197,14 +202,32 @@ export const clinicSettings = pgTable(
     remindersEnabled: boolean("reminders_enabled").notNull().default(false),
     reminderChannel: commChannel("reminder_channel").notNull().default("whatsapp"),
     reminderOffsetsMinutes: integer("reminder_offsets_minutes").array().notNull().default(sql`'{1440,120}'::integer[]`),
+    /** Which notifications staff receive (src/lib/notifications.ts). */
+    staffAlerts: notificationType("staff_alerts")
+      .array()
+      .$type<StaffAlert[]>()
+      .notNull()
+      .default(sql`'{follow_up,appointment,payment,low_stock,expiry}'::notification_type[]`),
     sessionIdleMinutes: integer("session_idle_minutes").notNull().default(60),
     sessionMaxHours: integer("session_max_hours").notNull().default(12),
     inactivePatientMonths: integer("inactive_patient_months").notNull().default(12),
     rolePermissions: jsonb("role_permissions").$type<Record<string, string[]>>().notNull().default({}),
+    /** When the scheduler last called /api/cron/reminders; null until it does for the first time. */
+    schedulerRanAt: timestamp("scheduler_ran_at", { withTimezone: true }),
     updatedAt: updatedAt(),
     updatedById: uuid("updated_by_id"),
   },
   (t) => [check("clinic_settings_singleton", sql`${t.id} = 1`)],
+);
+
+/** The clinic's logo as a small PNG. It is kept in the database, so the sign-in page and invoices never depend on file storage. */
+export const clinicLogo = pgTable(
+  "clinic_logo",
+  {
+    id: integer("id").primaryKey().default(1),
+    image: bytea("image").notNull(),
+  },
+  (t) => [check("clinic_logo_singleton", sql`${t.id} = 1`)],
 );
 
 /* ------------------------------------------------------------ staff/auth */
@@ -1076,7 +1099,7 @@ export const auditLogs = pgTable(
     staffId: uuid("staff_id").references(() => staff.id, { onDelete: "set null" }),
     staffName: text("staff_name"),
     action: text("action").notNull(),
-    entityType: text("entity_type").notNull(),
+    entityType: text("entity_type").$type<AuditEntity>().notNull(),
     entityId: text("entity_id"),
     patientId: uuid("patient_id"),
     summary: text("summary").notNull(),

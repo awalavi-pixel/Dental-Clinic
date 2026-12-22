@@ -4,7 +4,8 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 import { CalendarDays, History, Pencil } from "lucide-react";
 import { can, getSettings, requireUser } from "@/server/auth";
-import { countUpcomingAppointments, getStaffMember, listStaffActivity } from "@/server/services/staff";
+import { listStaffActivity } from "@/server/services/audit";
+import { countUpcomingAppointments, getStaffMember } from "@/server/services/staff";
 import { db } from "@/lib/db";
 import { NoAccess } from "@/components/no-access";
 import { Alert } from "@/components/alert";
@@ -42,7 +43,7 @@ export default async function StaffProfilePage({ params }: PageProps<"/staff/[id
   // Owner accounts are managed by an owner only.
   const canEdit = manage && (member.role !== "owner" || user.role === "owner");
   const [activity, upcoming] = await Promise.all([
-    can(user, "audit.view") ? listStaffActivity(id, 30) : null,
+    can(user, "audit.view") ? listStaffActivity(id, user.permissions, 30) : null,
     member.isDentist && can(user, "appointments.view") ? countUpcomingAppointments(db, id) : null,
   ]);
   const tz = settings.timezone;
@@ -140,6 +141,9 @@ export default async function StaffProfilePage({ params }: PageProps<"/staff/[id
                   <CardTitle>Recent activity</CardTitle>
                   <CardDescription>What {self ? "you" : member.fullName} opened or changed, newest first.</CardDescription>
                 </div>
+                <Link href={`/settings/audit?staff=${id}`} className="shrink-0 text-[13px] font-medium text-brand hover:underline">
+                  Audit log
+                </Link>
               </CardHeader>
               {activity.length === 0 ? (
                 <EmptyState icon={History} title="No activity yet" description="Sign-ins, records opened and changes made appear here." />

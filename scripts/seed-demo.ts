@@ -832,7 +832,7 @@ async function main() {
       return `${p.fullName} (${patientCodes.get(patientId)})`;
     };
     const by = (id: string | null | undefined): Actor => [owner, maryam, hina, kamran, usman].find((s) => s.id === id)!;
-    const entry = (when: Date, actor: Actor, action: string, entityType: string, entityId: string, patientId: string | null, summary: string): AuditRow => ({ at: when, staffId: actor.id, staffName: actor.name, action, entityType, entityId, patientId, summary });
+    const entry = (when: Date, actor: Actor, action: string, entityType: AuditRow["entityType"], entityId: string, patientId: string | null, summary: string): AuditRow => ({ at: when, staffId: actor.id, staffName: actor.name, action, entityType, entityId, patientId, summary });
     const log: AuditRow[] = [
       ...patients.map((p) => entry(registeredAt(p), hina, "patient.create", "patient", p.id, p.id, `Registered patient ${label(p.id)}`)),
       ...appointments.map((a) => {

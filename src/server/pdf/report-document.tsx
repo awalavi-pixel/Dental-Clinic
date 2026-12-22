@@ -3,7 +3,7 @@ import { Document, StyleSheet, Text, View } from "@react-pdf/renderer";
 import { formatDateTime } from "@/lib/dates";
 import { formatCell, formatRow, isNumericColumn, type ColumnKind, type ReportTable } from "@/lib/reports";
 import type { ExportedReport } from "../services/reports";
-import type { ClinicSettings } from "../services/settings";
+import type { DocumentSettings } from "../services/settings";
 import { base, DocumentPage, LINE, Letterhead, MUTED, NAVY } from "./common";
 
 /** A printable report: the clinic's letterhead, then every table of the report (A4). */
@@ -20,7 +20,7 @@ const s = StyleSheet.create({
   empty: { fontSize: 8.5, color: MUTED, paddingVertical: 5, paddingHorizontal: 6 },
 });
 
-const WIDTHS: Record<ColumnKind, number> = { text: 100, money: 66, count: 52, decimal: 52, percent: 44 };
+const WIDTHS: Record<ColumnKind, number> = { text: 100, money: 66, count: 52, decimal: 52, percent: 44, quantity: 52, date: 60, datetime: 90 };
 
 /** The PDF's standard fonts have no minus sign, so negative amounts use a hyphen. */
 const printable = (text: string) => text.replace(/−/g, "-");
@@ -61,7 +61,7 @@ function TableSection({ table, currency }: { table: ReportTable; currency: strin
   );
 }
 
-export function ReportDocument({ report, settings, preparedBy, preparedAt }: { report: ExportedReport; settings: ClinicSettings; preparedBy: string; preparedAt: Date }) {
+export function ReportDocument({ report, settings, preparedBy, preparedAt }: { report: ExportedReport; settings: DocumentSettings; preparedBy: string; preparedAt: Date }) {
   return (
     <Document title={`${report.title}, ${report.period} - ${settings.name}`} author={settings.name} creator={settings.name} producer={settings.name}>
       <DocumentPage size="A4" footer={`${settings.name} - ${report.title}, ${report.period}`}>

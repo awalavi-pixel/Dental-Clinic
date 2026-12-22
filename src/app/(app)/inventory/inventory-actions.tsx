@@ -4,7 +4,7 @@ import { Minus, Pencil, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Field, SubmitButton, useAction, useActionForm } from "@/components/form";
+import { Field, Form, SubmitButton, useAction, useActionForm } from "@/components/form";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { createItemAction, recordMovementAction, saveSupplierAction, setItemActiveAction, setSupplierActiveAction, updateItemAction } from "@/server/actions/inventory";
 import type { InventoryItem, SupplierRow } from "@/server/services/inventory";
@@ -50,7 +50,7 @@ function ItemForm({ item, suppliers, categories, currency, onDone }: ItemProps &
   const categoryOptions = [...new Set([...categories, ...SUGGESTED_CATEGORIES])];
 
   return (
-    <form onSubmit={form.onSubmit} className="flex min-h-0 flex-1 flex-col">
+    <Form onSubmit={form.onSubmit} className="flex min-h-0 flex-1 flex-col">
       <DialogHeader>
         <DialogTitle>{item ? `Edit ${item.name}` : "New inventory item"}</DialogTitle>
         <DialogDescription>{item ? "Stock levels change through stock movements, which keep the history." : "A supply the clinic keeps in stock."}</DialogDescription>
@@ -117,7 +117,7 @@ function ItemForm({ item, suppliers, categories, currency, onDone }: ItemProps &
           {item ? "Save changes" : "Add item"}
         </SubmitButton>
       </DialogFooter>
-    </form>
+    </Form>
   );
 }
 
@@ -164,7 +164,7 @@ function StockForm({ item, direction, suppliers, currency, label, onDone }: Stoc
   const correction = isCorrection(type);
 
   return (
-    <form onSubmit={form.onSubmit} className="flex min-h-0 flex-1 flex-col">
+    <Form onSubmit={form.onSubmit} className="flex min-h-0 flex-1 flex-col">
       <DialogHeader>
         <DialogTitle>
           {label}: {item.name}
@@ -237,7 +237,7 @@ function StockForm({ item, direction, suppliers, currency, label, onDone }: Stoc
           {label}
         </SubmitButton>
       </DialogFooter>
-    </form>
+    </Form>
   );
 }
 
@@ -290,7 +290,7 @@ export function SupplierEditor({ supplier }: { supplier?: SupplierRow }) {
 function SupplierForm({ supplier, onDone }: { supplier?: SupplierRow; onDone: () => void }) {
   const form = useActionForm(saveSupplierAction.bind(null, supplier?.id ?? null), { onSuccess: onDone });
   return (
-    <form onSubmit={form.onSubmit} className="flex min-h-0 flex-1 flex-col">
+    <Form onSubmit={form.onSubmit} className="flex min-h-0 flex-1 flex-col">
       <DialogHeader>
         <DialogTitle>{supplier ? `Edit ${supplier.name}` : "New supplier"}</DialogTitle>
       </DialogHeader>
@@ -322,7 +322,7 @@ function SupplierForm({ supplier, onDone }: { supplier?: SupplierRow; onDone: ()
           {supplier ? "Save changes" : "Add supplier"}
         </SubmitButton>
       </DialogFooter>
-    </form>
+    </Form>
   );
 }
 

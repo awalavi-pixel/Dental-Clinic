@@ -1,5 +1,5 @@
 "use client";
-import { Field, SubmitButton, useActionForm } from "@/components/form";
+import { Field, Form, SubmitButton, useActionForm } from "@/components/form";
 import { Input } from "@/components/ui/input";
 import { completeSetup } from "@/server/actions/auth";
 import { PASSWORD_MIN_LENGTH } from "@/lib/auth/password-policy";
@@ -7,7 +7,7 @@ import { PASSWORD_MIN_LENGTH } from "@/lib/auth/password-policy";
 export function SetupForm() {
   const form = useActionForm(completeSetup);
   return (
-    <form onSubmit={form.onSubmit} className="mt-6 space-y-4" noValidate>
+    <Form onSubmit={form.onSubmit} className="mt-6 space-y-4" noValidate>
       <Field label="Setup token" htmlFor="setupToken" error={form.error("setupToken")} hint="The SETUP_TOKEN value from the server environment.">
         <Input id="setupToken" name="setupToken" type="password" autoComplete="off" required />
       </Field>
@@ -37,6 +37,6 @@ export function SetupForm() {
       <SubmitButton pending={form.pending} size="lg" className="w-full">
         Create owner account
       </SubmitButton>
-    </form>
+    </Form>
   );
 }

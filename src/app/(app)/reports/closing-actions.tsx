@@ -4,7 +4,7 @@ import { LockKeyhole, LockKeyholeOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Field, SubmitButton, useActionForm } from "@/components/form";
+import { Field, Form, SubmitButton, useActionForm } from "@/components/form";
 import { ReasonDialog } from "@/components/reason-dialog";
 import { closeDayAction, reopenDayAction } from "@/server/actions/closing";
 import { formatDate, type DateString } from "@/lib/dates";
@@ -60,7 +60,7 @@ function CloseDayForm({ day, received, paidOut, lastOpening, currency, onDone }:
   const matches = difference?.isZero();
 
   return (
-    <form onSubmit={form.onSubmit} className="flex min-h-0 flex-1 flex-col">
+    <Form onSubmit={form.onSubmit} className="flex min-h-0 flex-1 flex-col">
       <DialogHeader>
         <DialogTitle>Close {formatDate(day)}</DialogTitle>
         <DialogDescription>Count the cash in the drawer and compare it with what the day&apos;s records say should be there.</DialogDescription>
@@ -101,7 +101,7 @@ function CloseDayForm({ day, received, paidOut, lastOpening, currency, onDone }:
           Close the day
         </SubmitButton>
       </DialogFooter>
-    </form>
+    </Form>
   );
 }
 

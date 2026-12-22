@@ -1,11 +1,12 @@
 import { TZDate } from "@date-fns/tz";
+import { formatList } from "./utils";
 
 /**
  * Date handling rules
  * - Calendar dates (registration date, visit date, due date…) are plain "YYYY-MM-DD" strings, exactly as
  *   stored in Postgres `date` columns. Arithmetic on them is done in UTC so it can never shift a day.
  * - Instants (appointment start, payment time…) are UTC `timestamptz` values, shown and entered in the
- *   clinic's time zone (Settings → Clinic), not the browser's, so every workstation agrees on "today".
+ *   clinic's time zone (clinic_settings.timezone), not the browser's, so every workstation agrees on "today".
  */
 
 export type DateString = string; // YYYY-MM-DD
@@ -120,6 +121,27 @@ export function endOfYear(date: DateString): DateString {
 export function startOfWeek(date: DateString): DateString {
   const dow = weekday(date);
   return addDays(date, -((dow + 6) % 7));
+}
+
+/** Names by weekday number, as weekday() returns it and clinic_settings.working_days stores it. */
+export const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
+
+/** Weekday numbers from Monday, the first day of the working week. */
+export const WEEK_FROM_MONDAY = [1, 2, 3, 4, 5, 6, 0];
+
+/** Working days in words: "Every day", "Monday to Saturday", "Monday to Thursday, Saturday and Sunday". */
+export function formatWorkingDays(days: readonly number[]): string {
+  if (days.length === 7) return "Every day";
+  const runs: number[][] = [];
+  for (const day of WEEK_FROM_MONDAY) {
+    if (!days.includes(day)) continue;
+    const run = runs.at(-1);
+    if (run && WEEK_FROM_MONDAY.indexOf(run[run.length - 1]) === WEEK_FROM_MONDAY.indexOf(day) - 1) run.push(day);
+    else runs.push([day]);
+  }
+  // Three days or more in a row are a range; shorter runs are listed by name.
+  const parts = runs.flatMap((run) => (run.length > 2 ? [`${WEEKDAYS[run[0]]} to ${WEEKDAYS[run[run.length - 1]]}`] : run.map((day) => WEEKDAYS[day])));
+  return formatList(parts);
 }
 
 /** 0 = Sunday … 6 = Saturday. */

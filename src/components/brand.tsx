@@ -12,9 +12,14 @@ export function ToothIcon({ className, strokeWidth = 1.75 }: { className?: strin
   );
 }
 
-export function LogoMark({ className }: { className?: string }) {
+/** The clinic's logo, or the tooth mark until it uploads one. Logos sit on white, so dark lettering stays readable on the dark theme. */
+export function LogoMark({ src, className }: { src: string | null; className?: string }) {
+  if (src) {
+    // eslint-disable-next-line @next/next/no-img-element -- already sized on upload and cached for good
+    return <img src={src} alt="" className={cn("h-10 w-auto max-w-24 rounded-lg bg-white object-contain p-1", className)} />;
+  }
   return (
-    <svg viewBox="0 0 24 24" fill="none" className={cn("size-9", className)} aria-hidden>
+    <svg viewBox="0 0 24 24" fill="none" className={cn("size-10", className)} aria-hidden>
       <defs>
         <linearGradient id="logo-stroke" x1="3" y1="3" x2="21" y2="22" gradientUnits="userSpaceOnUse">
           <stop stopColor="#7cc0ff" />
@@ -27,19 +32,15 @@ export function LogoMark({ className }: { className?: string }) {
   );
 }
 
-export function Logo({ name, compact = false }: { name: string; compact?: boolean }) {
+export function Logo({ name, src }: { name: string; src: string | null }) {
   const [first, ...rest] = name.split(" ");
   return (
     <div className="flex items-center gap-2.5">
-      <LogoMark className="size-10 shrink-0" />
-      {!compact && (
-        <div className="min-w-0 leading-none">
-          <div className="truncate text-[17px] font-bold tracking-[0.04em] text-foreground">{first}</div>
-          <div className="mt-1 truncate text-[10.5px] font-medium uppercase tracking-[0.22em] text-muted-foreground">
-            {rest.join(" ") || "Dental Care"}
-          </div>
-        </div>
-      )}
+      <LogoMark src={src} className="shrink-0" />
+      <div className="min-w-0 leading-none">
+        <div className="truncate text-[17px] font-bold tracking-[0.04em] text-foreground">{first}</div>
+        {rest.length > 0 && <div className="mt-1 truncate text-[10.5px] font-medium uppercase tracking-[0.22em] text-muted-foreground">{rest.join(" ")}</div>}
+      </div>
     </div>
   );
 }

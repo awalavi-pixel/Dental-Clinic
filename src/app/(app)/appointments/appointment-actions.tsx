@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Checkbox, Input, Select } from "@/components/ui/input";
-import { Field, SubmitButton, useAction, useActionForm } from "@/components/form";
+import { Field, Form, SubmitButton, useAction, useActionForm } from "@/components/form";
 import { Alert } from "@/components/alert";
 import { ReasonDialogContent } from "@/components/reason-dialog";
 import { SlotPicker } from "@/components/slot-picker";
@@ -178,7 +178,7 @@ function RescheduleForm({ appointment, context, onDone }: { appointment: Props["
   const durations = APPOINTMENT_DURATIONS.includes(duration) ? APPOINTMENT_DURATIONS : [...APPOINTMENT_DURATIONS, duration].sort((a, b) => a - b);
 
   return (
-    <form onSubmit={form.onSubmit}>
+    <Form onSubmit={form.onSubmit}>
       <DialogHeader>
         <DialogTitle>Reschedule appointment</DialogTitle>
         <DialogDescription>Reminders are rescheduled automatically. A confirmed appointment returns to “scheduled”.</DialogDescription>
@@ -254,6 +254,6 @@ function RescheduleForm({ appointment, context, onDone }: { appointment: Props["
           Save new time
         </SubmitButton>
       </DialogFooter>
-    </form>
+    </Form>
   );
 }

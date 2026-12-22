@@ -13,6 +13,9 @@ const PREVIEW_SIZE = 640;
 /** Side of the square profile photo, in pixels. */
 const PROFILE_PHOTO_SIZE = 320;
 
+/** Longest side of the clinic's logo, in pixels: sharp on a printed letterhead. */
+const LOGO_SIZE = 512;
+
 async function render(make: () => Promise<Buffer>): Promise<Uint8Array> {
   try {
     return new Uint8Array(await make());
@@ -39,5 +42,12 @@ export function profilePhoto(image: Uint8Array): Promise<Uint8Array> {
       .resize({ width: PROFILE_PHOTO_SIZE, height: PROFILE_PHOTO_SIZE, fit: "cover", position: "attention" })
       .webp({ quality: 80 })
       .toBuffer(),
+  );
+}
+
+/** The clinic's logo as a PNG: the one format that keeps transparency and that PDF documents can embed. */
+export function logoImage(image: Uint8Array): Promise<Uint8Array> {
+  return render(() =>
+    sharp(image, { autoOrient: true }).resize({ width: LOGO_SIZE, height: LOGO_SIZE, fit: "inside", withoutEnlargement: true }).png().toBuffer(),
   );
 }

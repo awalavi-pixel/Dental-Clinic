@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input, Select, Textarea } from "@/components/ui/input";
-import { Field, SubmitButton, useSubmit } from "@/components/form";
+import { Field, Form, SubmitButton, useSubmit } from "@/components/form";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/table";
 import { collectPaymentAction } from "@/server/actions/billing";
 import type { OpenInvoice } from "@/server/services/billing-reads";
@@ -71,7 +71,7 @@ export function PaymentForm({ patientId, invoices, initialInvoiceId, methods, cu
   };
 
   return (
-    <form
+    <Form
       className="space-y-6"
       onSubmit={(e) => {
         e.preventDefault();
@@ -200,6 +200,6 @@ export function PaymentForm({ patientId, invoices, initialInvoiceId, methods, cu
         </SubmitButton>
         {receipts > 1 && <p className="text-xs text-muted-foreground">{pluralize(receipts, "receipt")} will be issued, one per invoice.</p>}
       </div>
-    </form>
+    </Form>
   );
 }

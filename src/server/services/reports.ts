@@ -1,4 +1,4 @@
-import { addMonths, eachDay, formatDate, formatDateTime, formatRange, today as todayIn, weekday, type DateRange, type DateString } from "@/lib/dates";
+import { addMonths, eachDay, formatDate, formatDateTime, formatRange, today as todayIn, weekday, WEEKDAYS, type DateRange, type DateString } from "@/lib/dates";
 import { expenseCategoryLabels, paymentMethodLabels, registrationSourceLabels } from "@/lib/labels";
 import { formatMoney, money, sum } from "@/lib/money";
 import { previousRange, summaryTable, type Granularity, type Measure, type ReportCell, type ReportKey, type ReportTable } from "@/lib/reports";
@@ -305,8 +305,6 @@ export async function patientsReport(range: DateRange, granularity: Granularity,
 }
 
 /* -------------------------------------------------------------- operations */
-
-const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 /** Appointments kept per working day up to today; closed days and days still to come would dilute the average. */
 async function perWorkingDay({ from, to }: DateRange, settings: ClinicSettings, today: DateString): Promise<string | null> {

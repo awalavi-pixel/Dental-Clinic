@@ -1,0 +1,1 @@
+ALTER TABLE "clinic_settings" ADD COLUMN "scheduler_ran_at" timestamp with time zone;

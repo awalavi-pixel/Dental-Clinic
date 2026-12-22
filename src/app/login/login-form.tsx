@@ -1,12 +1,12 @@
 "use client";
-import { Field, SubmitButton, useActionForm } from "@/components/form";
+import { Field, Form, SubmitButton, useActionForm } from "@/components/form";
 import { Input } from "@/components/ui/input";
 import { signIn } from "@/server/actions/auth";
 
 export function LoginForm({ next }: { next?: string }) {
   const form = useActionForm(signIn);
   return (
-    <form onSubmit={form.onSubmit} className="mt-8 space-y-4" noValidate>
+    <Form onSubmit={form.onSubmit} className="mt-8 space-y-4" noValidate>
       <input type="hidden" name="next" value={next ?? ""} />
       <Field label="Email" htmlFor="email" error={form.error("email")}>
         <Input id="email" name="email" type="email" autoComplete="username" autoFocus required className="h-10" />
@@ -22,6 +22,6 @@ export function LoginForm({ next }: { next?: string }) {
       <SubmitButton pending={form.pending} size="lg" className="w-full">
         Sign in
       </SubmitButton>
-    </form>
+    </Form>
   );
 }

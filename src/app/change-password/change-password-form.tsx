@@ -1,5 +1,5 @@
 "use client";
-import { Field, SubmitButton, useActionForm } from "@/components/form";
+import { Field, Form, SubmitButton, useActionForm } from "@/components/form";
 import { Input } from "@/components/ui/input";
 import { changePassword } from "@/server/actions/auth";
 import { PASSWORD_MIN_LENGTH } from "@/lib/auth/password-policy";
@@ -7,7 +7,7 @@ import { PASSWORD_MIN_LENGTH } from "@/lib/auth/password-policy";
 export function ChangePasswordForm() {
   const form = useActionForm(changePassword);
   return (
-    <form onSubmit={form.onSubmit} className="mt-6 space-y-4" noValidate>
+    <Form onSubmit={form.onSubmit} className="mt-6 space-y-4" noValidate>
       <Field label="Current password" htmlFor="current" error={form.error("current")}>
         <Input id="current" name="current" type="password" autoComplete="current-password" required />
       </Field>
@@ -20,6 +20,6 @@ export function ChangePasswordForm() {
       <SubmitButton pending={form.pending} size="lg" className="w-full">
         Update password
       </SubmitButton>
-    </form>
+    </Form>
   );
 }

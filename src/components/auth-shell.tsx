@@ -2,6 +2,7 @@ import { Clock, MapPin, Phone } from "lucide-react";
 import { HeroTooth } from "./hero-tooth";
 import { Logo } from "./brand";
 import { formatClock } from "@/lib/dates";
+import { fullAddress, logoUrl } from "@/lib/settings";
 import type { ClinicSettings } from "@/server/services/settings";
 
 /** Two-column frame for the sign-in and setup screens. */
@@ -14,7 +15,7 @@ export function AuthShell({ settings, children }: { settings: ClinicSettings; ch
         <div className="pointer-events-none absolute -right-32 top-0 h-full w-[60%] rotate-12 bg-[linear-gradient(90deg,transparent,rgba(96,165,250,0.07),transparent)]" />
         <div className="relative px-12 pt-10">
           <div className="dark">
-            <Logo name={settings.name} />
+            <Logo name={settings.name} src={logoUrl(settings)} />
           </div>
         </div>
         <div className="relative mx-auto mt-6 w-full max-w-[460px] px-10">
@@ -25,10 +26,18 @@ export function AuthShell({ settings, children }: { settings: ClinicSettings; ch
             {first} <span className="text-[#4b8ef7]">{rest.join(" ")}</span>
           </h1>
           {settings.tagline && <p className="mt-2 text-lg text-white/70">{settings.tagline}</p>}
+          {settings.facilities.length > 0 && (
+            <ul className="mt-5 flex flex-wrap gap-2" aria-label="Facilities">
+              {settings.facilities.map((facility) => (
+                <li key={facility} className="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs text-white/75">
+                  {facility}
+                </li>
+              ))}
+            </ul>
+          )}
           <div className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-[13px] text-white/70">
             <span className="inline-flex items-center gap-2">
-              <MapPin className="size-4" /> {settings.address}
-              {settings.city ? `, ${settings.city}` : ""}
+              <MapPin className="size-4 shrink-0" /> {fullAddress(settings)}
             </span>
             <span className="inline-flex items-center gap-2">
               <Phone className="size-4" /> {settings.phone}
@@ -42,7 +51,7 @@ export function AuthShell({ settings, children }: { settings: ClinicSettings; ch
       <div className="flex items-center justify-center px-5 py-10 sm:px-10">
         <div className="w-full max-w-[400px]">
           <div className="mb-8 lg:hidden">
-            <Logo name={settings.name} />
+            <Logo name={settings.name} src={logoUrl(settings)} />
           </div>
           {children}
         </div>

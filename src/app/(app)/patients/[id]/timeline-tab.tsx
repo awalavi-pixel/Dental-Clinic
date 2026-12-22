@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { History } from "lucide-react";
 import { can, type CurrentUser } from "@/server/auth";
 import { listPatientTimeline } from "@/server/services/audit";
@@ -17,8 +18,10 @@ const ACTION_DOT: Record<string, string> = {
   followup: "bg-orange-500",
 };
 
+const LIMIT = 200;
+
 export async function TimelineTab({ patientId, user, timeZone }: { patientId: string; user: CurrentUser; timeZone: string }) {
-  const events = await listPatientTimeline(patientId, { includeViews: can(user, "audit.view") });
+  const events = await listPatientTimeline(patientId, user.permissions, LIMIT);
   if (events.length === 0) {
     return (
       <Card>
@@ -41,7 +44,12 @@ export async function TimelineTab({ patientId, user, timeZone }: { patientId: st
           </li>
         ))}
       </ol>
-      {events.length >= 200 && <p className="mt-5 text-xs text-muted-foreground">Showing the latest 200 events. The full history is in the audit log.</p>}
+      {events.length === LIMIT && <p className="mt-5 text-xs text-muted-foreground">Showing the latest {LIMIT} events. The full history is in the audit log.</p>}
+      {can(user, "audit.view") && (
+        <Link href={`/settings/audit?patient=${patientId}`} className="mt-5 inline-block text-[13px] font-medium text-brand hover:underline">
+          Open in the audit log
+        </Link>
+      )}
     </Card>
   );
 }

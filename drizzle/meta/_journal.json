@@ -36,6 +36,20 @@
       "when": 1797918930339,
       "tag": "0004_daily_closing_cash",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797920891868,
+      "tag": "0005_settings_logo_alerts",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797922052679,
+      "tag": "0006_scheduler_ran_at",
+      "breakpoints": true
     }
   ]
 }

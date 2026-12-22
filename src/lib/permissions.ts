@@ -41,7 +41,9 @@ export const ALL_PERMISSIONS = Object.keys(PERMISSIONS) as Permission[];
 
 export const ROLES = ["owner", "dentist", "receptionist", "accountant", "manager"] as const;
 export type Role = (typeof ROLES)[number];
-export type ConfigurableRole = Exclude<Role, "owner">;
+/** The roles whose permissions the owner can change; the owner's own cannot be. */
+export const CONFIGURABLE_ROLES = ["dentist", "receptionist", "accountant", "manager"] as const satisfies readonly Role[];
+export type ConfigurableRole = (typeof CONFIGURABLE_ROLES)[number];
 
 export const ROLE_LABELS: Record<Role, string> = {
   owner: "Clinic Owner",
@@ -143,6 +145,53 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<ConfigurableRole, Permission[]> = 
     "data.export",
   ],
 };
+
+/** Permissions that only make sense together with another one: recording treatments needs the medical record in view. */
+const NEEDS: Partial<Record<Permission, Permission>> = {
+  "patients.create": "patients.view",
+  "patients.edit": "patients.view",
+  "patients.delete": "patients.view",
+  "patients.merge": "patients.view",
+  "medical.view": "patients.view",
+  "clinical.write": "medical.view",
+  "prescriptions.write": "medical.view",
+  "documents.view": "patients.view",
+  "documents.upload": "documents.view",
+  "appointments.view": "patients.view",
+  "appointments.manage": "appointments.view",
+  "followups.manage": "patients.view",
+  "billing.view": "patients.view",
+  "billing.create": "billing.view",
+  "payments.record": "billing.view",
+  "payments.void": "billing.view",
+  "inventory.manage": "inventory.view",
+  "expenses.manage": "expenses.view",
+  "staff.manage": "staff.view",
+};
+
+/** The list after allowing or withdrawing one permission: what it needs comes along, and what needs it goes too. */
+export function togglePermission(list: readonly Permission[], permission: Permission, allow: boolean): Permission[] {
+  const next = new Set(list);
+  if (allow) {
+    for (let p: Permission | undefined = permission; p; p = NEEDS[p]) next.add(p);
+  } else {
+    const withdraw = (p: Permission) => {
+      next.delete(p);
+      for (const other of ALL_PERMISSIONS) if (NEEDS[other] === p) withdraw(other);
+    };
+    withdraw(permission);
+  }
+  return ALL_PERMISSIONS.filter((p) => next.has(p));
+}
+
+/** The first permission in the list whose prerequisite is not in it, with that prerequisite. */
+export function unmetNeed(list: readonly Permission[]): { permission: Permission; needs: Permission } | null {
+  for (const permission of list) {
+    const needs = NEEDS[permission];
+    if (needs && !list.includes(needs)) return { permission, needs };
+  }
+  return null;
+}
 
 export function permissionsForRole(role: Role, overrides: Record<string, string[]>): Set<Permission> {
   if (role === "owner") return new Set(ALL_PERMISSIONS);

@@ -4,7 +4,7 @@ import { Pencil, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox, Input, Select, Textarea } from "@/components/ui/input";
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Field, SubmitButton, useActionForm } from "@/components/form";
+import { Field, Form, SubmitButton, useActionForm } from "@/components/form";
 import { saveTreatmentAction } from "@/server/actions/clinical";
 import type { CatalogueEntry } from "@/server/services/treatments";
 import { toothConditionMeta, treatmentCategoryLabels } from "@/lib/labels";
@@ -39,7 +39,7 @@ export function TreatmentEditor(props: EditorProps) {
 function TreatmentForm({ treatment, currency, onDone }: EditorProps & { onDone: () => void }) {
   const form = useActionForm(saveTreatmentAction.bind(null, treatment?.id ?? null), { onSuccess: onDone });
   return (
-    <form onSubmit={form.onSubmit} className="flex min-h-0 flex-1 flex-col">
+    <Form onSubmit={form.onSubmit} className="flex min-h-0 flex-1 flex-col">
       <DialogHeader>
         <DialogTitle>{treatment ? `Edit ${treatment.name}` : "Add treatment"}</DialogTitle>
         <DialogDescription>Prices apply to new treatment and invoices; past invoices keep the price they were issued with.</DialogDescription>
@@ -96,6 +96,6 @@ function TreatmentForm({ treatment, currency, onDone }: EditorProps & { onDone: 
           {treatment ? "Save changes" : "Add treatment"}
         </SubmitButton>
       </DialogFooter>
-    </form>
+    </Form>
   );
 }

@@ -1,7 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
-import { loadSettings } from "@/server/services/settings";
+import { loadSettings, recordSchedulerRun } from "@/server/services/settings";
 import { processDueReminders } from "@/server/services/reminders";
-import { generateDailyAlerts } from "@/server/services/notifications";
+import { collectAlerts } from "@/server/services/alerts";
 import { today } from "@/lib/dates";
 
 export const dynamic = "force-dynamic";
@@ -22,7 +22,8 @@ async function handle(request: Request): Promise<Response> {
   if (!authorized(request, secret)) return Response.json({ error: "Unauthorized" }, { status: 401 });
   const settings = await loadSettings();
   const reminders = await processDueReminders(settings);
-  await generateDailyAlerts(today(settings.timezone));
+  await collectAlerts(settings, today(settings.timezone));
+  await recordSchedulerRun();
   return Response.json({ ok: true, reminders });
 }
 

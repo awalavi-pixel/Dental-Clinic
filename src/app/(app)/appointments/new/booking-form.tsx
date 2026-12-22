@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { ExternalLink, TriangleAlert, UserPlus, Users } from "lucide-react";
-import { Field, SubmitButton, useActionForm } from "@/components/form";
+import { Field, Form, SubmitButton, useActionForm } from "@/components/form";
 import { Checkbox, Input, Select, Textarea } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -63,7 +63,7 @@ export function BookingForm({
   const timeClash = time && busy.find((b) => minutesOfDay(time) < minutesOfDay(b.end) && minutesOfDay(time) + duration > minutesOfDay(b.start));
 
   return (
-    <form onSubmit={form.onSubmit} noValidate className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
+    <Form onSubmit={form.onSubmit} noValidate className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
       <input type="hidden" name="patientMode" value={mode} />
       {defaults.followUpId && <input type="hidden" name="followUpId" value={defaults.followUpId} />}
 
@@ -310,6 +310,6 @@ export function BookingForm({
           </SubmitButton>
         </div>
       </div>
-    </form>
+    </Form>
   );
 }

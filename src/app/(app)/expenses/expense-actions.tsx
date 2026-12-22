@@ -4,7 +4,7 @@ import { Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Field, SubmitButton, useActionForm } from "@/components/form";
+import { Field, Form, SubmitButton, useActionForm } from "@/components/form";
 import { FileField } from "@/components/file-field";
 import { ReasonDialog } from "@/components/reason-dialog";
 import { createExpenseAction, removeExpenseAction, updateExpenseAction } from "@/server/actions/expenses";
@@ -63,7 +63,7 @@ function ExpenseForm({ expense, today, currency, storage, onDone }: EditorProps 
   const form = useActionForm(expense ? updateExpenseAction.bind(null, expense.id) : createExpenseAction, { onSuccess: onDone });
 
   return (
-    <form onSubmit={form.onSubmit} className="flex min-h-0 flex-1 flex-col">
+    <Form onSubmit={form.onSubmit} className="flex min-h-0 flex-1 flex-col">
       <DialogHeader>
         <DialogTitle>{expense ? "Edit expense" : "Record an expense"}</DialogTitle>
         <DialogDescription>{expense ? "The change is kept in the audit log." : "Money the clinic has paid out. It counts in the expense reports from the date paid."}</DialogDescription>
@@ -124,7 +124,7 @@ function ExpenseForm({ expense, today, currency, storage, onDone }: EditorProps 
           {expense ? "Save changes" : "Record expense"}
         </SubmitButton>
       </DialogFooter>
-    </form>
+    </Form>
   );
 }
 

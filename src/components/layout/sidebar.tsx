@@ -9,6 +9,8 @@ import type { Permission } from "@/lib/permissions";
 
 export type SidebarProps = {
   clinicName: string;
+  /** Address of the clinic's own logo, if it has one. */
+  logo: string | null;
   permissions: Permission[];
   badges: { appointments: number; followUps: number };
   hours: string;
@@ -16,7 +18,7 @@ export type SidebarProps = {
   onNavigate?: () => void;
 };
 
-export function SidebarContent({ clinicName, permissions, badges, hours, isOpenNow, onNavigate }: SidebarProps) {
+export function SidebarContent({ clinicName, logo, permissions, badges, hours, isOpenNow, onNavigate }: SidebarProps) {
   const pathname = usePathname();
   const items = NAV_ITEMS.filter((item) => !item.permission || item.permission.some((p) => permissions.includes(p)));
   const canBook = permissions.includes("appointments.manage");
@@ -25,7 +27,7 @@ export function SidebarContent({ clinicName, permissions, badges, hours, isOpenN
     <div className="flex h-full flex-col">
       <div className="flex h-[76px] shrink-0 items-center px-6">
         <Link href="/" onClick={onNavigate} aria-label={`${clinicName} dashboard`}>
-          <Logo name={clinicName} />
+          <Logo name={clinicName} src={logo} />
         </Link>
       </div>
       <nav className="min-h-0 flex-1 overflow-y-auto px-3 pb-4 pt-2" aria-label="Main">

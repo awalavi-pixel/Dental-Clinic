@@ -1,4 +1,4 @@
-import type { ColumnKind, ReportCell, ReportTable } from "@/lib/reports";
+import type { ColumnKind, ReportCell, ReportColumn, ReportTable } from "@/lib/reports";
 
 /**
  * CSV files that open correctly in Excel and Google Sheets: UTF-8 with a byte-order mark, and plain
@@ -22,14 +22,13 @@ function csvCell(cell: ReportCell, kind: ColumnKind): string {
   return String(cell);
 }
 
+export const csvHeader = (columns: ReportColumn[]): string => columns.map((c) => text(c.label)).join(",");
+
+export const csvRow = (cells: ReportCell[], kinds: ColumnKind[]): string => cells.map((c, i) => csvCell(c, kinds[i])).join(",");
+
 export function csvLines(table: ReportTable): string[] {
   const kinds = table.columns.map((c) => c.kind);
-  const line = (cells: ReportCell[], rowKinds: ColumnKind[]) => cells.map((c, i) => csvCell(c, rowKinds[i])).join(",");
-  return [
-    table.columns.map((c) => text(c.label)).join(","),
-    ...table.rows.map((r) => line(r.cells, r.kinds ?? kinds)),
-    ...(table.total ? [line(table.total, kinds)] : []),
-  ];
+  return [csvHeader(table.columns), ...table.rows.map((r) => csvRow(r.cells, r.kinds ?? kinds)), ...(table.total ? [csvRow(table.total, kinds)] : [])];
 }
 
 export function csvFile(lines: string[]): string {

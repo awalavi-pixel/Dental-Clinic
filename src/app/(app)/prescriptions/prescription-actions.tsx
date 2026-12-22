@@ -4,7 +4,7 @@ import { Ban, BookmarkPlus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Field, SubmitButton, useAction, useSubmit } from "@/components/form";
+import { Field, Form, SubmitButton, useAction, useSubmit } from "@/components/form";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { ReasonDialog } from "@/components/reason-dialog";
 import { cancelPrescriptionAction, deleteTemplateAction, saveAsTemplateAction } from "@/server/actions/prescriptions";
@@ -50,7 +50,7 @@ function TemplateNameForm({ content, onDone }: { content: TemplateContent; onDon
   const [name, setName] = useState("");
   const form = useSubmit(saveAsTemplateAction, { onSuccess: onDone });
   return (
-    <form
+    <Form
       onSubmit={(e) => {
         e.preventDefault();
         form.submit({ ...content, name });
@@ -73,7 +73,7 @@ function TemplateNameForm({ content, onDone }: { content: TemplateContent; onDon
           Save template
         </SubmitButton>
       </DialogFooter>
-    </form>
+    </Form>
   );
 }
 

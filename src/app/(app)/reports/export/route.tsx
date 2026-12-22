@@ -1,13 +1,14 @@
 import type { NextRequest } from "next/server";
 import ExcelJS from "exceljs";
-import { actorFor, can, getCurrentUser, getSettings } from "@/server/auth";
+import { actorFor, can, getCurrentUser } from "@/server/auth";
 import { csvDocument } from "@/server/exports/csv";
+import { downloadResponse } from "@/server/exports/download";
 import { addTableSheet, workbookBytes } from "@/server/exports/xlsx";
 import { ReportDocument } from "@/server/pdf/report-document";
 import { pdfResponse } from "@/server/pdf/respond";
 import { audit } from "@/server/services/audit";
 import { buildExport, type ExportedReport } from "@/server/services/reports";
-import type { ClinicSettings } from "@/server/services/settings";
+import { loadDocumentSettings, type DocumentSettings } from "@/server/services/settings";
 import { db } from "@/lib/db";
 import { today as todayIn } from "@/lib/dates";
 import { canOpenReport, monthToDate, rangeProblem, readGranularity, readRange, REPORT_KEYS } from "@/lib/reports";
@@ -16,22 +17,16 @@ import { readEnum } from "@/lib/search-params";
 const FORMATS = { xlsx: "Excel", csv: "CSV", pdf: "PDF" } as const;
 type Format = keyof typeof FORMATS;
 
-function download(body: BodyInit, type: string, filename: string): Response {
-  return new Response(body, {
-    headers: { "Content-Type": type, "Content-Disposition": `attachment; filename="${filename}"`, "Cache-Control": "private, no-store" },
-  });
-}
-
-async function render(report: ExportedReport, format: Format, settings: ClinicSettings, preparedBy: string): Promise<Response> {
+async function render(report: ExportedReport, format: Format, settings: DocumentSettings, preparedBy: string): Promise<Response> {
   const heading = [settings.name, `${report.title}, ${report.period}`, `Amounts in ${settings.currency}`];
   switch (format) {
     case "csv":
-      return download(csvDocument(heading, report.tables), "text/csv; charset=utf-8", `${report.slug}.csv`);
+      return downloadResponse(csvDocument(heading, report.tables), "csv", report.slug);
     case "xlsx": {
       const workbook = new ExcelJS.Workbook();
       workbook.creator = settings.name;
       report.tables.forEach((table, i) => addTableSheet(workbook, table, i === 0 ? heading : []));
-      return download(await workbookBytes(workbook), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", `${report.slug}.xlsx`);
+      return downloadResponse(await workbookBytes(workbook), "xlsx", report.slug);
     }
     case "pdf":
       return pdfResponse(<ReportDocument report={report} settings={settings} preparedBy={preparedBy} preparedAt={new Date()} />, `${report.slug}.pdf`);
@@ -48,7 +43,7 @@ export async function GET(request: NextRequest) {
   if (!report || !format) return new Response("Unknown report or format.", { status: 400 });
   if (!canOpenReport(user, report)) return new Response("Your role does not include this report.", { status: 403 });
 
-  const settings = await getSettings();
+  const settings = await loadDocumentSettings();
   const range = readRange(params, monthToDate(todayIn(settings.timezone)));
   const problem = rangeProblem(range);
   if (problem) return new Response(problem, { status: 400 });

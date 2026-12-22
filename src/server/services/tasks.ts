@@ -30,22 +30,35 @@ async function countAppointments(from: DateString, to: DateString, statuses: typ
   return row.count;
 }
 
+/** The bookings of the next working day that nobody has confirmed yet. */
+export async function bookingsToConfirm(settings: ClinicSettings, today: DateString): Promise<{ count: number; dayName: string; href: string }> {
+  const day = nextWorkingDay(today, settings.workingDays);
+  return {
+    count: await countAppointments(day, day, ["scheduled"], settings.timezone),
+    dayName: day === addDays(today, 1) ? "tomorrow" : formatDate(day, "weekdayLong"),
+    href: `/appointments?from=${day}&to=${day}&status=scheduled`,
+  };
+}
+
+/** Invoices past their due date with something still to pay. */
+export async function overdueInvoices(today: DateString): Promise<{ count: number; balance: string; href: string }> {
+  const [row] = await db
+    .select({ count: countSql, balance: sql<string>`coalesce(sum(${invoices.balance}), 0)::text` })
+    .from(invoices)
+    .where(and(ne(invoices.status, "void"), gt(invoices.balance, "0"), lt(invoices.dueDate, today)));
+  return { ...row, href: "/billing?status=overdue" };
+}
+
 /** The tasks a person can act on, most urgent first; the ones with nothing to do are left out. */
 export async function listPendingTasks(permissions: Permission[], settings: ClinicSettings, today: DateString): Promise<PendingTask[]> {
   const has = (p: Permission) => permissions.includes(p);
   const tz = settings.timezone;
-  const nextDay = nextWorkingDay(today, settings.workingDays);
-  const [followUps, unfinished, unconfirmed, daysToClose, [overdue], [toInvoice], stock] = await Promise.all([
+  const [followUps, unfinished, unconfirmed, daysToClose, overdue, [toInvoice], stock] = await Promise.all([
     has("followups.manage") ? followUpSummary(today, tz) : null,
     has("appointments.manage") ? countAppointments(addDays(today, -30), addDays(today, -1), OPEN_STATUSES, tz) : 0,
-    has("appointments.manage") ? countAppointments(nextDay, nextDay, ["scheduled"], tz) : 0,
+    has("appointments.manage") ? bookingsToConfirm(settings, today) : null,
     has("closing.manage") ? listDaysToClose(today, tz) : [],
-    has("billing.view")
-      ? db
-          .select({ count: countSql })
-          .from(invoices)
-          .where(and(ne(invoices.status, "void"), gt(invoices.balance, "0"), lt(invoices.dueDate, today)))
-      : [{ count: 0 }],
+    has("billing.view") ? overdueInvoices(today) : null,
     has("billing.create") && has("medical.view") ? db.select({ count: countSql }).from(treatmentRecords).where(awaitingInvoice) : [{ count: 0 }],
     has("inventory.view") ? inventorySummary(today) : null,
   ]);
@@ -79,14 +92,14 @@ export async function listPendingTasks(permissions: Permission[], settings: Clin
     },
     {
       key: "unconfirmed",
-      count: unconfirmed,
-      label: nextDay === addDays(today, 1) ? "Bookings to confirm for tomorrow" : `Bookings to confirm for ${formatDate(nextDay, "weekdayLong")}`,
+      count: unconfirmed?.count ?? 0,
+      label: `Bookings to confirm for ${unconfirmed?.dayName}`,
       detail: "Call or message the patients",
-      href: `/appointments?from=${nextDay}&to=${nextDay}&status=scheduled`,
+      href: unconfirmed?.href ?? "",
       urgent: false,
     },
     { key: "toInvoice", count: toInvoice.count, label: "Treatments not invoiced", detail: "Recorded with a charge, on no invoice", href: "/treatments?invoice=none", urgent: false },
-    { key: "overdue", count: overdue.count, label: "Invoices past their due date", detail: "Remind the patients", href: "/billing?status=overdue", urgent: false },
+    { key: "overdue", count: overdue?.count ?? 0, label: "Invoices past their due date", detail: "Remind the patients", href: overdue?.href ?? "", urgent: false },
     {
       key: "reorder",
       count: stock?.reorder ?? 0,

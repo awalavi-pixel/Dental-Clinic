@@ -5,6 +5,9 @@ import { Field } from "./form";
 import { formatFileSize, MAX_UPLOAD_BYTES, UPLOAD_ACCEPT } from "@/lib/files";
 import type { StorageStatus } from "@/server/storage";
 
+/** For files kept in the database, such as the clinic's logo. */
+export const DATABASE_STORAGE: StorageStatus = { ready: true, error: null };
+
 /**
  * A file field for uploads to the clinic's private storage. Without storage it is disabled and says
  * why. An oversized file is refused here: the server would reject the whole request before reading

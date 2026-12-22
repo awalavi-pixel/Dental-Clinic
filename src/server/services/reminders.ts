@@ -1,5 +1,5 @@
-import { eq, sql } from "drizzle-orm";
-import { db } from "@/lib/db";
+import { and, count, eq, isNull, lt, sql } from "drizzle-orm";
+import { db, type Transaction } from "@/lib/db";
 import { appointmentReminders, appointments, communications, patients, staff } from "@/lib/db/schema";
 import { UserError } from "@/lib/action-result";
 import { formatClock, formatDate, toZoned } from "@/lib/dates";
@@ -61,6 +61,46 @@ async function loadTarget(appointmentId: string) {
     .where(eq(appointments.id, appointmentId));
   return row ?? null;
 }
+
+/* --------------------------------------------------------------- planning */
+
+/**
+ * Plans the automatic reminders of upcoming appointments from the clinic's reminder settings, in place of
+ * the ones still waiting: for one appointment, or for all of them when the settings themselves changed.
+ */
+export async function planReminders(tx: Transaction, settings: ClinicSettings, appointmentId?: string): Promise<void> {
+  await cancelReminders(tx, appointmentId);
+  if (!settings.remindersEnabled) return;
+  await tx.execute(sql`
+    insert into ${appointmentReminders} (appointment_id, channel, offset_minutes, scheduled_for)
+    select a.id, ${settings.reminderChannel}::comm_channel, o.minutes, a.starts_at - make_interval(mins => o.minutes)
+    from ${appointments} a
+    cross join unnest(${sql.param(settings.reminderOffsetsMinutes)}::integer[]) as o(minutes)
+    where a.status in ('scheduled', 'confirmed')
+      and a.starts_at - make_interval(mins => o.minutes) > now()
+      ${appointmentId ? sql`and a.id = ${appointmentId}` : sql``}
+    on conflict (appointment_id, channel, offset_minutes) do update
+    set scheduled_for = excluded.scheduled_for, status = 'pending', attempts = 0, last_error = null, communication_id = null, processed_at = null`);
+}
+
+/** Cancels the reminders still waiting: of one appointment, or of all. */
+export async function cancelReminders(tx: Transaction, appointmentId?: string): Promise<void> {
+  await tx
+    .update(appointmentReminders)
+    .set({ status: "cancelled", processedAt: new Date() })
+    .where(and(eq(appointmentReminders.status, "pending"), appointmentId ? eq(appointmentReminders.appointmentId, appointmentId) : undefined));
+}
+
+/** Reminders whose time passed over half an hour ago without anyone trying to send them: the scheduler is not calling the app. */
+export async function countUnsentReminders(): Promise<number> {
+  const [row] = await db
+    .select({ count: count() })
+    .from(appointmentReminders)
+    .where(and(eq(appointmentReminders.status, "pending"), isNull(appointmentReminders.processedAt), lt(appointmentReminders.scheduledFor, sql`now() - interval '30 minutes'`)));
+  return row.count;
+}
+
+/* ---------------------------------------------------------------- sending */
 
 const MAX_ATTEMPTS = 3;
 

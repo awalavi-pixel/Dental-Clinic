@@ -6,7 +6,7 @@ import { Button, type ButtonProps } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input, Select, Textarea } from "@/components/ui/input";
-import { Field, SubmitButton, useAction, useSubmit } from "@/components/form";
+import { Field, Form, SubmitButton, useAction, useSubmit } from "@/components/form";
 import { PatientPicker, type PickedPatient } from "@/components/patient-picker";
 import { ReasonDialogContent } from "@/components/reason-dialog";
 import { TreatmentSelect } from "@/components/treatment-select";
@@ -87,7 +87,7 @@ function FollowUpForm({ target, context, onDone }: { target: Target; context: Fo
   );
 
   return (
-    <form
+    <Form
       onSubmit={(e) => {
         e.preventDefault();
         form.submit({ dueDate, reason, priority, notes, dentistId, treatmentId });
@@ -161,7 +161,7 @@ function FollowUpForm({ target, context, onDone }: { target: Target; context: Fo
           {target.kind === "edit" ? "Save changes" : "Schedule follow-up"}
         </SubmitButton>
       </DialogFooter>
-    </form>
+    </Form>
   );
 }
 

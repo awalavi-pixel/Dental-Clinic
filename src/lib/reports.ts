@@ -1,5 +1,5 @@
-import { addDays, addMonths, daysBetween, endOfMonth, endOfYear, formatDate, formatRange, startOfMonth, startOfWeek, startOfYear, type DateRange, type DateString } from "./dates";
-import { formatAmount, formatMoney, formatNumber, formatPercent, relativeChange } from "./money";
+import { addDays, addMonths, daysBetween, endOfMonth, endOfYear, formatClock, formatDate, formatRange, startOfMonth, startOfWeek, startOfYear, type DateRange, type DateString } from "./dates";
+import { formatAmount, formatMoney, formatNumber, formatPercent, formatQuantity, relativeChange } from "./money";
 import type { Permission } from "./permissions";
 import { readDate, readEnum, type SearchParams } from "./search-params";
 
@@ -145,7 +145,8 @@ export function rangePresets(today: DateString): RangePreset[] {
 
 /* ------------------------------------------------------------------ tables */
 
-export type ColumnKind = "text" | "money" | "count" | "decimal" | "percent";
+/** Dates hold "2026-03-15", dates with a time "2026-03-15 17:30" on the clinic's clock. */
+export type ColumnKind = "text" | "money" | "count" | "decimal" | "percent" | "quantity" | "date" | "datetime";
 export type ReportColumn = { label: string; kind: ColumnKind };
 /** Money cells hold decimal strings ("15000.00"), percentages a share between 0 and 1. */
 export type ReportCell = string | number | null;
@@ -181,6 +182,14 @@ export function formatCell(cell: ReportCell, kind: ColumnKind, currency?: string
       return Number(cell).toFixed(1);
     case "percent":
       return formatPercent(Number(cell));
+    case "quantity":
+      return formatQuantity(cell);
+    case "date":
+      return formatDate(String(cell));
+    case "datetime": {
+      const [date, time] = String(cell).split(" ");
+      return `${formatDate(date)}, ${formatClock(time)}`;
+    }
   }
 }
 
@@ -199,7 +208,7 @@ export function isNumericColumn(table: ReportTable, index: number): boolean {
 /** A headline figure, with the same figure for the previous period when the two can be compared. */
 export type Measure = {
   label: string;
-  kind: Exclude<ColumnKind, "text">;
+  kind: Exclude<ColumnKind, "text" | "date" | "datetime">;
   value: ReportCell;
   previous?: ReportCell;
   /** Context shown under the figure on screen, e.g. "624 invoices". */

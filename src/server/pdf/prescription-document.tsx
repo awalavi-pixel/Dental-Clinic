@@ -1,7 +1,7 @@
 import "server-only";
 import { Document, StyleSheet, Text, View } from "@react-pdf/renderer";
 import type { PrescriptionDetail } from "../services/prescriptions";
-import type { ClinicSettings } from "../services/settings";
+import type { DocumentSettings } from "../services/settings";
 import { ageOn, formatDate } from "@/lib/dates";
 import { genderLabels } from "@/lib/labels";
 import { base, DANGER, Detail, DocumentPage, LINE, Letterhead, MUTED, NAVY, SEPARATOR } from "./common";
@@ -21,7 +21,7 @@ const s = StyleSheet.create({
   signatureLine: { alignSelf: "stretch", borderTopWidth: 1, borderTopColor: "#94A3B8", marginBottom: 4 },
 });
 
-export function PrescriptionDocument({ prescription, settings }: { prescription: PrescriptionDetail; settings: ClinicSettings }) {
+export function PrescriptionDocument({ prescription, settings }: { prescription: PrescriptionDetail; settings: DocumentSettings }) {
   const p = prescription.patient;
   const cancelled = !!prescription.deletedAt;
   const ageSex = [p.dateOfBirth ? `${ageOn(p.dateOfBirth, prescription.issuedOn)} yrs` : null, p.gender ? genderLabels[p.gender] : null].filter(Boolean).join(SEPARATOR);

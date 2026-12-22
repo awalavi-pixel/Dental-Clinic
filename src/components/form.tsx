@@ -84,6 +84,15 @@ export function useAction<A extends unknown[], T = undefined>(
   return { pending, execute };
 }
 
+/**
+ * A form handled by its onSubmit. Until the page's JavaScript runs, the browser submits a form itself, by default
+ * with every field in the address: posting keeps passwords and patient details out of URLs, history and logs.
+ */
+export function Form(props: React.ComponentProps<"form">) {
+  // eslint-disable-next-line no-restricted-syntax -- the one place that writes the element
+  return <form method="post" {...props} />;
+}
+
 export function Field({
   label,
   htmlFor,

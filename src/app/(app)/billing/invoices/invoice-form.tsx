@@ -4,7 +4,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Checkbox, Input, Label, Select, Textarea } from "@/components/ui/input";
-import { Field, SubmitButton, useSubmit } from "@/components/form";
+import { Field, Form, SubmitButton, useSubmit } from "@/components/form";
 import { TeethPicker } from "@/components/teeth-picker";
 import { TreatmentSelect } from "@/components/treatment-select";
 import { Badge } from "@/components/ui/badge";
@@ -190,7 +190,7 @@ export function InvoiceForm(props: Props) {
     });
 
   return (
-    <form
+    <Form
       className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_360px]"
       onSubmit={(e) => {
         e.preventDefault();
@@ -438,7 +438,7 @@ export function InvoiceForm(props: Props) {
           </CardContent>
         </Card>
       </div>
-    </form>
+    </Form>
   );
 }
 

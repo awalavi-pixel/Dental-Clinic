@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
-import { Field, FormSection, SubmitButton, useActionForm } from "@/components/form";
+import { Field, Form, FormSection, SubmitButton, useActionForm } from "@/components/form";
 import { Checkbox, Input, Select, Textarea } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { RolePermissionList } from "@/components/role-permissions";
@@ -75,7 +75,7 @@ export function StaffForm({
 
   return (
     <>
-      <form
+      <Form
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
@@ -212,7 +212,7 @@ export function StaffForm({
             {mode === "create" ? "Add staff member" : "Save changes"}
           </SubmitButton>
         </div>
-      </form>
+      </Form>
 
       {issued && (
         <TemporaryPasswordDialog

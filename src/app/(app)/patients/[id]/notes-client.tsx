@@ -4,7 +4,7 @@ import { Pin, PinOff, Trash } from "lucide-react";
 import { Checkbox, Textarea } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Tooltip } from "@/components/ui/tooltip";
-import { Field, SubmitButton, useAction, useActionForm } from "@/components/form";
+import { Field, Form, SubmitButton, useAction, useActionForm } from "@/components/form";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { addNote, removeNote, toggleNotePin } from "@/server/actions/patients";
 
@@ -12,7 +12,7 @@ export function NoteComposer({ patientId }: { patientId: string }) {
   const formRef = useRef<HTMLFormElement>(null);
   const form = useActionForm(addNote.bind(null, patientId), { onSuccess: () => formRef.current?.reset() });
   return (
-    <form ref={formRef} onSubmit={form.onSubmit} className="space-y-3">
+    <Form ref={formRef} onSubmit={form.onSubmit} className="space-y-3">
       <Field label="Add a note" htmlFor="note-body" error={form.error("body")}>
         <Textarea id="note-body" name="body" rows={4} placeholder="e.g. Prefers evening appointments; anxious about injections" />
       </Field>
@@ -22,7 +22,7 @@ export function NoteComposer({ patientId }: { patientId: string }) {
       <SubmitButton pending={form.pending} className="w-full">
         Save note
       </SubmitButton>
-    </form>
+    </Form>
   );
 }
 

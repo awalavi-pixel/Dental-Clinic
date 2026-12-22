@@ -322,7 +322,7 @@ export async function RecentCard({ user, settings, now }: { user: CurrentUser; s
   const [payments, patients, activity] = await Promise.all([
     can(user, "billing.view") ? listRecentPayments(RECENT) : null,
     can(user, "patients.view") ? listNewestPatients(RECENT) : null,
-    can(user, "audit.view") ? listRecentActivity(RECENT) : null,
+    can(user, "audit.view") ? listRecentActivity(user.permissions, RECENT) : null,
   ]);
   const tabs = [
     payments && {
@@ -396,6 +396,7 @@ export async function RecentCard({ user, settings, now }: { user: CurrentUser; s
               );
             })}
           </ul>
+          <ListLink href="/settings/audit">Audit log</ListLink>
         </>
       ),
     },

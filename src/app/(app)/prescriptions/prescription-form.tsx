@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Select, Textarea } from "@/components/ui/input";
-import { Field, SubmitButton, useSubmit } from "@/components/form";
+import { Field, Form, SubmitButton, useSubmit } from "@/components/form";
 import { Alert } from "@/components/alert";
 import { createPrescriptionAction } from "@/server/actions/prescriptions";
 import type { PrescriptionTemplate } from "@/server/services/prescriptions";
@@ -43,7 +43,7 @@ export function PrescriptionForm(props: Props) {
   };
 
   return (
-    <form
+    <Form
       className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]"
       onSubmit={(e) => {
         e.preventDefault();
@@ -152,6 +152,6 @@ export function PrescriptionForm(props: Props) {
           </CardContent>
         </Card>
       </div>
-    </form>
+    </Form>
   );
 }

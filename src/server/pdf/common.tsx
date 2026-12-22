@@ -1,7 +1,8 @@
 import "server-only";
-import { Page, Path, StyleSheet, Svg, Text, View } from "@react-pdf/renderer";
+import { Image, Page, Path, StyleSheet, Svg, Text, View } from "@react-pdf/renderer";
 import { TOOTH_PATH } from "@/components/brand";
-import type { ClinicSettings } from "../services/settings";
+import { fullAddress } from "@/lib/settings";
+import type { DocumentSettings } from "../services/settings";
 
 /**
  * Letterhead, footer and shared styles of the clinic's printed documents. They use the PDF standard
@@ -31,6 +32,7 @@ export const base = StyleSheet.create({
   // The brand takes the space the title leaves and wraps there, so a long clinic name never runs under the title.
   brand: { flex: 1, flexDirection: "row", alignItems: "center", gap: 8, paddingRight: 12 },
   brandText: { flex: 1 },
+  logo: { height: 34, maxWidth: 96, objectFit: "contain", objectPosition: "left" },
   titleBlock: { flexShrink: 0 },
   clinicName: { fontFamily: "Helvetica-Bold", fontSize: 15, lineHeight: 1.2, color: NAVY, letterSpacing: 0.6 },
   tagline: { fontSize: 8.5, color: MUTED, marginTop: 1 },
@@ -62,21 +64,26 @@ export function Letterhead({
   statusTone = "blue",
   compact = false,
 }: {
-  settings: ClinicSettings;
+  settings: DocumentSettings;
   title: string;
   number: string;
   status?: string;
   statusTone?: "blue" | "red";
   compact?: boolean;
 }) {
-  const contact = [settings.address, settings.city, settings.phone, settings.email].filter(Boolean).join(SEPARATOR);
+  const contact = [fullAddress(settings), settings.phone, settings.email, settings.website].filter(Boolean).join(SEPARATOR);
   return (
     <View>
       <View style={base.header}>
         <View style={base.brand}>
-          <Svg width={30} height={30} viewBox="0 0 24 24">
-            <Path d={TOOTH_PATH} stroke={BLUE} strokeWidth={1.6} strokeLinejoin="round" fill="none" />
-          </Svg>
+          {settings.logo ? (
+            // eslint-disable-next-line jsx-a11y/alt-text -- a PDF image has no alt property
+            <Image src={{ data: Buffer.from(settings.logo), format: "png" }} style={base.logo} />
+          ) : (
+            <Svg width={30} height={30} viewBox="0 0 24 24">
+              <Path d={TOOTH_PATH} stroke={BLUE} strokeWidth={1.6} strokeLinejoin="round" fill="none" />
+            </Svg>
+          )}
           <View style={base.brandText}>
             <Text style={base.clinicName}>{settings.name}</Text>
             {settings.tagline && <Text style={base.tagline}>{settings.tagline}</Text>}

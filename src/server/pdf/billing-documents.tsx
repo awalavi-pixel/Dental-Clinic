@@ -1,7 +1,7 @@
 import "server-only";
 import { Document, StyleSheet, Text, View } from "@react-pdf/renderer";
 import type { InvoiceDetail } from "../services/billing-reads";
-import type { ClinicSettings } from "../services/settings";
+import type { DocumentSettings } from "../services/settings";
 import { formatDate, formatDateTime } from "@/lib/dates";
 import { formatMoney, money, sum } from "@/lib/money";
 import { invoiceStatusMeta, paymentMethodLabels } from "@/lib/labels";
@@ -25,7 +25,7 @@ const s = StyleSheet.create({
   amount: { fontFamily: "Helvetica-Bold", fontSize: 22, lineHeight: 1.25, color: NAVY, marginVertical: 2 },
 });
 
-const footerText = (settings: ClinicSettings) => settings.invoiceFooter ?? `${settings.name} - ${settings.phone}`;
+const footerText = (settings: DocumentSettings) => settings.invoiceFooter ?? `${settings.name} - ${settings.phone}`;
 
 function TotalRow({ label, value, color }: { label: string; value: string; color?: string }) {
   return (
@@ -49,7 +49,7 @@ function PatientBlock({ invoice }: { invoice: InvoiceDetail }) {
   );
 }
 
-export function InvoiceDocument({ invoice, settings }: { invoice: InvoiceDetail; settings: ClinicSettings }) {
+export function InvoiceDocument({ invoice, settings }: { invoice: InvoiceDetail; settings: DocumentSettings }) {
   const currency = settings.currency;
   const notation = settings.toothNumbering as ToothNotation;
   const fm = (v: string) => formatMoney(v, currency);
@@ -147,7 +147,7 @@ export function InvoiceDocument({ invoice, settings }: { invoice: InvoiceDetail;
   );
 }
 
-export function ReceiptDocument({ invoice, paymentId, settings }: { invoice: InvoiceDetail; paymentId: string; settings: ClinicSettings }) {
+export function ReceiptDocument({ invoice, paymentId, settings }: { invoice: InvoiceDetail; paymentId: string; settings: DocumentSettings }) {
   const currency = settings.currency;
   const fm = (v: string) => formatMoney(v, currency);
   const index = invoice.payments.findIndex((p) => p.id === paymentId);

@@ -1,6 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { detectUploadType, formatFileSize, MAX_UPLOAD_BYTES, UPLOAD_TYPES, UPLOAD_TYPES_TEXT, type UploadType } from "@/lib/files";
+import { detectUploadType, formatFileSize, IMAGE_TYPES_TEXT, isImage, MAX_UPLOAD_BYTES, UPLOAD_TYPES, UPLOAD_TYPES_TEXT, type UploadType } from "@/lib/files";
 import { putFile, readFile } from "./storage";
 
 export type Upload = { bytes: Uint8Array; type: UploadType; name: string; size: number };
@@ -14,13 +14,13 @@ function displayName(name: string): string {
   return clean.slice(-120) || "file";
 }
 
-/** The file chosen in a form field. `upload` is null when no file was chosen. */
-export async function readUpload(entry: FormDataEntryValue | null): Promise<UploadResult> {
+/** The file chosen in a form field, or only a picture for fields that take nothing else. `upload` is null when no file was chosen. */
+export async function readUpload(entry: FormDataEntryValue | null, accept: "any" | "picture" = "any"): Promise<UploadResult> {
   if (!(entry instanceof File) || entry.size === 0) return { ok: true, upload: null };
   if (entry.size > MAX_UPLOAD_BYTES) return { ok: false, error: `This file is ${formatFileSize(entry.size)}. Files can be up to ${formatFileSize(MAX_UPLOAD_BYTES)}.` };
   const bytes = new Uint8Array(await entry.arrayBuffer());
   const type = detectUploadType(bytes);
-  if (!type) return { ok: false, error: `Choose ${UPLOAD_TYPES_TEXT}.` };
+  if (!type || (accept === "picture" && !isImage(type))) return { ok: false, error: `Choose ${accept === "picture" ? IMAGE_TYPES_TEXT : UPLOAD_TYPES_TEXT}.` };
   return { ok: true, upload: { bytes, type, name: displayName(entry.name), size: entry.size } };
 }
 

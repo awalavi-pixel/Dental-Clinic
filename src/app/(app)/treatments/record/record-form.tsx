@@ -4,7 +4,7 @@ import { ChevronDown, ChevronUp, Plus, Trash2, TriangleAlert } from "lucide-reac
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Checkbox, Input, Label, Select, Textarea } from "@/components/ui/input";
-import { Field, SubmitButton, useSubmit } from "@/components/form";
+import { Field, Form, SubmitButton, useSubmit } from "@/components/form";
 import { TeethPicker } from "@/components/teeth-picker";
 import type { ToothState } from "@/components/dental-chart";
 import { recordTreatmentAction } from "@/server/actions/clinical";
@@ -225,7 +225,7 @@ export function RecordForm(props: Props) {
   };
 
   return (
-    <form
+    <Form
       className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_360px]"
       onSubmit={(e) => {
         e.preventDefault();
@@ -542,7 +542,7 @@ export function RecordForm(props: Props) {
           </CardContent>
         </Card>
       </div>
-    </form>
+    </Form>
   );
 }
 

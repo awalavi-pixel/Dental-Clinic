@@ -4,7 +4,7 @@ import { FileSignature, Pencil, ShieldCheck, ShieldX, Trash2, Upload } from "luc
 import { Button } from "@/components/ui/button";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Field, SubmitButton, useAction, useActionForm } from "@/components/form";
+import { Field, Form, SubmitButton, useAction, useActionForm } from "@/components/form";
 import { FileField } from "@/components/file-field";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { ReasonDialog } from "@/components/reason-dialog";
@@ -69,7 +69,7 @@ function DocumentForm({ target, today, procedures, notation, onDone }: FormProps
   const upload = "storage" in target ? target : null;
   const form = useActionForm("document" in target ? updateDocumentAction.bind(null, target.document.id) : uploadDocumentAction.bind(null, target.patientId), { onSuccess: onDone });
   return (
-    <form onSubmit={form.onSubmit} className="flex min-h-0 flex-1 flex-col">
+    <Form onSubmit={form.onSubmit} className="flex min-h-0 flex-1 flex-col">
       <DialogHeader>
         <DialogTitle>{document ? "Edit document details" : "Upload a document"}</DialogTitle>
         <DialogDescription>{document ? "The file itself stays as uploaded. The change is kept in the audit log." : "X-rays, reports, treatment photos and other papers for this patient's file."}</DialogDescription>
@@ -136,7 +136,7 @@ function DocumentForm({ target, today, procedures, notation, onDone }: FormProps
           {document ? "Save changes" : "Upload"}
         </SubmitButton>
       </DialogFooter>
-    </form>
+    </Form>
   );
 }
 
@@ -201,7 +201,7 @@ export function RecordConsentButton({ patientId, today, storage }: { patientId: 
 function ConsentForm({ patientId, today, storage, onDone }: { patientId: string; today: string; storage: StorageStatus; onDone: () => void }) {
   const form = useActionForm(recordConsentAction.bind(null, patientId), { onSuccess: onDone });
   return (
-    <form onSubmit={form.onSubmit} className="flex min-h-0 flex-1 flex-col">
+    <Form onSubmit={form.onSubmit} className="flex min-h-0 flex-1 flex-col">
       <DialogHeader>
         <DialogTitle>Record a consent</DialogTitle>
         <DialogDescription>A consent is recorded with the form the patient signed, which is filed among their documents.</DialogDescription>
@@ -245,7 +245,7 @@ function ConsentForm({ patientId, today, storage, onDone }: { patientId: string;
           Record consent
         </SubmitButton>
       </DialogFooter>
-    </form>
+    </Form>
   );
 }
 

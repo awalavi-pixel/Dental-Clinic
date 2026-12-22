@@ -4,15 +4,15 @@ import { cookies } from "next/headers";
 import { Toaster } from "sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { getSettings } from "@/server/auth";
 import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
 
-export const metadata: Metadata = {
-  title: { default: "ARFEEN DENTAL CARE", template: "%s · ARFEEN DENTAL CARE" },
-  description: "Clinic management system for ARFEEN DENTAL CARE",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { name } = await getSettings();
+  return { title: { default: name, template: `%s · ${name}` }, description: `Clinic management system of ${name}`, robots: { index: false, follow: false } };
+}
 
 export const viewport: Viewport = {
   themeColor: [

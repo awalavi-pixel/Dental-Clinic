@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Textarea } from "@/components/ui/input";
-import { Field, SubmitButton, useSubmit } from "@/components/form";
+import { Field, Form, SubmitButton, useSubmit } from "@/components/form";
 import { saveTemplateAction } from "@/server/actions/prescriptions";
 import type { PrescriptionTemplate, TemplateFormInput } from "@/server/services/prescriptions";
 import { filledMedicines, medicineRow, MedicinesEditor, type MedicineRow } from "../medicines-editor";
@@ -17,7 +17,7 @@ export function TemplateForm({ template, suggestions }: { template: Prescription
   const form = useSubmit((input: TemplateFormInput) => saveTemplateAction(template?.id ?? null, input));
 
   return (
-    <form
+    <Form
       className="space-y-6"
       onSubmit={(e) => {
         e.preventDefault();
@@ -68,6 +68,6 @@ export function TemplateForm({ template, suggestions }: { template: Prescription
           {template ? "Save changes" : "Save template"}
         </SubmitButton>
       </div>
-    </form>
+    </Form>
   );
 }

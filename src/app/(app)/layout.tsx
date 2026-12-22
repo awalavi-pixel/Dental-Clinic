@@ -7,19 +7,22 @@ import { NotificationBell } from "@/components/layout/notification-bell";
 import { UserMenu } from "@/components/layout/user-menu";
 import { ROLE_LABELS } from "@/lib/permissions";
 import { formatClock, formatRelative, today } from "@/lib/dates";
+import { logoUrl } from "@/lib/settings";
 import { getSettings, requireUser } from "@/server/auth";
-import { generateDailyAlerts, listNotifications } from "@/server/services/notifications";
+import { collectAlerts } from "@/server/services/alerts";
+import { listNotifications } from "@/server/services/notifications";
 import { isClinicOpen, sidebarBadges } from "@/server/queries/shell";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
   const settings = await getSettings();
   const day = today(settings.timezone);
-  await generateDailyAlerts(day);
-  const [badges, notes, jar] = await Promise.all([sidebarBadges(day, settings.timezone), listNotifications(user.id), cookies()]);
+  await collectAlerts(settings, day);
+  const [badges, notes, jar] = await Promise.all([sidebarBadges(day, settings.timezone), listNotifications(user.id, { limit: 15 }), cookies()]);
   const theme = jar.get("theme")?.value === "light" ? "light" : "dark";
   const sidebarProps = {
     clinicName: settings.name,
+    logo: logoUrl(settings),
     permissions: user.permissions,
     badges,
     hours: `${formatClock(settings.openingTime)} – ${formatClock(settings.closingTime)}`,

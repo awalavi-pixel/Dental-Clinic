@@ -1,12 +1,15 @@
-import { and, desc, notLike, sql } from "drizzle-orm";
-import { auditLogs } from "@/lib/db/schema";
+import { and, count, desc, eq, gte, ilike, inArray, like, lt, notInArray, notLike, or, sql, type SQL } from "drizzle-orm";
+import { auditLogs, staff, suppliers, treatments } from "@/lib/db/schema";
 import { db, type DbOrTx } from "@/lib/db";
+import { closedEntities, entitiesOf, type AuditArea, type AuditEntity, type AuditKind } from "@/lib/audit";
+import { rangeToUtc, type DateString } from "@/lib/dates";
+import type { Permission } from "@/lib/permissions";
 
 export type Actor = { id: string; name: string; ip?: string | null };
 
 export type AuditEntry = {
   action: string;
-  entityType: string;
+  entityType: AuditEntity;
   entityId?: string | null;
   patientId?: string | null;
   summary: string;
@@ -66,31 +69,118 @@ export async function auditDocumentView(actor: Actor, document: { id: string; pa
     )`);
 }
 
-/** A patient's activity history (everything staff did on the file), newest first. Opening and printing the file are an access log, shown only with `includeViews`. */
-export async function listPatientTimeline(patientId: string, options: { includeViews: boolean; limit?: number }) {
-  return db
-    .select({ id: auditLogs.id, at: auditLogs.at, staffName: auditLogs.staffName, action: auditLogs.action, summary: auditLogs.summary })
-    .from(auditLogs)
-    .where(sql`${auditLogs.patientId} = ${patientId} ${options.includeViews ? sql`` : sql`and ${auditLogs.action} not in ('patient.view', 'patient.print', 'document.view')`}`)
-    .orderBy(sql`${auditLogs.at} desc, ${auditLogs.id} desc`)
-    .limit(options.limit ?? 200);
+/* ---------------------------------------------------------------- reading */
+
+/** Records opened, printed or exported, as opposed to changed. */
+const isAccess = or(like(auditLogs.action, "%.view"), like(auditLogs.action, "%.print"), like(auditLogs.action, "%.export"))!;
+const isSignIn = like(auditLogs.action, "auth.%");
+const isChange = and(
+  notLike(auditLogs.action, "auth.%"),
+  notLike(auditLogs.action, "%.view"),
+  notLike(auditLogs.action, "%.print"),
+  notLike(auditLogs.action, "%.export"),
+)!;
+
+/** Entries whose record the reader may open: what an entry says can reveal clinical or financial details. */
+function readable(permissions: readonly Permission[]): SQL | undefined {
+  const closed = closedEntities(permissions);
+  return closed.length ? notInArray(auditLogs.entityType, closed) : undefined;
 }
 
-/** The latest changes made anywhere in the clinic, for the dashboard: sign-ins, file openings, prints and exports are left out. */
-export async function listRecentActivity(limit: number) {
+const newestFirst = [desc(auditLogs.at), desc(auditLogs.id)];
+
+const entryColumns = {
+  id: auditLogs.id,
+  at: auditLogs.at,
+  staffName: auditLogs.staffName,
+  action: auditLogs.action,
+  entityType: auditLogs.entityType,
+  entityId: auditLogs.entityId,
+  patientId: auditLogs.patientId,
+  summary: auditLogs.summary,
+};
+
+/** A patient's history (what staff did on the file), newest first, for a reader with these permissions. Who opened and printed the file is shown to people who may see the audit log. */
+export async function listPatientTimeline(patientId: string, permissions: readonly Permission[], limit: number) {
   return db
-    .select({
-      id: auditLogs.id,
-      at: auditLogs.at,
-      staffName: auditLogs.staffName,
-      action: auditLogs.action,
-      entityType: auditLogs.entityType,
-      entityId: auditLogs.entityId,
-      patientId: auditLogs.patientId,
-      summary: auditLogs.summary,
-    })
+    .select(entryColumns)
     .from(auditLogs)
-    .where(and(notLike(auditLogs.action, "auth.%"), notLike(auditLogs.action, "%.view"), notLike(auditLogs.action, "%.print"), notLike(auditLogs.action, "%.export")))
-    .orderBy(desc(auditLogs.at), desc(auditLogs.id))
+    .where(and(eq(auditLogs.patientId, patientId), readable(permissions), permissions.includes("audit.view") ? undefined : isChange))
+    .orderBy(...newestFirst)
     .limit(limit);
+}
+
+/** The latest changes made anywhere in the clinic that a reader with these permissions may see. */
+export async function listRecentActivity(permissions: readonly Permission[], limit: number) {
+  return db.select(entryColumns).from(auditLogs).where(and(isChange, readable(permissions))).orderBy(...newestFirst).limit(limit);
+}
+
+/** What one staff member did last, sign-ins and opened files included. */
+export async function listStaffActivity(staffId: string, permissions: readonly Permission[], limit: number) {
+  return db.select(entryColumns).from(auditLogs).where(and(eq(auditLogs.staffId, staffId), readable(permissions))).orderBy(...newestFirst).limit(limit);
+}
+
+export type AuditFilters = {
+  q?: string;
+  staffId?: string;
+  patientId?: string;
+  area?: AuditArea;
+  kind?: AuditKind;
+  from?: DateString;
+  to?: DateString;
+};
+
+function auditConditions(filters: AuditFilters, permissions: readonly Permission[], timeZone: string): SQL | undefined {
+  const kinds: Record<AuditKind, SQL> = { changes: isChange, access: isAccess, signin: isSignIn };
+  return and(
+    // Text is searched only where it may be read: matching entries would otherwise reveal what they say.
+    filters.q ? and(ilike(auditLogs.summary, `%${filters.q.replace(/[\\%_]/g, "\\$&")}%`), readable(permissions)) : undefined,
+    filters.staffId ? eq(auditLogs.staffId, filters.staffId) : undefined,
+    filters.patientId ? eq(auditLogs.patientId, filters.patientId) : undefined,
+    filters.area ? inArray(auditLogs.entityType, entitiesOf(filters.area)) : undefined,
+    filters.kind ? kinds[filters.kind] : undefined,
+    filters.from ? gte(auditLogs.at, rangeToUtc(filters.from, filters.from, timeZone).start) : undefined,
+    filters.to ? lt(auditLogs.at, rangeToUtc(filters.to, filters.to, timeZone).end) : undefined,
+  );
+}
+
+/**
+ * A page of the audit log, newest first. Entries about records the reader has no access to are listed
+ * without their text (`summary` is null): that something happened, when and by whom is no secret here.
+ */
+export async function listAuditLog(filters: AuditFilters, permissions: readonly Permission[], timeZone: string, page: { limit: number; offset: number }) {
+  const where = auditConditions(filters, permissions, timeZone);
+  const closed = closedEntities(permissions);
+  const isClosed = closed.length ? inArray(auditLogs.entityType, closed) : sql`false`;
+  const [rows, [{ total }]] = await Promise.all([
+    db
+      .select({
+        ...entryColumns,
+        summary: sql<string | null>`case when ${isClosed} then null else ${auditLogs.summary} end`,
+        changes: sql<unknown>`case when ${isClosed} then null else ${auditLogs.changes} end`,
+        ipAddress: auditLogs.ipAddress,
+      })
+      .from(auditLogs)
+      .where(where)
+      .orderBy(...newestFirst)
+      .limit(page.limit)
+      .offset(page.offset),
+    db.select({ total: count() }).from(auditLogs).where(where),
+  ]);
+  return { rows, total };
+}
+
+/** Everyone who ever had a staff record, for filtering the log by person. */
+export async function listAuditStaff() {
+  return db.select({ id: staff.id, fullName: staff.fullName }).from(staff).orderBy(staff.fullName);
+}
+
+/** Names behind the ids stored in an entry's details: staff, treatments and suppliers. */
+export async function auditNames(): Promise<Map<string, string>> {
+  const [people, catalogue, companies] = await Promise.all([
+    db.select({ id: staff.id, name: staff.fullName }).from(staff),
+    db.select({ id: treatments.id, name: treatments.name }).from(treatments),
+    db.select({ id: suppliers.id, name: suppliers.name }).from(suppliers),
+  ]);
+  return new Map([...people, ...catalogue, ...companies].map((r) => [r.id, r.name]));
 }

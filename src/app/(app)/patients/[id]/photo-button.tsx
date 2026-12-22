@@ -4,7 +4,7 @@ import { Camera } from "lucide-react";
 import { Avatar } from "@/components/avatar";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { SubmitButton, useAction, useActionForm } from "@/components/form";
+import { Form, SubmitButton, useAction, useActionForm } from "@/components/form";
 import { FileField } from "@/components/file-field";
 import { removePatientPhotoAction, savePatientPhotoAction } from "@/server/actions/patients";
 import type { StorageStatus } from "@/server/storage";
@@ -39,7 +39,7 @@ function PhotoForm({ patientId, photo, storage, onDone }: { patientId: string; p
   const form = useActionForm(savePatientPhotoAction.bind(null, patientId), { onSuccess: onDone });
   const remove = useAction(removePatientPhotoAction, { onSuccess: onDone });
   return (
-    <form onSubmit={form.onSubmit}>
+    <Form onSubmit={form.onSubmit}>
       <DialogHeader>
         <DialogTitle>{photo ? "Change the profile photo" : "Add a profile photo"}</DialogTitle>
         <DialogDescription>It helps the front desk recognise the patient. It is cropped to a square around the face.</DialogDescription>
@@ -60,6 +60,6 @@ function PhotoForm({ patientId, photo, storage, onDone }: { patientId: string; p
           Save photo
         </SubmitButton>
       </DialogFooter>
-    </form>
+    </Form>
   );
 }

@@ -22,6 +22,7 @@ import {
   visits,
 } from "@/lib/db/schema";
 import { UserError } from "@/lib/action-result";
+import { fieldWords } from "@/lib/audit";
 import { addMonths, ageOn } from "@/lib/dates";
 import {
   checkbox,
@@ -218,7 +219,7 @@ export async function updatePatient(actor: Actor, id: string, input: PatientInpu
         entityType: "patient",
         entityId: id,
         patientId: id,
-        summary: `Updated details of ${before.fullName} (${before.patientCode}): ${Object.keys(changes).join(", ")}`,
+        summary: `Updated details of ${before.fullName} (${before.patientCode}): ${Object.keys(changes).map(fieldWords).join(", ")}`,
         changes,
       });
     }
@@ -238,7 +239,7 @@ export async function updateMedicalHistory(actor: Actor, patientId: string, inpu
     if (Object.keys(changes).length) {
       await audit(tx, actor, {
         action: "patient.medical_update",
-        entityType: "patient",
+        entityType: "medical_history",
         entityId: patientId,
         patientId,
         summary: `Updated medical history of ${patient.name}`,
@@ -615,6 +616,12 @@ export async function listNotes(patientId: string) {
     .leftJoin(staff, eq(staff.id, patientNotes.createdById))
     .where(and(eq(patientNotes.patientId, patientId), isNull(patientNotes.deletedAt)))
     .orderBy(desc(patientNotes.pinned), desc(patientNotes.createdAt));
+}
+
+/** "Ayesha Khan (ADC-000012)", archived patients included; null when there is no such patient. */
+export async function getPatientLabel(id: string): Promise<string | null> {
+  const [row] = await db.select({ name: patients.fullName, code: patients.patientCode }).from(patients).where(eq(patients.id, id));
+  return row ? `${row.name} (${row.code})` : null;
 }
 
 export async function listDentists() {

@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { ConfirmDialog } from "@/components/confirm-dialog";
-import { Field, SubmitButton, useAction, useSubmit } from "@/components/form";
+import { Field, Form, SubmitButton, useAction, useSubmit } from "@/components/form";
 import { TeethPicker } from "@/components/teeth-picker";
 import { TreatmentSelect } from "@/components/treatment-select";
 import type { ToothState } from "@/components/dental-chart";
@@ -93,7 +93,7 @@ function PlanForm({ context, plan, onDone }: PlanProps & { onDone: () => void })
   const total = sum(state.items.filter((i) => validAmount(i.estimatedCost)).map((i) => i.estimatedCost.replace(/,/g, "")));
 
   return (
-    <form
+    <Form
       className="flex min-h-0 flex-1 flex-col"
       onSubmit={(e) => {
         e.preventDefault();
@@ -185,7 +185,7 @@ function PlanForm({ context, plan, onDone }: PlanProps & { onDone: () => void })
           </SubmitButton>
         </div>
       </DialogFooter>
-    </form>
+    </Form>
   );
 }
 

@@ -1,7 +1,9 @@
+import { Writable } from "node:stream";
 import ExcelJS from "exceljs";
-import { isNumericColumn, type ColumnKind, type ReportCell, type ReportTable } from "@/lib/reports";
+import { UserError } from "@/lib/action-result";
+import { isNumericColumn, type ColumnKind, type ReportCell, type ReportColumn, type ReportTable } from "@/lib/reports";
 
-/** Excel workbooks with one sheet per table: typed numbers, frozen headings and totals in bold. */
+/** Excel workbooks with one sheet per table: typed numbers and dates, frozen headings and totals in bold. */
 
 const FORMATS: Record<ColumnKind, string | undefined> = {
   text: undefined,
@@ -9,6 +11,9 @@ const FORMATS: Record<ColumnKind, string | undefined> = {
   count: "#,##0",
   decimal: "0.0",
   percent: "0.0%",
+  quantity: "#,##0.##",
+  date: "yyyy-mm-dd",
+  datetime: "yyyy-mm-dd hh:mm",
 };
 
 const HEADER_FILL: ExcelJS.Fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFEAF2FB" } };
@@ -23,9 +28,19 @@ function sheetName(workbook: ExcelJS.Workbook, title: string): string {
   }
 }
 
-function excelValue(cell: ReportCell, kind: ColumnKind): string | number | null {
+function excelValue(cell: ReportCell, kind: ColumnKind): string | number | Date | null {
   if (cell === null) return null;
-  return kind === "text" ? String(cell) : Number(cell);
+  switch (kind) {
+    case "text":
+      return String(cell);
+    // Excel has no time zones and ExcelJS writes a date's UTC fields, so the clinic's clock time goes in as UTC.
+    case "date":
+      return new Date(`${cell}T00:00:00Z`);
+    case "datetime":
+      return new Date(`${String(cell).replace(" ", "T")}:00Z`);
+    default:
+      return Number(cell);
+  }
 }
 
 /** Adds a table as a sheet. `heading` lines go above it (the report's name, period and currency on the first sheet). */
@@ -72,4 +87,61 @@ export function addTableSheet(workbook: ExcelJS.Workbook, table: ReportTable, he
 
 export async function workbookBytes(workbook: ExcelJS.Workbook): Promise<Uint8Array<ArrayBuffer>> {
   return new Uint8Array(await workbook.xlsx.writeBuffer());
+}
+
+/* ------------------------------------------------------------ long exports */
+
+export type WorkbookWriter = ExcelJS.stream.xlsx.WorkbookWriter;
+
+/** Rows an Excel sheet holds, the heading included. */
+const SHEET_ROWS = 1_048_576;
+
+const WIDTHS: Record<ColumnKind, number> = { text: 24, money: 14, count: 10, decimal: 10, percent: 10, quantity: 12, date: 12, datetime: 17 };
+
+/** Builds a workbook whose rows are written away as they come, for exports too long to keep as cells. */
+export async function writeWorkbook(write: (workbook: WorkbookWriter) => Promise<void>): Promise<Uint8Array<ArrayBuffer>> {
+  const chunks: Buffer[] = [];
+  const stream = new Writable({
+    write(chunk: Buffer, _encoding, done) {
+      chunks.push(chunk);
+      done();
+    },
+  });
+  const workbook = new ExcelJS.stream.xlsx.WorkbookWriter({ stream, useStyles: true });
+  await write(workbook);
+  await workbook.commit();
+  return new Uint8Array(Buffer.concat(chunks));
+}
+
+/** Starts a sheet with a heading row that stays in view and can filter. Call `end` after its last row. */
+export function startSheet(workbook: WorkbookWriter, title: string, columns: ReportColumn[]) {
+  const sheet = workbook.addWorksheet(title, { views: [{ state: "frozen", ySplit: 1 }] });
+  sheet.columns = columns.map((c) => ({ header: c.label, width: Math.max(WIDTHS[c.kind], c.label.length + 4), style: { numFmt: FORMATS[c.kind] } }));
+  sheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: columns.length } };
+  const header = sheet.getRow(1);
+  header.eachCell((cell) => {
+    cell.font = { bold: true };
+    cell.fill = HEADER_FILL;
+  });
+  header.commit();
+  let rows = 1;
+  return {
+    add(cells: ReportCell[]) {
+      if (++rows > SHEET_ROWS) throw new UserError(`${title} has more rows than an Excel sheet can hold. Download it as CSV instead.`);
+      sheet.addRow(cells.map((cell, i) => excelValue(cell, columns[i].kind))).commit();
+    },
+    end: () => sheet.commit(),
+  };
+}
+
+/** A first sheet with a few lines about the file. */
+export function addNotesSheet(workbook: WorkbookWriter, title: string, lines: string[]): void {
+  const sheet = workbook.addWorksheet(title);
+  sheet.columns = [{ width: 90 }];
+  lines.forEach((line, i) => {
+    const row = sheet.addRow([line]);
+    if (i === 0) row.getCell(1).font = { bold: true, size: 14 };
+    row.commit();
+  });
+  sheet.commit();
 }

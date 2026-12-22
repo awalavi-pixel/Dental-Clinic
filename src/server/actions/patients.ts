@@ -5,7 +5,6 @@ import { z } from "zod";
 import { failure, handleActionError, success, UserError, validationFailure, type ActionResult } from "@/lib/action-result";
 import { formArray, formToObject, requiredText } from "@/lib/validation";
 import { today } from "@/lib/dates";
-import { isImage } from "@/lib/files";
 import { actorFor, getSettings, requirePermission, requireUser } from "../auth";
 import { readUpload, storeFile } from "../files";
 import { profilePhoto } from "../images";
@@ -197,10 +196,9 @@ export async function savePatientPhotoAction(patientId: string, formData: FormDa
     const user = await requirePermission("patients.edit");
     const id = z.uuid().parse(patientId);
     const photoError = (message: string) => failure(message, { photo: [message] });
-    const file = await readUpload(formData.get("photo"));
+    const file = await readUpload(formData.get("photo"), "picture");
     if (!file.ok) return photoError(file.error);
     if (!file.upload) return photoError("Choose a photo");
-    if (!isImage(file.upload.type)) return photoError("Choose a JPEG, PNG or WebP image.");
     let photo: Uint8Array;
     try {
       photo = await profilePhoto(file.upload.bytes);

@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE } from "@/lib/auth/constants";
 
-const PUBLIC_PREFIXES = ["/login", "/setup", "/api/cron/", "/api/health"];
+// The logo is on the sign-in page, so it is served without a session.
+const PUBLIC_PREFIXES = ["/login", "/setup", "/clinic-logo", "/api/cron/", "/api/health"];
 
 /**
  * Optimistic gate: requests without a session cookie are sent to the login page. The session itself

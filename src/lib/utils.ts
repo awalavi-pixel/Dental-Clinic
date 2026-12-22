@@ -40,3 +40,10 @@ export function fillTemplate(template: string, values: Record<string, string>): 
 export function pluralize(count: number, singular: string, plural = `${singular}s`): string {
   return `${count} ${count === 1 ? singular : plural}`;
 }
+
+const listFormat = new Intl.ListFormat("en-GB");
+
+/** "Monday, Tuesday and Friday". */
+export function formatList(items: readonly string[]): string {
+  return listFormat.format(items);
+}

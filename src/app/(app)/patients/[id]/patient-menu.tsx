@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/input";
-import { Field, SubmitButton, useAction, useActionForm } from "@/components/form";
+import { Field, Form, SubmitButton, useAction, useActionForm } from "@/components/form";
 import { archivePatientAction, restorePatientAction } from "@/server/actions/patients";
 
 export function PatientMenu({
@@ -78,7 +78,7 @@ export function PatientMenu({
 function ArchiveForm({ patientId, patientName, onCancel }: { patientId: string; patientName: string; onCancel: () => void }) {
   const archive = useActionForm(archivePatientAction.bind(null, patientId));
   return (
-    <form onSubmit={archive.onSubmit}>
+    <Form onSubmit={archive.onSubmit}>
       <DialogHeader>
         <DialogTitle>Archive {patientName}?</DialogTitle>
         <DialogDescription>
@@ -99,6 +99,6 @@ function ArchiveForm({ patientId, patientName, onCancel }: { patientId: string; 
           Archive patient
         </SubmitButton>
       </DialogFooter>
-    </form>
+    </Form>
   );
 }

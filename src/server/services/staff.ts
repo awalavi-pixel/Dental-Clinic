@@ -1,7 +1,7 @@
 import { and, asc, count, desc, eq, gte, inArray, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { db, type DbOrTx, type Transaction } from "@/lib/db";
-import { appointments, auditLogs, doctors, sessions, staff } from "@/lib/db/schema";
+import { appointments, doctors, sessions, staff } from "@/lib/db/schema";
 import { UserError } from "@/lib/action-result";
 import { hashPassword, temporaryPassword } from "@/lib/auth/password";
 import { ROLE_LABELS, ROLES, type Role } from "@/lib/permissions";
@@ -298,16 +298,6 @@ export async function getStaffMember(id: string) {
 }
 
 export type StaffMember = NonNullable<Awaited<ReturnType<typeof getStaffMember>>>;
-
-/** What a staff member did in the system, newest first (the audit log filtered to them). */
-export async function listStaffActivity(staffId: string, limit = 50) {
-  return db
-    .select({ id: auditLogs.id, at: auditLogs.at, action: auditLogs.action, summary: auditLogs.summary, patientId: auditLogs.patientId })
-    .from(auditLogs)
-    .where(eq(auditLogs.staffId, staffId))
-    .orderBy(desc(auditLogs.at), desc(auditLogs.id))
-    .limit(limit);
-}
 
 /** The devices a staff member is signed in on: sessions past neither their expiry nor the idle timeout. */
 export async function listStaffSessions(staffId: string, idleMinutes: number) {

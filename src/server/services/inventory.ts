@@ -203,9 +203,7 @@ export async function recordMovement(actor: Actor, itemId: string, input: Moveme
     // Alert when stock falls to its minimum, rather than waiting for the daily check.
     const min = money(item.minStock);
     if (min.greaterThan(0) && balance.lessThanOrEqualTo(min) && before.greaterThan(min)) {
-      await notifyStaff(tx, {
-        permission: "inventory.manage",
-        type: "low_stock",
+      await notifyStaff(tx, "low_stock", {
         title: `Low stock: ${item.name}`,
         body: `${formatQuantity(balance)} ${item.unit} left.`,
         link: `/inventory/${itemId}`,
