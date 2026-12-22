@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   addDays, addMonths, ageOn, clockFromMinutes, daysBetween, eachDay, endOfMonth, formatClock, formatDate, formatDateTime, formatDuration, formatPeriod, formatRange, formatRelative,
-  formatWorkingDays, isDateString, isTimeString, lastMonths, minutesOfDay, rangeToUtc, startOfWeek, toZoned, zonedToUtc,
+  formatWorkingDays, isDateString, isTimeString, lastMonths, minutesOfDay, monthsBetween, rangeToUtc, startOfWeek, toZoned, zonedToUtc,
 } from "@/lib/dates";
 
 const KARACHI = "Asia/Karachi";
@@ -36,6 +36,13 @@ describe("calendar dates", () => {
     expect(ageOn("1990-12-22", "2026-12-21")).toBe(35);
     expect(ageOn("1990-12-22", "2026-12-22")).toBe(36);
     expect(ageOn("2000-02-29", "2026-02-28")).toBe(25);
+  });
+
+  it("counts whole months", () => {
+    expect(monthsBetween("2025-12-22", "2026-12-22")).toBe(12);
+    expect(monthsBetween("2025-12-23", "2026-12-22")).toBe(11);
+    expect(monthsBetween("2026-11-30", "2027-01-01")).toBe(1);
+    expect(monthsBetween("2026-12-22", "2026-12-22")).toBe(0);
   });
 });
 

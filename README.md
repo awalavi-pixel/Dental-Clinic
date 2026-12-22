@@ -24,7 +24,7 @@ The clinic's management system: patients, appointments, treatment records, billi
 | Lab work | Crowns, dentures and other work made by a dental laboratory: what is out, what is late, and what is back while the patient has no visit booked, with a slip to send along |
 | Documents | X-rays, reports and photos on the patient's file, consents, and a before-and-after gallery that shows a photo for marketing only with the patient's consent |
 | Billing | Invoices, discounts with a reason and the person who allowed them, part payments, receipts, corrections that keep the old figures, and the daily cash closing |
-| Follow-ups | What is due and overdue, with a WhatsApp message ready to send |
+| Follow-ups | What is due and overdue, with a WhatsApp message ready to send, and a recall list of patients whose treatment is not finished or who have not been in for a year (the months are a setting) while nothing is planned for them |
 | Running the clinic | Stock with expiry dates and suppliers, expenses, staff |
 | Insight | Dashboard and reports for any period, as Excel, CSV and PDF |
 | Search | One search (Ctrl K or ⌘ K) for patients, appointments, visits, treatments, prices, invoices, payments, prescriptions, stock, expenses and staff |

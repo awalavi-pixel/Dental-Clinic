@@ -148,7 +148,7 @@ function PatientHeader({ patient, stats, user, settings }: { patient: PatientRec
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-[22px] font-semibold tracking-tight">{patient.fullName}</h1>
               {patient.category !== "regular" && <Badge tone={patient.category === "vip" ? "amber" : "violet"}>{patientCategoryLabels[patient.category]}</Badge>}
-              {patient.status === "inactive" && <Badge>Inactive</Badge>}
+              {patient.status === "inactive" && <Badge className="h-auto min-h-[22px] whitespace-normal py-0.5">{["Inactive", patient.inactiveReason].filter(Boolean).join(": ")}</Badge>}
               {patient.deletedAt && <Badge tone="red">Archived</Badge>}
             </div>
             <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-muted-foreground">

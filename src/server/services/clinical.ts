@@ -14,7 +14,7 @@ import { insertInvoice, insertPayment, normalizeDiscount } from "./billing";
 import { applyChartChange, describeChartChange } from "./dental-chart";
 import { followUpDetailsSchema, insertFollowUp } from "./followups";
 import { fitLabWork } from "./lab";
-import { requireActivePatient } from "./patients";
+import { requireActivePatient, welcomeBack } from "./patients";
 import { isOpenTo, requireOpenRecord, type RecordActor, type RecordReader } from "./record-access";
 import { requireDentist } from "./staff";
 import { hasWords, identifiesPatient } from "./matching";
@@ -106,6 +106,7 @@ async function resolveVisit(tx: Transaction, actor: Actor, input: RecordInput, c
     patientId: input.patientId,
     summary: `Opened a visit for ${patientLabel} on ${formatDate(input.performedOn)}`,
   });
+  await welcomeBack(tx, actor, input.patientId);
   return created;
 }
 

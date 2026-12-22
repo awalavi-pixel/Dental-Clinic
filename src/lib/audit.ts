@@ -124,6 +124,7 @@ const FIELD_NAMES: Record<string, string> = {
   whatsappFollowUpTemplate: "follow-up text",
   whatsappPaymentTemplate: "balance text",
   whatsappLabTemplate: "lab work text",
+  whatsappRecallTemplate: "recall text",
   reminderOffsetsMinutes: "sent before",
 };
 

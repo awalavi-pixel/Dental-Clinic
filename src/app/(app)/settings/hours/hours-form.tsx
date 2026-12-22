@@ -64,7 +64,7 @@ export function HoursForm({ defaults, timezone }: { defaults: Defaults; timezone
           </Select>
         </Field>
       </FormSection>
-      <FormSection title="Patients not seen for a while" description="For the Inactive filter in the patient list and the patient report.">
+      <FormSection title="Patients not seen for a while" description="They come up for a call under Follow-ups → Recall, and count as inactive in the patient list and the patient report.">
         <Field label="Months without a visit" htmlFor="inactivePatientMonths" required error={form.error("inactivePatientMonths")}>
           <Input id="inactivePatientMonths" name="inactivePatientMonths" type="number" inputMode="numeric" min={1} max={60} defaultValue={defaults.inactivePatientMonths} />
         </Field>

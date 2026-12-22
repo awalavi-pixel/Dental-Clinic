@@ -205,6 +205,9 @@ export const clinicSettings = pgTable(
     whatsappLabTemplate: text("whatsapp_lab_template")
       .notNull()
       .default("Assalam-o-Alaikum {patient}, this is {clinic}. We have received your {work} from the laboratory. Please reply here or call {phone} to book your visit."),
+    whatsappRecallTemplate: text("whatsapp_recall_template")
+      .notNull()
+      .default("Assalam-o-Alaikum {patient}, this is {clinic}. We last saw you on {last_visit}. Would you like to book your next visit? Please reply here or call {phone}."),
     remindersEnabled: boolean("reminders_enabled").notNull().default(false),
     reminderChannel: commChannel("reminder_channel").notNull().default("whatsapp"),
     reminderOffsetsMinutes: integer("reminder_offsets_minutes").array().notNull().default(sql`'{1440,120}'::integer[]`),
@@ -325,6 +328,7 @@ export const patients = pgTable(
     registrationSource: registrationSource("registration_source").notNull().default("walk_in"),
     assignedDentistId: uuid("assigned_dentist_id").references(() => staff.id),
     status: patientStatus("status").notNull().default("active"),
+    inactiveReason: text("inactive_reason"),
     internalNotes: text("internal_notes"),
     photoKey: text("photo_key"),
     // Last 10 digits of the phone numbers: matches 0334-…, +92 334 … and 92334… alike.

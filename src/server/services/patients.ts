@@ -66,6 +66,7 @@ export const patientSchema = z
     registrationSource: z.enum(["walk_in", "referral", "phone", "whatsapp", "facebook", "instagram", "google", "website", "other"]),
     assignedDentistId: optionalUuid(),
     status: z.enum(["active", "inactive"]).default("active"),
+    inactiveReason: optionalText(200),
     internalNotes: optionalText(2000),
   })
   .superRefine((v, ctx) => {
@@ -105,6 +106,7 @@ function toRow(input: PatientInput, today: string, keepEstimate?: string | null)
     dateOfBirth,
     dobEstimated: estimated,
     referredByName: input.referredByPatientId ? null : input.referredByName,
+    inactiveReason: input.status === "inactive" ? input.inactiveReason : null,
   };
 }
 
@@ -318,6 +320,47 @@ export async function requireActivePatient(conn: DbOrTx, id: string): Promise<{ 
   return row;
 }
 
+export const inactiveReasonSchema = requiredText(200, "Give the reason");
+
+/** Marks a patient who will not be coming back. They leave the recall list and count as inactive until they book or come in. */
+export async function markInactive(actor: Actor, id: string, reason: string): Promise<void> {
+  await db.transaction(async (tx) => {
+    const patient = await requireActivePatient(tx, id);
+    const [marked] = await tx
+      .update(patients)
+      .set({ status: "inactive", inactiveReason: reason })
+      .where(and(eq(patients.id, id), eq(patients.status, "active")))
+      .returning({ id: patients.id });
+    if (!marked) throw new UserError("This patient is already marked as inactive.");
+    await audit(tx, actor, {
+      action: "patient.update",
+      entityType: "patient",
+      entityId: id,
+      patientId: id,
+      summary: `Marked ${patient.name} (${patient.code}) as inactive: ${reason}`,
+      changes: { status: { from: "active", to: "inactive" } },
+    });
+  });
+}
+
+/** A patient marked inactive who books or comes in is active again. */
+export async function welcomeBack(tx: Transaction, actor: Actor, id: string): Promise<void> {
+  const [back] = await tx
+    .update(patients)
+    .set({ status: "active", inactiveReason: null })
+    .where(and(eq(patients.id, id), eq(patients.status, "inactive")))
+    .returning({ name: patients.fullName, code: patients.patientCode });
+  if (!back) return;
+  await audit(tx, actor, {
+    action: "patient.update",
+    entityType: "patient",
+    entityId: id,
+    patientId: id,
+    summary: `${back.name} (${back.code}) is an active patient again`,
+    changes: { status: { from: "inactive", to: "active" } },
+  });
+}
+
 /**
  * Moves every record of `duplicateId` onto `primaryId`, then archives the duplicate with a pointer to
  * the primary. Nothing is deleted: invoices, payments, chart history and documents all move intact.
@@ -451,12 +494,12 @@ export type PatientListFilters = {
 
 export const PATIENTS_PAGE_SIZE = 25;
 
-/**
- * Marked inactive, or not seen since the given date (counted from registration for a patient who never
- * came) with nothing booked. The date comes from the "inactive after" setting.
- */
+/** The day a patient was last at the clinic: their last visit, or the registration of one who never had a visit. */
+export const lastSeenSql = sql<string>`greatest(${patients.registrationDate}, (select max(v.visit_date) from ${visits} v where v.patient_id = ${patients.id}))`;
+
+/** Marked inactive, or not seen since the given date with nothing booked. The date comes from the "inactive after" setting. */
 export function inactivePatient(since: string): SQL {
-  return sql`(${patients.status} = 'inactive' or greatest(${patients.registrationDate}, coalesce((select max(v.visit_date) from ${visits} v where v.patient_id = ${patients.id}), ${patients.registrationDate})) < ${since}
+  return sql`(${patients.status} = 'inactive' or ${lastSeenSql} < ${since}
     and not exists (select 1 from ${appointments} a where a.patient_id = ${patients.id} and a.starts_at >= now() and a.status in ('scheduled', 'confirmed')))`;
 }
 

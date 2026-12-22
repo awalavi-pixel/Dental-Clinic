@@ -67,7 +67,7 @@ export function NewFollowUpByLink({ context, closeHref }: { context: FollowUpFor
   return <FollowUpFormDialog open onOpenChange={() => router.replace(closeHref)} target={{ kind: "create", patient: null }} context={context} />;
 }
 
-function FollowUpFormDialog({ open, onOpenChange, target, context }: { open: boolean; onOpenChange: (open: boolean) => void; target: Target; context: FollowUpFormContext }) {
+export function FollowUpFormDialog({ open, onOpenChange, target, context }: { open: boolean; onOpenChange: (open: boolean) => void; target: Target; context: FollowUpFormContext }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent size="md">

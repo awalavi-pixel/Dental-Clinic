@@ -86,6 +86,11 @@ export const MESSAGE_TEMPLATES = {
     use: "Filled in from the lab work that is ready to fit.",
     placeholders: { patient: PATIENT, clinic: CLINIC, work: "What was made, such as a crown", phone: PHONE },
   },
+  whatsappRecallTemplate: {
+    label: "Recall",
+    use: "Filled in from the recall list: patients with treatment still to do, or not seen for a while.",
+    placeholders: { patient: PATIENT, clinic: CLINIC, last_visit: "The day they were last at the clinic", phone: PHONE },
+  },
 } as const satisfies Record<string, { label: string; use: string; placeholders: Record<string, string> }>;
 export type MessageTemplate = keyof typeof MESSAGE_TEMPLATES;
 export const MESSAGE_TEMPLATE_KEYS = Object.keys(MESSAGE_TEMPLATES) as MessageTemplate[];

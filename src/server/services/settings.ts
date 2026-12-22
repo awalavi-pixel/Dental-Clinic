@@ -139,6 +139,7 @@ export const templatesSchema = z.object({
   whatsappFollowUpTemplate: messageText("whatsappFollowUpTemplate"),
   whatsappPaymentTemplate: messageText("whatsappPaymentTemplate"),
   whatsappLabTemplate: messageText("whatsappLabTemplate"),
+  whatsappRecallTemplate: messageText("whatsappRecallTemplate"),
 });
 
 export const alertsSchema = z.object({ staffAlerts: listOf(z.enum(STAFF_ALERT_KEYS)) });

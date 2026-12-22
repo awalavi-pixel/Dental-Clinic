@@ -115,7 +115,7 @@ export default async function PrintPatientPage({ params }: PageProps<"/patients/
                 : patient.deletedAt
                   ? `Archived ${formatDateTime(patient.deletedAt, tz)}`
                   : patient.status === "inactive"
-                    ? "Inactive patient"
+                    ? ["Inactive patient", patient.inactiveReason].filter(Boolean).join(": ")
                     : "Active patient"}
             </p>
           </section>

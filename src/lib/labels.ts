@@ -106,6 +106,7 @@ export const communicationPurposeLabels: Record<string, string> = {
   follow_up: "Follow-up",
   payment_reminder: "Payment reminder",
   lab_work: "Lab work",
+  recall: "Recall",
   general: "General",
 };
 

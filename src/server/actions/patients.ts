@@ -15,6 +15,8 @@ import {
   duplicateOverride,
   findDuplicates,
   getMergeSummary,
+  inactiveReasonSchema,
+  markInactive,
   medicalSchema,
   mergePatients,
   patientSchema,
@@ -111,6 +113,19 @@ export async function restorePatientAction(patientId: string): Promise<ActionRes
   }
   revalidatePath("/", "layout");
   return success("Patient restored.");
+}
+
+export async function markPatientInactive(patientId: string, reason: string): Promise<ActionResult> {
+  try {
+    const user = await requirePermission("patients.edit");
+    const parsed = inactiveReasonSchema.safeParse(reason);
+    if (!parsed.success) return failure(parsed.error.issues[0].message);
+    await markInactive(await actorFor(user), z.uuid().parse(patientId), parsed.data);
+  } catch (error) {
+    return handleActionError(error);
+  }
+  revalidatePath("/", "layout");
+  return success("Patient marked as inactive.");
 }
 
 export async function mergePatientsAction(primaryId: string, duplicateId: string): Promise<ActionResult> {

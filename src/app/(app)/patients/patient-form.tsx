@@ -36,6 +36,7 @@ export type PatientFormDefaults = {
   registrationSource?: string;
   assignedDentistId?: string | null;
   status?: string;
+  inactiveReason?: string | null;
   internalNotes?: string | null;
   medical?: {
     conditions: string[];
@@ -68,6 +69,7 @@ export function PatientForm({
   const [dob, setDob] = useState(defaults.dobEstimated ? "" : (defaults.dateOfBirth ?? ""));
   const [sameWhatsapp, setSameWhatsapp] = useState(mode === "create" || (!!defaults.whatsapp && defaults.whatsapp === defaults.phone));
   const [referrer, setReferrer] = useState<PickedPatient | null>(defaults.referredBy ?? null);
+  const [status, setStatus] = useState(defaults.status ?? "active");
   const [liveDuplicates, setLiveDuplicates] = useState<DuplicateCandidate[]>([]);
   const [, startCheck] = useTransition();
   const formRef = useRef<HTMLFormElement>(null);
@@ -277,10 +279,15 @@ export function PatientForm({
           )}
           {mode === "edit" && (
             <Field label="Status" htmlFor="status" error={form.error("status")}>
-              <Select id="status" name="status" defaultValue={defaults.status ?? "active"}>
+              <Select id="status" name="status" value={status} onChange={(e) => setStatus(e.target.value)}>
                 <option value="active">Active</option>
                 <option value="inactive">Inactive</option>
               </Select>
+            </Field>
+          )}
+          {status === "inactive" && (
+            <Field label="Why inactive" htmlFor="inactiveReason" error={form.error("inactiveReason")} hint="Booking a visit makes the patient active again.">
+              <Input id="inactiveReason" name="inactiveReason" placeholder="e.g. Moved to another city" defaultValue={defaults.inactiveReason ?? ""} />
             </Field>
           )}
           <Field label="Internal notes" htmlFor="internalNotes" error={form.error("internalNotes")} className="sm:col-span-2">

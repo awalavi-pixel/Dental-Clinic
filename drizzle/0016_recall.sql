@@ -1,0 +1,2 @@
+ALTER TABLE "clinic_settings" ADD COLUMN "whatsapp_recall_template" text DEFAULT 'Assalam-o-Alaikum {patient}, this is {clinic}. We last saw you on {last_visit}. Would you like to book your next visit? Please reply here or call {phone}.' NOT NULL;--> statement-breakpoint
+ALTER TABLE "patients" ADD COLUMN "inactive_reason" text;

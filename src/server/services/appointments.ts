@@ -19,7 +19,7 @@ import { ACTIVE_STATUSES, APPOINTMENT_SOURCES, OPEN_STATUSES, TRANSITIONS, type 
 import { audit, type Actor } from "./audit";
 import { closedOn } from "./days-off";
 import { identifiesPatient } from "./matching";
-import { requireActivePatient } from "./patients";
+import { requireActivePatient, welcomeBack } from "./patients";
 import { cancelReminders, planReminders } from "./reminders";
 import type { ClinicSettings } from "./settings";
 
@@ -109,6 +109,7 @@ export async function insertAppointment(
       createdById: actor.id,
     })
     .returning({ id: appointments.id });
+  await welcomeBack(tx, actor, patientId);
   await planReminders(tx, settings, created.id);
   if (input.followUpId) {
     await tx
@@ -248,6 +249,7 @@ async function openVisit(tx: Transaction, actor: Actor, appt: typeof appointment
     .insert(visits)
     .values({ patientId: appt.patientId, appointmentId: appt.id, dentistId: appt.dentistId, visitDate, checkInAt: now, reason, createdById: actor.id })
     .returning({ id: visits.id });
+  await welcomeBack(tx, actor, appt.patientId);
   return visit.id;
 }
 

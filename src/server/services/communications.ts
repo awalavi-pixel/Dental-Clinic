@@ -6,7 +6,7 @@ import { UserError } from "@/lib/action-result";
 import type { DeliveryReport } from "../messaging";
 import { audit, type Actor } from "./audit";
 
-export const COMMUNICATION_PURPOSES = ["appointment_reminder", "follow_up", "payment_reminder", "lab_work", "general"] as const;
+export const COMMUNICATION_PURPOSES = ["appointment_reminder", "follow_up", "payment_reminder", "lab_work", "recall", "general"] as const;
 
 export const manualMessageSchema = z.object({
   patientId: z.uuid(),

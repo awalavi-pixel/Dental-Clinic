@@ -11,6 +11,7 @@ import { countBookedOnDaysOff, listDaysOff } from "./days-off";
 import { followUpSummary } from "./followups";
 import { inventorySummary } from "./inventory";
 import { labSummary } from "./lab";
+import { countTreatmentLeft } from "./recall";
 import { isOpenTo, type RecordReader } from "./record-access";
 import type { ClinicSettings } from "./settings";
 
@@ -49,8 +50,9 @@ export async function overdueInvoices(today: DateString): Promise<{ count: numbe
 export async function listPendingTasks(person: RecordReader, settings: ClinicSettings, today: DateString): Promise<PendingTask[]> {
   const has = (p: Permission) => person.permissions.includes(p);
   const tz = settings.timezone;
-  const [followUps, lab, onDaysOff, notReminded, unfinished, unconfirmed, daysToClose, overdue, [toInvoice], stock] = await Promise.all([
+  const [followUps, treatmentLeft, lab, onDaysOff, notReminded, unfinished, unconfirmed, daysToClose, overdue, [toInvoice], stock] = await Promise.all([
     has("followups.manage") ? followUpSummary(today, tz) : null,
+    has("followups.manage") ? countTreatmentLeft(today, tz) : 0,
     has("lab.manage") ? labSummary(person, { today, timeZone: tz }) : null,
     has("appointments.manage") ? countBookedOnDaysOff(tz) : 0,
     has("appointments.manage") ? countAppointments(today, addDays(today, 30), "not_reminded", tz) : 0,
@@ -107,6 +109,7 @@ export async function listPendingTasks(person: RecordReader, settings: ClinicSet
       href: unconfirmed?.href ?? "",
       urgent: false,
     },
+    { key: "recall", count: treatmentLeft, label: "Treatment not finished, no visit booked", detail: "Call the patients to book it", href: "/follow-ups?view=recall&why=treatment", urgent: false },
     { key: "toInvoice", count: toInvoice.count, label: "Treatments not invoiced", detail: "Recorded with a charge, on no invoice", href: "/treatments?invoice=none", urgent: false },
     { key: "overdue", count: overdue?.count ?? 0, label: "Invoices past their due date", detail: "Remind the patients", href: overdue?.href ?? "", urgent: false },
     {

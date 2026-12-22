@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { addMonths } from "@/lib/dates";
 import { expectPdf, field, figure, fillIn, inDays, pickPatient, register, someone } from "./support/clinic";
 import { signedInAs } from "./support/settings";
 
@@ -212,6 +213,59 @@ test("a booking is confirmed, moved and cancelled without leaving the calendar",
   await page.getByRole("button", { name: "Cancel appointment" }).click();
   await expect(entry).toHaveCount(0);
   await expect(page).toHaveURL(`/calendar?view=day&date=${date}`);
+});
+
+test("patients who have not been in for a while are called, booked, or left in peace", async ({ page }) => {
+  const [back, gone] = [someone("Nasreen"), someone("Tariq")];
+  const lastYear = addMonths(inDays(0), -14);
+  const row = (patient: { name: string }) => page.getByRole("row", { name: patient.name });
+  const recall = async (patient: { name: string }) => {
+    await page.goto(`/follow-ups?view=recall&q=${encodeURIComponent(patient.name)}`);
+  };
+  const more = async (patient: { name: string }, item: string) => {
+    await row(patient).getByRole("button", { name: "More actions" }).click();
+    await page.getByRole("menuitem", { name: item }).click();
+  };
+
+  for (const patient of [back, gone]) {
+    await page.goto("/patients/new");
+    await fillIn(page, { "Full name": patient.name, Phone: patient.phone, "Registration date": lastYear });
+    await page.getByRole("button", { name: "Register patient" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: patient.name })).toBeVisible();
+  }
+
+  await test.step("the call is remembered on the list", async () => {
+    await page.goto("/follow-ups");
+    await page.getByRole("link", { name: "Recall" }).click();
+    await page.getByPlaceholder("Patient or phone").fill(back.name);
+    await expect(row(back)).toContainText("Not seen for 14 months");
+    await expect(row(back)).toContainText("Not contacted");
+    await expect(row(back).getByRole("link", { name: `Message ${back.name} on WhatsApp` })).toHaveAttribute("href", /We%20last%20saw%20you%20on/);
+    await more(back, "Log a phone call");
+    await field(page, "What was discussed").fill("No answer");
+    await page.getByRole("button", { name: "Save call" }).click();
+    await expect(row(back)).toContainText("No answer");
+  });
+
+  await test.step("a booked patient leaves the list", async () => {
+    await row(back).getByRole("link", { name: "Book" }).click();
+    await fillIn(page, { Date: inDays(44), Time: "12:00" });
+    await page.getByRole("button", { name: "Book appointment" }).click();
+    await expect(page.getByText("Appointment booked")).toBeVisible();
+    await recall(back);
+    await expect(page.getByText("No patients match here")).toBeVisible();
+  });
+
+  await test.step("so does one who will not be back, with the reason on file", async () => {
+    await recall(gone);
+    await more(gone, "Mark as inactive");
+    await field(page, "Reason").fill("Moved to another city");
+    await page.getByRole("button", { name: "Mark as inactive" }).click();
+    await expect(page.getByText("No patients match here")).toBeVisible();
+    await page.goto(`/patients?q=${gone.phone}`);
+    await page.getByRole("link", { name: gone.name }).first().click();
+    await expect(page.getByRole("main")).toContainText("Inactive: Moved to another city");
+  });
 });
 
 test("the search above a list gives way to a click, and empties with the filters", async ({ page }) => {

@@ -91,12 +91,13 @@ export const DATASETS = {
       registration_source: ["How they found us", "text", registrationSourceLabels],
       referred_by: ["Referred by", "text"],
       dentist: ["Assigned dentist", "text"],
+      inactive_reason: ["Why inactive", "text"],
       internal_notes: ["Internal notes", "text"],
     },
     query: () => sql`
       select p.patient_code, p.full_name, p.registration_date, p.gender, p.date_of_birth, ${yesNo("p.dob_estimated")} as dob_estimated, p.phone, p.whatsapp, p.email, p.cnic,
         p.address, p.city, p.guardian_name, p.emergency_contact_name, p.emergency_contact_phone, p.emergency_contact_relation, p.category, p.registration_source,
-        coalesce(r.full_name || ' (' || r.patient_code || ')', p.referred_by_name) as referred_by, d.full_name as dentist, p.internal_notes,
+        coalesce(r.full_name || ' (' || r.patient_code || ')', p.referred_by_name) as referred_by, d.full_name as dentist, p.inactive_reason, p.internal_notes,
         case when m.id is not null then 'Merged into ' || m.patient_code when p.deleted_at is not null then 'Archived' when p.status = 'inactive' then 'Inactive' else 'Active' end as status
       from patients p
       left join patients r on r.id = p.referred_by_patient_id

@@ -5,7 +5,7 @@ import { listDentists } from "@/server/services/patients";
 import { countUnsentReminders } from "@/server/services/reminders";
 import { Alert } from "@/components/alert";
 import { NoAccess } from "@/components/no-access";
-import { addDays, formatDate, today } from "@/lib/dates";
+import { addDays, addMonths, formatDate, today } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 import { formatCode, REMINDER_CHANNELS, type ReminderChannel } from "@/lib/settings";
 import { pluralize } from "@/lib/utils";
@@ -48,6 +48,7 @@ export default async function MessageSettingsPage() {
             whatsappFollowUpTemplate: s.whatsappFollowUpTemplate,
             whatsappPaymentTemplate: s.whatsappPaymentTemplate,
             whatsappLabTemplate: s.whatsappLabTemplate,
+            whatsappRecallTemplate: s.whatsappRecallTemplate,
           }}
           example={{
             patient: "Ayesha Khan",
@@ -60,6 +61,7 @@ export default async function MessageSettingsPage() {
             amount: formatMoney("2500.00", s.currency),
             invoice: formatCode(s.invoicePrefix, 125, s.invoicePadding),
             work: "crown",
+            last_visit: formatDate(addMonths(today(s.timezone), -s.inactivePatientMonths)),
           }}
         />
       </div>

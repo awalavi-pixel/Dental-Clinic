@@ -159,10 +159,15 @@ export function eachDay(from: DateString, to: DateString): DateString[] {
   return out;
 }
 
+/** Whole months from one date to another. */
+export function monthsBetween(from: DateString, to: DateString): number {
+  const [fy, fm, fd] = from.split("-").map(Number);
+  const [ty, tm, td] = to.split("-").map(Number);
+  return (ty - fy) * 12 + tm - fm - (td < fd ? 1 : 0);
+}
+
 export function ageOn(dateOfBirth: DateString, on: DateString): number {
-  const [by, bm, bd] = dateOfBirth.split("-").map(Number);
-  const [ty, tm, td] = on.split("-").map(Number);
-  return ty - by - (tm < bm || (tm === bm && td < bd) ? 1 : 0);
+  return Math.floor(monthsBetween(dateOfBirth, on) / 12);
 }
 
 /* ------------------------------------------------------------------ display */

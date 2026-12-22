@@ -21,6 +21,8 @@ import { calculateInvoice, formatMoney, money, paymentState, sum, toDb, type Dis
 import { sortTeeth, SURFACE_CONDITIONS, type Surface } from "../src/lib/teeth";
 import { fillTemplate } from "../src/lib/utils";
 import { describeDifference } from "../src/server/services/closing";
+import { markInactive } from "../src/server/services/patients";
+import { listRecall } from "../src/server/services/recall";
 import { loadSettings } from "../src/server/services/settings";
 
 /* ------------------------------------------------------------- randomness */
@@ -920,6 +922,25 @@ async function main() {
     ];
     await insertAll(tx, schema.auditLogs, log.sort((a, b) => a.at!.getTime() - b.at!.getTime()));
   });
+
+  // Reception has started on the recall list: a message, two calls, and a patient who will not be back.
+  const { rows: unfinished } = await listRecall({ why: "treatment", page: 1 }, settings, today);
+  const { rows: absent } = await listRecall({ why: "absent", page: 1 }, settings, today);
+  const contacts = [
+    { patient: unfinished.at(-1), day: -2, channel: "phone", body: "No answer, try again in the evening" },
+    { patient: absent.at(-2), day: -6, channel: "phone", body: "Will call back after the holidays" },
+    { patient: absent.at(-3), day: -9, channel: "whatsapp", body: fillTemplate(settings.whatsappRecallTemplate, { patient: absent.at(-3)?.fullName ?? "", clinic: settings.name, last_visit: formatDate(absent.at(-3)?.lastSeen), phone: settings.phone }) },
+  ] as const;
+  await db.transaction(async (tx) => {
+    for (const { patient, day, channel, body } of contacts) {
+      if (!patient) continue;
+      const when = new Date(Math.min(at(nextOpenDay(addDays(today, day)), opening + 60).getTime(), now.getTime()));
+      await tx.insert(schema.communications).values({ patientId: patient.id, channel, purpose: "recall", body, status: "logged", provider: channel === "whatsapp" ? "whatsapp_chat_link" : null, createdById: hina.id, createdAt: when });
+      await tx.insert(schema.auditLogs).values({ at: when, staffId: hina.id, staffName: hina.name, action: "communication.log", entityType: "communication", patientId: patient.id, summary: `Contacted ${patient.fullName} by ${channel} (recall)` });
+    }
+  });
+  const gone = absent.at(-1);
+  if (gone) await markInactive(hina, gone.id, "Moved to another city");
 
   console.log(`Demo data added: ${patients.length} patients, ${appointments.length} appointments, ${records.length} treatments, ${invoices.length} invoices, ${payments.length} payments, ${expenses.length} expenses.`);
   console.log("\nDemo staff can sign in with these temporary passwords (shown only now; each must be changed at first sign-in):");
