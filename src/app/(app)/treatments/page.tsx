@@ -35,22 +35,25 @@ export default async function TreatmentsPage({ searchParams }: PageProps<"/treat
   const q = readParam(sp, "q")?.slice(0, 100);
   const period = readPeriod(sp, today, !!q || awaitingInvoice);
   const page = readPage(sp);
-  const { rows, summary } = await listTreatmentRecords({
-    q,
-    ...period,
-    dentistId: readUuid(sp, "dentist"),
-    treatmentId: readUuid(sp, "treatment"),
-    status: readEnum(sp, "status", ["completed", "in_progress"] as const),
-    awaitingInvoice,
-    page,
-  });
+  const { rows, summary } = await listTreatmentRecords(
+    {
+      q,
+      ...period,
+      dentistId: readUuid(sp, "dentist"),
+      treatmentId: readUuid(sp, "treatment"),
+      status: readEnum(sp, "status", ["completed", "in_progress"] as const),
+      awaitingInvoice,
+      page,
+    },
+    user,
+  );
   const notation = settings.toothNumbering as ToothNotation;
 
   return (
     <>
       <PageHeader
         title="Treatments"
-        description={formatPeriod(period)}
+        description={can(user, "records.all") ? formatPeriod(period) : `Your patients. ${formatPeriod(period)}`}
         actions={
           can(user, "clinical.write") && (
             <Button variant="brand" asChild>

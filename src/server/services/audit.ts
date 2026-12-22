@@ -1,9 +1,9 @@
 import { and, count, desc, eq, gte, ilike, inArray, like, lt, notInArray, notLike, or, sql, type SQL } from "drizzle-orm";
 import { auditLogs, staff, suppliers, treatments } from "@/lib/db/schema";
 import { db, type DbOrTx } from "@/lib/db";
-import { closedEntities, entitiesOf, type AuditArea, type AuditEntity, type AuditKind } from "@/lib/audit";
+import { closedEntities, entitiesOf, RECORD_ENTITIES, type AuditArea, type AuditEntity, type AuditKind } from "@/lib/audit";
 import { rangeToUtc, type DateString } from "@/lib/dates";
-import type { Permission } from "@/lib/permissions";
+import { isOpenTo, type RecordReader } from "./record-access";
 
 export type Actor = { id: string; name: string; ip?: string | null };
 
@@ -82,9 +82,10 @@ const isChange = and(
 )!;
 
 /** Entries whose record the reader may open: what an entry says can reveal clinical or financial details. */
-function readable(permissions: readonly Permission[]): SQL | undefined {
-  const closed = closedEntities(permissions);
-  return closed.length ? notInArray(auditLogs.entityType, closed) : undefined;
+function readable(reader: RecordReader): SQL | undefined {
+  const closed = closedEntities(reader.permissions);
+  const isOwnPatient = isOpenTo(reader, auditLogs.patientId);
+  return and(closed.length ? notInArray(auditLogs.entityType, closed) : undefined, isOwnPatient && or(notInArray(auditLogs.entityType, RECORD_ENTITIES), isOwnPatient));
 }
 
 const newestFirst = [desc(auditLogs.at), desc(auditLogs.id)];
@@ -100,24 +101,24 @@ const entryColumns = {
   summary: auditLogs.summary,
 };
 
-/** A patient's history (what staff did on the file), newest first, for a reader with these permissions. Who opened and printed the file is shown to people who may see the audit log. */
-export async function listPatientTimeline(patientId: string, permissions: readonly Permission[], limit: number) {
+/** A patient's history (what staff did on the file), newest first, as far as the reader may read it. Who opened and printed the file is shown to people who may see the audit log. */
+export async function listPatientTimeline(patientId: string, reader: RecordReader, limit: number) {
   return db
     .select(entryColumns)
     .from(auditLogs)
-    .where(and(eq(auditLogs.patientId, patientId), readable(permissions), permissions.includes("audit.view") ? undefined : isChange))
+    .where(and(eq(auditLogs.patientId, patientId), readable(reader), reader.permissions.includes("audit.view") ? undefined : isChange))
     .orderBy(...newestFirst)
     .limit(limit);
 }
 
-/** The latest changes made anywhere in the clinic that a reader with these permissions may see. */
-export async function listRecentActivity(permissions: readonly Permission[], limit: number) {
-  return db.select(entryColumns).from(auditLogs).where(and(isChange, readable(permissions))).orderBy(...newestFirst).limit(limit);
+/** The latest changes made anywhere in the clinic that the reader may see. */
+export async function listRecentActivity(reader: RecordReader, limit: number) {
+  return db.select(entryColumns).from(auditLogs).where(and(isChange, readable(reader))).orderBy(...newestFirst).limit(limit);
 }
 
 /** What one staff member did last, sign-ins and opened files included. */
-export async function listStaffActivity(staffId: string, permissions: readonly Permission[], limit: number) {
-  return db.select(entryColumns).from(auditLogs).where(and(eq(auditLogs.staffId, staffId), readable(permissions))).orderBy(...newestFirst).limit(limit);
+export async function listStaffActivity(staffId: string, reader: RecordReader, limit: number) {
+  return db.select(entryColumns).from(auditLogs).where(and(eq(auditLogs.staffId, staffId), readable(reader))).orderBy(...newestFirst).limit(limit);
 }
 
 export type AuditFilters = {
@@ -130,11 +131,11 @@ export type AuditFilters = {
   to?: DateString;
 };
 
-function auditConditions(filters: AuditFilters, permissions: readonly Permission[], timeZone: string): SQL | undefined {
+function auditConditions(filters: AuditFilters, reader: RecordReader, timeZone: string): SQL | undefined {
   const kinds: Record<AuditKind, SQL> = { changes: isChange, access: isAccess, signin: isSignIn };
   return and(
     // Text is searched only where it may be read: matching entries would otherwise reveal what they say.
-    filters.q ? and(ilike(auditLogs.summary, `%${filters.q.replace(/[\\%_]/g, "\\$&")}%`), readable(permissions)) : undefined,
+    filters.q ? and(ilike(auditLogs.summary, `%${filters.q.replace(/[\\%_]/g, "\\$&")}%`), readable(reader)) : undefined,
     filters.staffId ? eq(auditLogs.staffId, filters.staffId) : undefined,
     filters.patientId ? eq(auditLogs.patientId, filters.patientId) : undefined,
     filters.area ? inArray(auditLogs.entityType, entitiesOf(filters.area)) : undefined,
@@ -148,16 +149,15 @@ function auditConditions(filters: AuditFilters, permissions: readonly Permission
  * A page of the audit log, newest first. Entries about records the reader has no access to are listed
  * without their text (`summary` is null): that something happened, when and by whom is no secret here.
  */
-export async function listAuditLog(filters: AuditFilters, permissions: readonly Permission[], timeZone: string, page: { limit: number; offset: number }) {
-  const where = auditConditions(filters, permissions, timeZone);
-  const closed = closedEntities(permissions);
-  const isClosed = closed.length ? inArray(auditLogs.entityType, closed) : sql`false`;
+export async function listAuditLog(filters: AuditFilters, reader: RecordReader, timeZone: string, page: { limit: number; offset: number }) {
+  const where = auditConditions(filters, reader, timeZone);
+  const isReadable = readable(reader) ?? sql`true`;
   const [rows, [{ total }]] = await Promise.all([
     db
       .select({
         ...entryColumns,
-        summary: sql<string | null>`case when ${isClosed} then null else ${auditLogs.summary} end`,
-        changes: sql<unknown>`case when ${isClosed} then null else ${auditLogs.changes} end`,
+        summary: sql<string | null>`case when ${isReadable} then ${auditLogs.summary} end`,
+        changes: sql<unknown>`case when ${isReadable} then ${auditLogs.changes} end`,
         ipAddress: auditLogs.ipAddress,
       })
       .from(auditLogs)

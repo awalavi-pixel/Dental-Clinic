@@ -43,7 +43,7 @@ export default async function StaffProfilePage({ params }: PageProps<"/staff/[id
   // Owner accounts are managed by an owner only.
   const canEdit = manage && (member.role !== "owner" || user.role === "owner");
   const [activity, upcoming] = await Promise.all([
-    can(user, "audit.view") ? listStaffActivity(id, user.permissions, 30) : null,
+    can(user, "audit.view") ? listStaffActivity(id, user, 30) : null,
     member.isDentist && can(user, "appointments.view") ? countUpcomingAppointments(db, id) : null,
   ]);
   const tz = settings.timezone;

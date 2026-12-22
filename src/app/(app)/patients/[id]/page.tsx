@@ -3,10 +3,11 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { CalendarPlus, CreditCard, FilePlus2, Pencil, Stethoscope, TriangleAlert } from "lucide-react";
-import { actorFor, can, getSettings, requireUser, type CurrentUser } from "@/server/auth";
+import { actorFor, can, forPatient, getSettings, requireUser, type CurrentUser } from "@/server/auth";
 import { getPatient, getPatientStats, type PatientRecord, type PatientStats } from "@/server/services/patients";
 import { auditPatientView } from "@/server/services/audit";
 import { NoAccess } from "@/components/no-access";
+import { RecordClosed } from "@/components/record-closed";
 import { Avatar } from "@/components/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -44,11 +45,11 @@ export async function generateMetadata({ params }: PageProps<"/patients/[id]">):
 type TabKey = "overview" | "visits" | "chart" | "plans" | "prescriptions" | "billing" | "documents" | "appointments" | "messages" | "notes" | "timeline";
 
 export default async function PatientPage({ params, searchParams }: PageProps<"/patients/[id]">) {
-  const user = await requireUser();
-  if (!can(user, "patients.view")) return <NoAccess what="patient records" />;
+  const reader = await requireUser();
+  if (!can(reader, "patients.view")) return <NoAccess what="patient records" />;
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) notFound();
-  const [patient, settings, sp] = await Promise.all([getPatient(id), getSettings(), searchParams]);
+  const [patient, settings, sp, user] = await Promise.all([getPatient(id), getSettings(), searchParams, forPatient(reader, id)]);
   if (!patient) notFound();
   const stats = await getPatientStats(id);
   await auditPatientView(await actorFor(user), id, `${patient.fullName} (${patient.patientCode})`);
@@ -99,6 +100,7 @@ export default async function PatientPage({ params, searchParams }: PageProps<"/
       ) : null}
 
       <PatientHeader patient={patient} stats={stats} user={user} settings={settings} />
+      {can(reader, "medical.view") && !can(user, "medical.view") && <RecordClosed user={user} patient={patient} archived={!!patient.deletedAt} />}
 
       <div>
         <LinkTabs tabs={tabs} active={active} />

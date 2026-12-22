@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { canOpenPage, NAV_ITEMS } from "@/components/layout/nav-items";
 import { QUICK_ACTIONS } from "@/lib/quick-actions";
-import { ALL_PERMISSIONS, CONFIGURABLE_ROLES, DEFAULT_ROLE_PERMISSIONS, PERMISSION_GROUPS, permissionsByRole, permissionsForRole, togglePermission, unmetNeed, type Permission } from "@/lib/permissions";
+import { ALL_PERMISSIONS, clinicWide, CONFIGURABLE_ROLES, DEFAULT_ROLE_PERMISSIONS, isChoiceFor, PERMISSION_GROUPS, permissionsByRole, permissionsForRole, RECORD_PERMISSIONS, togglePermission, unmetNeed, type Permission } from "@/lib/permissions";
 import { canOpenReport } from "@/lib/reports";
 
 const defaults = permissionsByRole({});
@@ -14,6 +14,13 @@ describe("what each role may do", () => {
   it("keeps medical records to dentists and the owner", () => {
     expect(CONFIGURABLE_ROLES.filter((role) => defaults[role].includes("medical.view"))).toEqual(["dentist"]);
     expect(CONFIGURABLE_ROLES.filter((role) => defaults[role].includes("clinical.write"))).toEqual(["dentist"]);
+  });
+
+  it("holds a dentist's clinical permissions to the patients they treat, unless the owner opens every record to them", () => {
+    expect(clinicWide(defaults.dentist)).toEqual(defaults.dentist.filter((p) => !RECORD_PERMISSIONS.includes(p)));
+    expect(clinicWide([...defaults.dentist, "records.all"])).toEqual([...defaults.dentist, "records.all"]);
+    for (const role of ["owner", "receptionist", "accountant", "manager"] as const) expect(clinicWide(defaults[role]), role).toEqual(defaults[role]);
+    expect(CONFIGURABLE_ROLES.filter((role) => isChoiceFor(role, "records.all"))).toEqual(["dentist"]);
   });
 
   it("keeps settings and staff accounts to the owner", () => {

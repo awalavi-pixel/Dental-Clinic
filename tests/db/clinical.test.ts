@@ -117,7 +117,7 @@ describe("recording a visit", () => {
   it("lists treatments by name, dentist, period and whether they are invoiced", async () => {
     const { id: patientId } = await register(clinic, { fullName: "Listed Treatments" });
     await treat(clinic, patientId, { performedOn: addDays(clinic.today, -200), procedures: [{ treatmentId: treatment.extraction, teeth: ["48"], unitPrice: "2500" }] });
-    const list = async (filters: object) => (await listTreatmentRecords({ awaitingInvoice: false, page: 1, q: "Listed Treatments", ...filters })).summary;
+    const list = async (filters: object) => (await listTreatmentRecords({ awaitingInvoice: false, page: 1, q: "Listed Treatments", ...filters }, clinic.dentist)).summary;
     expect(await list({})).toMatchObject({ total: 1, value: "2500.00", patients: 1 });
     expect(await list({ awaitingInvoice: true })).toMatchObject({ total: 1 });
     expect(await list({ dentistId: clinic.owner.id })).toMatchObject({ total: 0 });

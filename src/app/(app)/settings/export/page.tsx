@@ -6,6 +6,7 @@ import { Alert } from "@/components/alert";
 import { DownloadButton } from "@/components/download-button";
 import { NoAccess } from "@/components/no-access";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { clinicWide } from "@/lib/permissions";
 import { SettingsHeader } from "../settings-header";
 
 export const metadata: Metadata = { title: "Export data" };
@@ -15,7 +16,7 @@ const href = (data: string, format: string) => `/settings/export/download?${new 
 export default async function ExportPage() {
   const user = await requireUser();
   if (!can(user, "data.export")) return <NoAccess what="the data export" />;
-  const available = exportableDatasets(user.permissions);
+  const available = exportableDatasets(clinicWide(user.permissions));
   return (
     <div className="mx-auto max-w-5xl">
       <SettingsHeader

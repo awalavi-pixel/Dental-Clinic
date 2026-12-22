@@ -9,6 +9,7 @@ import { isTooth, sortTeeth } from "@/lib/teeth";
 import { amount, optionalText, optionalUuid, requiredText, uuid } from "@/lib/validation";
 import { audit, type Actor } from "./audit";
 import { requireActivePatient } from "./patients";
+import { requireOpenRecord, type RecordActor } from "./record-access";
 import type { ClinicSettings } from "./settings";
 
 export const PLAN_STATUSES = ["proposed", "accepted", "in_progress", "completed", "cancelled"] as const;
@@ -66,9 +67,10 @@ async function insertItems(tx: Transaction, planId: string, items: PlanInput["it
   );
 }
 
-export async function createPlan(actor: Actor, patientId: string, input: PlanInput, settings: ClinicSettings): Promise<{ id: string }> {
+export async function createPlan(actor: RecordActor, patientId: string, input: PlanInput, settings: ClinicSettings): Promise<{ id: string }> {
   return db.transaction(async (tx) => {
     const patient = await requireActivePatient(tx, patientId);
+    await requireOpenRecord(tx, actor, patientId);
     const [plan] = await tx
       .insert(treatmentPlans)
       .values({ patientId, dentistId: input.dentistId, title: input.title, notes: input.notes, createdById: actor.id })
@@ -119,12 +121,13 @@ export async function planForTooth(tx: Transaction, actor: Actor, patient: { id:
 }
 
 /** A proposed plan can be rewritten freely; once accepted, its items change only through treatment. */
-export async function updatePlan(actor: Actor, planId: string, input: PlanInput, settings: ClinicSettings): Promise<void> {
+export async function updatePlan(actor: RecordActor, planId: string, input: PlanInput, settings: ClinicSettings): Promise<void> {
   await db.transaction(async (tx) => {
     const [plan] = await tx.select().from(treatmentPlans).where(eq(treatmentPlans.id, planId)).for("update");
     if (!plan) throw new UserError("Treatment plan not found.");
     if (plan.status !== "proposed") throw new UserError("Only a proposed plan can be edited.");
     const patient = await requireActivePatient(tx, plan.patientId);
+    await requireOpenRecord(tx, actor, plan.patientId);
     await tx.update(treatmentPlans).set({ title: input.title, dentistId: input.dentistId, notes: input.notes }).where(eq(treatmentPlans.id, planId));
     await tx.delete(treatmentPlanItems).where(eq(treatmentPlanItems.planId, planId));
     await insertItems(tx, planId, input.items);
@@ -146,12 +149,13 @@ const STATUS_VERB: Record<PlanStatus, string> = {
   cancelled: "Cancelled",
 };
 
-export async function setPlanStatus(actor: Actor, planId: string, next: PlanStatus): Promise<void> {
+export async function setPlanStatus(actor: RecordActor, planId: string, next: PlanStatus): Promise<void> {
   await db.transaction(async (tx) => {
     const [plan] = await tx.select().from(treatmentPlans).where(eq(treatmentPlans.id, planId)).for("update");
     if (!plan) throw new UserError("Treatment plan not found.");
     if (!PLAN_TRANSITIONS[plan.status].includes(next)) throw new UserError(`A ${plan.status.replace("_", " ")} plan cannot be marked ${next.replace("_", " ")}.`);
     const patient = await requireActivePatient(tx, plan.patientId);
+    await requireOpenRecord(tx, actor, plan.patientId);
     const now = new Date();
     await tx
       .update(treatmentPlans)
@@ -176,7 +180,7 @@ export async function setPlanStatus(actor: Actor, planId: string, next: PlanStat
 }
 
 /** Cancels a planned procedure, or restores a cancelled one that was never performed. */
-export async function setPlanItemCancelled(actor: Actor, itemId: string, cancelled: boolean): Promise<void> {
+export async function setPlanItemCancelled(actor: RecordActor, itemId: string, cancelled: boolean): Promise<void> {
   await db.transaction(async (tx) => {
     const [item] = await tx
       .select({ id: treatmentPlanItems.id, status: treatmentPlanItems.status, description: treatmentPlanItems.description, recordId: treatmentPlanItems.treatmentRecordId, planId: treatmentPlans.id, planStatus: treatmentPlans.status, patientId: treatmentPlans.patientId, title: treatmentPlans.title })
@@ -185,6 +189,7 @@ export async function setPlanItemCancelled(actor: Actor, itemId: string, cancell
       .where(eq(treatmentPlanItems.id, itemId))
       .for("update");
     if (!item) throw new UserError("Plan item not found.");
+    await requireOpenRecord(tx, actor, item.patientId);
     if (item.planStatus === "completed" || item.planStatus === "cancelled") throw new UserError("This plan is closed.");
     if (cancelled && item.status !== "planned") throw new UserError("Only a procedure that has not started can be cancelled.");
     if (!cancelled && (item.status !== "cancelled" || item.recordId)) throw new UserError("Only a cancelled procedure can be restored.");

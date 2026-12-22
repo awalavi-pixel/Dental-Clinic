@@ -3,9 +3,11 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { FileDown, Pill } from "lucide-react";
-import { can, getSettings, requireUser } from "@/server/auth";
+import { can, forPatient, getSettings, requireUser } from "@/server/auth";
 import { getPrescription } from "@/server/services/prescriptions";
 import { NoAccess } from "@/components/no-access";
+import { PageHeader } from "@/components/page-header";
+import { RecordClosed } from "@/components/record-closed";
 import { Alert } from "@/components/alert";
 import { ShareButton } from "@/components/share-button";
 import { Badge } from "@/components/ui/badge";
@@ -33,6 +35,14 @@ export default async function PrescriptionPage({ params, searchParams }: PagePro
   const [prescription, settings, sp] = await Promise.all([getPrescription(id), getSettings(), searchParams]);
   if (!prescription) notFound();
   const p = prescription.patient;
+  if (!can(await forPatient(user, p.id), "medical.view")) {
+    return (
+      <div className="mx-auto max-w-5xl">
+        <PageHeader title={prescription.rxNumber} />
+        <RecordClosed user={user} patient={p} archived={p.archived} />
+      </div>
+    );
+  }
   const cancelled = !!prescription.deletedAt;
   const canWrite = can(user, "prescriptions.write");
   const ageSex = [p.dateOfBirth ? `${ageOn(p.dateOfBirth, prescription.issuedOn)} yrs` : null, p.gender ? genderLabels[p.gender] : null].filter(Boolean).join(" · ");

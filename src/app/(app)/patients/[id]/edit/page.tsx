@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
-import { can, getSettings, requireUser } from "@/server/auth";
+import { can, forPatient, getSettings, requireUser } from "@/server/auth";
 import { getPatient, listDentists } from "@/server/services/patients";
 import { PageHeader } from "@/components/page-header";
 import { NoAccess } from "@/components/no-access";
@@ -17,7 +17,7 @@ export default async function EditPatientPage({ params }: PageProps<"/patients/[
   if (!can(user, "patients.edit")) return <NoAccess what="patient editing" />;
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) notFound();
-  const [patient, settings, dentists] = await Promise.all([getPatient(id), getSettings(), listDentists()]);
+  const [patient, settings, dentists, reader] = await Promise.all([getPatient(id), getSettings(), listDentists(), forPatient(user, id)]);
   if (!patient) notFound();
   const now = today(settings.timezone);
   return (
@@ -44,11 +44,11 @@ export default async function EditPatientPage({ params }: PageProps<"/patients/[
           mode="edit"
           today={now}
           dentists={dentists}
-          showMedical={can(user, "medical.view")}
+          showMedical={can(reader, "medical.view")}
           defaults={{
             ...patient,
             referredBy: patient.referrer,
-            medical: patient.medical,
+            medical: can(reader, "medical.view") ? patient.medical : null,
           }}
         />
       )}

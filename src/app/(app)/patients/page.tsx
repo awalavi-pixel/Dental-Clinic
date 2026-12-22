@@ -47,7 +47,7 @@ export default async function PatientsPage({ searchParams }: PageProps<"/patient
   };
   const now = today(settings.timezone);
   const [{ rows, total, page }, dentists, treatmentOptions] = await Promise.all([
-    listPatients(filters, { permissions: user.permissions, today: now, timeZone: settings.timezone, inactiveSince: addMonths(now, -settings.inactivePatientMonths) }),
+    listPatients(filters, { id: user.id, permissions: user.permissions, today: now, timeZone: settings.timezone, inactiveSince: addMonths(now, -settings.inactivePatientMonths) }),
     listDentists(),
     listTreatmentOptions(),
   ]);

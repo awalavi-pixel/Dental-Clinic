@@ -10,7 +10,7 @@ import { archivePatient, listPatients, searchPatientsLite } from "@/server/servi
 import { createPrescription, newPrescriptionSchema } from "@/server/services/prescriptions";
 import { searchEverything } from "@/server/services/search";
 import { getInvoice } from "@/server/services/billing-reads";
-import { bill, book, openClinic, pay, permissionsOf, register, treat, treatmentId, type Clinic } from "../support/clinic";
+import { bill, book, openClinic, pay, readerIn, register, treat, treatmentId, type Clinic } from "../support/clinic";
 
 let clinic: Clinic;
 let ayesha: { id: string; patientCode: string };
@@ -31,8 +31,8 @@ beforeAll(async () => {
     registrationDate: "2024-03-05",
     assignedDentistId: clinic.dentist.id,
   });
-  await register(clinic, { fullName: "Bilal Ahmed", phone: "0345-9998887", registrationDate: "2024-04-01" });
-  await register(clinic, { fullName: "100% Discount", phone: "0345-1110001", registrationDate: "2024-04-02" });
+  await register(clinic, { fullName: "Bilal Ahmed", phone: "0345-9998887", registrationDate: "2024-04-01", assignedDentistId: "" });
+  await register(clinic, { fullName: "100% Discount", phone: "0345-1110001", registrationDate: "2024-04-02", assignedDentistId: "" });
   await book(clinic, ayesha.id);
   await treat(clinic, ayesha.id, { performedOn: "2024-03-20", procedures: [{ treatmentId: await treatmentId("Root Canal Treatment"), teeth: ["36"], unitPrice: "15000" }] });
   invoiceId = await bill(clinic, ayesha.id, { items: [{ description: "Night guard", unitPrice: "8000" }] });
@@ -43,7 +43,7 @@ beforeAll(async () => {
   await createExpense(clinic.owner, expenseSchema(clinic.today).parse({ expenseDate: clinic.today, category: "laboratory", amount: "2500", paymentMethod: "cash", description: "Crown from the lab", paidTo: "Smile Lab" }), null, "PKR", crypto.randomUUID());
 });
 
-const context = async (role: Role) => ({ permissions: await permissionsOf(role), today: clinic.today, timeZone: clinic.settings.timezone, currency: "PKR" });
+const context = async (role: Role) => ({ ...(await readerIn(clinic, role)), today: clinic.today, timeZone: clinic.settings.timezone, currency: "PKR" });
 const names = async (q: string, role: Role = "owner") => (await searchPatientsLite(q, await context(role))).map((p) => p.fullName);
 const everything = async (q: string, role: Role = "owner") => searchEverything(q, await context(role));
 /** Where Enter goes after typing a whole number. */
@@ -112,7 +112,8 @@ describe("finding a patient", () => {
     // A receptionist sees invoices but no clinical records.
     expect(await names("Root Canal", "receptionist")).toEqual([]);
     expect(await names("night guard", "receptionist")).toEqual(["Ayesha Siddiqui"]);
-    const withoutMoney = { ...(await context("dentist")), permissions: (await permissionsOf("dentist")).filter((p) => p !== "billing.view") };
+    const dentist = await context("dentist");
+    const withoutMoney = { ...dentist, permissions: dentist.permissions.filter((p) => p !== "billing.view") };
     expect(await searchPatientsLite("night guard", withoutMoney)).toEqual([]);
     expect(await searchEverything(numbers.invoice, withoutMoney)).toEqual([]);
   });

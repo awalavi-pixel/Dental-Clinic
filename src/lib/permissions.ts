@@ -10,6 +10,7 @@ export const PERMISSIONS = {
   "patients.delete": "Archive patients",
   "patients.merge": "Merge duplicate patients",
   "medical.view": "View medical history, clinical notes, dental chart and treatment records",
+  "records.all": "Open the clinical records of every patient, not only those they treat",
   "clinical.write": "Record visits, treatments, dental chart, plans and clinical notes",
   "prescriptions.write": "Create prescriptions",
   "appointments.view": "View appointments and calendar",
@@ -55,7 +56,7 @@ export const ROLE_LABELS: Record<Role, string> = {
 
 export const PERMISSION_GROUPS: { label: string; permissions: Permission[] }[] = [
   { label: "Patients", permissions: ["patients.view", "patients.create", "patients.edit", "patients.delete", "patients.merge"] },
-  { label: "Clinical", permissions: ["medical.view", "clinical.write", "prescriptions.write", "documents.view", "documents.upload"] },
+  { label: "Clinical", permissions: ["medical.view", "records.all", "clinical.write", "prescriptions.write", "documents.view", "documents.upload"] },
   { label: "Scheduling", permissions: ["appointments.view", "appointments.manage", "followups.manage"] },
   {
     label: "Billing",
@@ -91,6 +92,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<ConfigurableRole, Permission[]> = 
     "patients.view",
     "patients.create",
     "patients.edit",
+    "records.all",
     "appointments.view",
     "appointments.manage",
     "followups.manage",
@@ -104,6 +106,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<ConfigurableRole, Permission[]> = 
   ],
   accountant: [
     "patients.view",
+    "records.all",
     "billing.view",
     "billing.create",
     "payments.record",
@@ -123,6 +126,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<ConfigurableRole, Permission[]> = 
     "patients.edit",
     "patients.delete",
     "patients.merge",
+    "records.all",
     "appointments.view",
     "appointments.manage",
     "followups.manage",
@@ -145,6 +149,21 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<ConfigurableRole, Permission[]> = 
     "data.export",
   ],
 };
+
+/**
+ * What opens or changes a patient's clinical record. Without "records.all" these hold only for the patients a
+ * person treats, which is the standard for dentists. The other roles work for every patient of the clinic, so
+ * they always have "records.all" and it is not offered as a choice.
+ */
+export const RECORD_PERMISSIONS: readonly Permission[] = ["medical.view", "clinical.write", "prescriptions.write", "documents.view", "documents.upload"];
+
+/** The permissions that hold for every patient, also those someone else treats. */
+export function clinicWide(permissions: readonly Permission[]): Permission[] {
+  return permissions.filter((p) => permissions.includes("records.all") || !RECORD_PERMISSIONS.includes(p));
+}
+
+/** Whether a permission is a choice for the role: see "records.all" above. */
+export const isChoiceFor = (role: Role, permission: Permission): boolean => permission !== "records.all" || role === "dentist";
 
 /** Permissions that only make sense together with another one: recording treatments needs the medical record in view. */
 const NEEDS: Partial<Record<Permission, Permission>> = {

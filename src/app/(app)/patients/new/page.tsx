@@ -12,9 +12,10 @@ export const metadata: Metadata = { title: "Register patient" };
 export default async function NewPatientPage() {
   const user = await requireUser();
   if (!can(user, "patients.create")) return <NoAccess what="patient registration" />;
-  const settings = await getSettings();
-  const dentists = await listDentists();
+  const [settings, dentists] = await Promise.all([getSettings(), listDentists()]);
   const now = today(settings.timezone);
+  // A dentist who registers a patient treats them, unless they choose a colleague.
+  const assignedDentistId = dentists.find((d) => d.id === user.id)?.id;
   return (
     <div className="mx-auto max-w-5xl">
       <PageHeader
@@ -26,7 +27,7 @@ export default async function NewPatientPage() {
         title="Register patient"
         description="A patient ID is assigned automatically when the record is saved."
       />
-      <PatientForm mode="create" defaults={{ registrationDate: now, city: settings.city }} dentists={dentists} showMedical today={now} />
+      <PatientForm mode="create" defaults={{ registrationDate: now, city: settings.city, assignedDentistId }} dentists={dentists} showMedical today={now} />
     </div>
   );
 }

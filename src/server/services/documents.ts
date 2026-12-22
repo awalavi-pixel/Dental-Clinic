@@ -9,8 +9,9 @@ import type { UploadType } from "@/lib/files";
 import { CONSENT_TYPES, fileProblem, isPhotoCategory, UPLOAD_CATEGORIES, type DocumentCategory } from "@/lib/documents";
 import { consentTypeLabels, documentCategoryLabels } from "@/lib/labels";
 import { optionalText, optionalUuid, requiredDate, requiredText } from "@/lib/validation";
-import { audit, diff, type Actor } from "./audit";
+import { audit, diff } from "./audit";
 import { requireActivePatient } from "./patients";
+import { requireOpenRecord, type RecordActor } from "./record-access";
 
 /* ------------------------------------------------------------------ input */
 
@@ -58,7 +59,7 @@ async function procedureLabel(tx: Transaction, patientId: string, treatmentRecor
 }
 
 /** Locks a document for a change and refuses consent forms, which change only through their consent record. */
-async function lockEditable(tx: Transaction, id: string) {
+async function lockEditable(tx: Transaction, actor: RecordActor, id: string) {
   const [row] = await tx
     .select({
       patientId: documents.patientId,
@@ -75,6 +76,7 @@ async function lockEditable(tx: Transaction, id: string) {
     .where(eq(documents.id, id))
     .for("update");
   if (!row) throw new UserError("This document no longer exists.");
+  await requireOpenRecord(tx, actor, row.patientId);
   if (row.deletedAt) throw new UserError("This document was removed, so it can no longer be changed.");
   if (row.category === "consent") throw new UserError("A signed consent form stays with its consent record. To end the consent, withdraw it under Consents.");
   return row;
@@ -86,9 +88,10 @@ function label(category: DocumentCategory, title: string): string {
 
 /* ------------------------------------------------------- document writes */
 
-export async function createDocument(actor: Actor, patientId: string, input: DocumentInput, file: StoredFile): Promise<{ id: string }> {
+export async function createDocument(actor: RecordActor, patientId: string, input: DocumentInput, file: StoredFile): Promise<{ id: string }> {
   return db.transaction(async (tx) => {
     await requireActivePatient(tx, patientId);
+    await requireOpenRecord(tx, actor, patientId);
     const procedure = await procedureLabel(tx, patientId, input.treatmentRecordId);
     const [row] = await tx
       .insert(documents)
@@ -106,9 +109,9 @@ export async function createDocument(actor: Actor, patientId: string, input: Doc
 }
 
 /** Edits a document's details. A photo that stops being a treatment photo leaves the gallery. */
-export async function updateDocument(actor: Actor, id: string, input: DocumentInput): Promise<{ patientId: string }> {
+export async function updateDocument(actor: RecordActor, id: string, input: DocumentInput): Promise<{ patientId: string }> {
   return db.transaction(async (tx) => {
-    const before = await lockEditable(tx, id);
+    const before = await lockEditable(tx, actor, id);
     const problem = fileProblem(input.category, before.mimeType);
     if (problem) throw new UserError(problem);
     await procedureLabel(tx, before.patientId, input.treatmentRecordId);
@@ -129,9 +132,9 @@ export async function updateDocument(actor: Actor, id: string, input: DocumentIn
 }
 
 /** Removal keeps the document and its file: it is marked removed, with the reason, and leaves the gallery. */
-export async function removeDocument(actor: Actor, id: string, reason: string): Promise<{ patientId: string }> {
+export async function removeDocument(actor: RecordActor, id: string, reason: string): Promise<{ patientId: string }> {
   return db.transaction(async (tx) => {
-    const before = await lockEditable(tx, id);
+    const before = await lockEditable(tx, actor, id);
     await tx
       .update(documents)
       .set({ deletedAt: new Date(), deletedById: actor.id, deleteReason: reason, approvedForMarketing: false })
@@ -151,9 +154,9 @@ export async function removeDocument(actor: Actor, id: string, reason: string): 
  * Approves a treatment photo for marketing and public display, or withdraws the approval. Approval
  * needs the patient's signed consent to photo use on file and not withdrawn.
  */
-export async function setMarketingApproval(actor: Actor, id: string, approved: boolean): Promise<{ patientId: string }> {
+export async function setMarketingApproval(actor: RecordActor, id: string, approved: boolean): Promise<{ patientId: string }> {
   return db.transaction(async (tx) => {
-    const before = await lockEditable(tx, id);
+    const before = await lockEditable(tx, actor, id);
     if (!isPhotoCategory(before.category)) throw new UserError("Only before and after photos can be used for marketing.");
     if (before.approvedForMarketing === approved) return { patientId: before.patientId };
     let consentNote = "";
@@ -187,9 +190,10 @@ export async function setMarketingApproval(actor: Actor, id: string, approved: b
 /* -------------------------------------------------------- consent writes */
 
 /** Records a consent with its signed form, which is filed among the patient's documents. */
-export async function recordConsent(actor: Actor, patientId: string, input: ConsentInput, form: StoredFile): Promise<void> {
+export async function recordConsent(actor: RecordActor, patientId: string, input: ConsentInput, form: StoredFile): Promise<void> {
   await db.transaction(async (tx) => {
     await requireActivePatient(tx, patientId);
+    await requireOpenRecord(tx, actor, patientId);
     const [document] = await tx
       .insert(documents)
       .values({ patientId, category: "consent", title: `Signed consent: ${consentTypeLabels[input.type]}`, takenOn: input.grantedOn, ...fileColumns(form), uploadedById: actor.id })
@@ -212,7 +216,7 @@ export async function recordConsent(actor: Actor, patientId: string, input: Cons
  * Withdraws a consent. When it was the patient's last consent to photo use, every approved photo of the
  * patient leaves the gallery in the same step.
  */
-export async function withdrawConsent(actor: Actor, id: string, reason: string): Promise<{ patientId: string }> {
+export async function withdrawConsent(actor: RecordActor, id: string, reason: string): Promise<{ patientId: string }> {
   return db.transaction(async (tx) => {
     const [consent] = await tx
       .select({ patientId: patientConsents.patientId, type: patientConsents.type, grantedOn: patientConsents.grantedOn, revokedAt: patientConsents.revokedAt })
@@ -220,6 +224,7 @@ export async function withdrawConsent(actor: Actor, id: string, reason: string):
       .where(eq(patientConsents.id, id))
       .for("update");
     if (!consent) throw new UserError("This consent record no longer exists.");
+    await requireOpenRecord(tx, actor, consent.patientId);
     if (consent.revokedAt) throw new UserError("This consent is already withdrawn.");
     await tx.update(patientConsents).set({ revokedAt: new Date(), revokedById: actor.id, revokeReason: reason }).where(eq(patientConsents.id, id));
 
@@ -337,6 +342,7 @@ export async function getDocumentFile(id: string) {
       previewKey: documents.thumbnailKey,
       type: documents.mimeType,
       name: documents.fileName,
+      approvedForMarketing: documents.approvedForMarketing,
     })
     .from(documents)
     .where(eq(documents.id, id));

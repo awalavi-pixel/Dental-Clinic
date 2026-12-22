@@ -3,9 +3,10 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { SESSION_COOKIE } from "@/lib/auth/constants";
-import { permissionsForRole, type Permission } from "@/lib/permissions";
+import { db } from "@/lib/db";
+import { clinicWide, permissionsForRole, type Permission } from "@/lib/permissions";
 import { UserError } from "@/lib/action-result";
-import type { Actor } from "./services/audit";
+import { mayOpenRecord, type RecordActor } from "./services/record-access";
 import { hashToken, validateSession, type SessionStaff } from "./services/sessions";
 import { loadSettings, type ClinicSettings } from "./services/settings";
 
@@ -33,6 +34,14 @@ export function can(user: Pick<CurrentUser, "permissions">, permission: Permissi
   return user.permissions.includes(permission);
 }
 
+/**
+ * The person as far as one patient's file goes. Dentists open the clinical records of the patients they treat; on
+ * the file of someone else's patient they have no clinical permissions and see what the front desk sees.
+ */
+export async function forPatient(user: CurrentUser, patientId: string): Promise<CurrentUser> {
+  return (await mayOpenRecord(db, user, patientId)) ? user : { ...user, permissions: clinicWide(user.permissions) };
+}
+
 /** For pages and layouts: redirects to the login screen when there is no valid session. */
 export async function requireUser(options: { allowPasswordChange?: boolean } = {}): Promise<CurrentUser> {
   const user = await getCurrentUser();
@@ -57,6 +66,6 @@ export async function clientIp(): Promise<string | null> {
   return h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || null;
 }
 
-export async function actorFor(user: CurrentUser): Promise<Actor> {
-  return { id: user.id, name: user.fullName, ip: await clientIp() };
+export async function actorFor(user: CurrentUser): Promise<RecordActor> {
+  return { id: user.id, name: user.fullName, permissions: user.permissions, ip: await clientIp() };
 }

@@ -8,6 +8,7 @@ import { awaitingInvoice } from "./clinical";
 import { listDaysToClose } from "./closing";
 import { followUpSummary } from "./followups";
 import { inventorySummary } from "./inventory";
+import { isOpenTo, type RecordReader } from "./record-access";
 import type { ClinicSettings } from "./settings";
 
 /** Work waiting for someone: each task counts records and opens the list that shows exactly those. */
@@ -41,8 +42,8 @@ export async function overdueInvoices(today: DateString): Promise<{ count: numbe
 }
 
 /** The tasks a person can act on, most urgent first; the ones with nothing to do are left out. */
-export async function listPendingTasks(permissions: Permission[], settings: ClinicSettings, today: DateString): Promise<PendingTask[]> {
-  const has = (p: Permission) => permissions.includes(p);
+export async function listPendingTasks(person: RecordReader, settings: ClinicSettings, today: DateString): Promise<PendingTask[]> {
+  const has = (p: Permission) => person.permissions.includes(p);
   const tz = settings.timezone;
   const [followUps, notReminded, unfinished, unconfirmed, daysToClose, overdue, [toInvoice], stock] = await Promise.all([
     has("followups.manage") ? followUpSummary(today, tz) : null,
@@ -51,7 +52,7 @@ export async function listPendingTasks(permissions: Permission[], settings: Clin
     has("appointments.manage") ? bookingsToConfirm(settings, today) : null,
     has("closing.manage") ? listDaysToClose(today, tz) : [],
     has("billing.view") ? overdueInvoices(today) : null,
-    has("billing.create") && has("medical.view") ? db.select({ count: countSql }).from(treatmentRecords).where(awaitingInvoice) : [{ count: 0 }],
+    has("billing.create") && has("medical.view") ? db.select({ count: countSql }).from(treatmentRecords).where(and(awaitingInvoice, isOpenTo(person, treatmentRecords.patientId))) : [{ count: 0 }],
     has("inventory.view") ? inventorySummary(today) : null,
   ]);
   const followUpsDue = followUps ? followUps.overdue + followUps.dueToday : 0;

@@ -11,10 +11,12 @@ import { bookingSchema, insertAppointment } from "@/server/services/appointments
 import { collectPayment, collectPaymentSchema, createInvoice, newInvoiceSchema, type InvoiceFormInput } from "@/server/services/billing";
 import { recordSchema, recordTreatment, type RecordFormInput } from "@/server/services/clinical";
 import { createPatient, medicalSchema, patientSchema } from "@/server/services/patients";
+import type { RecordReader } from "@/server/services/record-access";
 import { loadSettings, type ClinicSettings } from "@/server/services/settings";
 import { createStaff, newStaffSchema, type StaffAdmin } from "@/server/services/staff";
 
-export type Clinic = { settings: ClinicSettings; today: DateString; owner: StaffAdmin; dentist: StaffAdmin };
+export type Person = StaffAdmin & RecordReader;
+export type Clinic = { settings: ClinicSettings; today: DateString; owner: Person; dentist: Person };
 
 export const OWNER_LOGIN = { email: "owner@example.test", password: "Owner-pass-2026" };
 
@@ -26,21 +28,21 @@ export async function openClinic(): Promise<Clinic> {
     .values({ fullName: "Dr. Test Owner", role: "owner", email: OWNER_LOGIN.email, loginEnabled: true, passwordHash: await hashPassword(OWNER_LOGIN.password) })
     .returning({ id: staff.id });
   await db.insert(doctors).values({ staffId: row.id });
-  const owner: StaffAdmin = { id: row.id, name: "Dr. Test Owner", role: "owner" };
+  const owner: Person = { id: row.id, name: "Dr. Test Owner", role: "owner", permissions: await permissionsOf("owner") };
   const dentist = await hire(owner, "dentist", { fullName: "Dr. Test Dentist" });
   return { settings, today: today(settings.timezone), owner, dentist };
 }
 
 /** Adds a staff member, without sign-in unless `loginEnabled` is "on". */
-export async function hire(admin: StaffAdmin, role: Role, details: Record<string, unknown> = {}): Promise<StaffAdmin & { temporaryPassword: string | null }> {
+export async function hire(admin: StaffAdmin, role: Role, details: Record<string, unknown> = {}): Promise<Person & { temporaryPassword: string | null }> {
   const input = newStaffSchema.parse({ fullName: `Test ${role}`, role, employmentStatus: "active", calendarColor: CALENDAR_COLORS[0], acceptingAppointments: "on", ...details });
   const { id, temporaryPassword } = await createStaff(admin, input);
-  return { id, name: input.fullName, role, temporaryPassword };
+  return { id, name: input.fullName, role, permissions: await permissionsOf(role), temporaryPassword };
 }
 
 let phones = 0;
 
-/** Registers a patient with a phone number of their own. */
+/** Registers a patient of the clinic's dentist with a phone number of their own. */
 export async function register(clinic: Clinic, details: Record<string, unknown> = {}, medical: Record<string, unknown> = {}): Promise<{ id: string; patientCode: string }> {
   const input = patientSchema.parse({
     fullName: "Test Patient",
@@ -48,6 +50,7 @@ export async function register(clinic: Clinic, details: Record<string, unknown> 
     registrationDate: clinic.today,
     category: "regular",
     registrationSource: "walk_in",
+    assignedDentistId: clinic.dentist.id,
     ...details,
   });
   return createPatient(clinic.owner, input, medicalSchema.parse(medical), clinic.today);
@@ -117,6 +120,12 @@ export async function value<T = string>(query: ReturnType<typeof sql>): Promise<
 /** What someone in a role may do under the current settings. */
 export async function permissionsOf(role: Role): Promise<Permission[]> {
   return [...permissionsForRole(role, (await loadSettings()).rolePermissions)];
+}
+
+/** Someone in a role who reads the clinic's records: its owner, its dentist, or a colleague who treats nobody. */
+export async function readerIn(clinic: Clinic, role: Role): Promise<RecordReader> {
+  const { id } = role === "owner" || role === "dentist" ? clinic[role] : { id: crypto.randomUUID() };
+  return { id, permissions: await permissionsOf(role) };
 }
 
 /** What the person at the screen is told when an action is refused. */

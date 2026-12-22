@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { z } from "zod";
-import { actorFor, can, getSettings, requireUser } from "@/server/auth";
+import { actorFor, can, forPatient, getSettings, requireUser } from "@/server/auth";
 import { getPatient, getPatientStats } from "@/server/services/patients";
 import { listPatientVisits } from "@/server/services/clinical";
 import { getChart } from "@/server/services/dental-chart";
@@ -44,11 +44,11 @@ export async function generateMetadata({ params }: PageProps<"/patients/[id]/pri
 
 /** The whole patient file on paper: details, medical history, chart, treatments and money, as the reader's role allows. */
 export default async function PrintPatientPage({ params }: PageProps<"/patients/[id]/print">) {
-  const user = await requireUser();
-  if (!can(user, "patients.view")) return <NoAccess what="patient records" />;
+  const reader = await requireUser();
+  if (!can(reader, "patients.view")) return <NoAccess what="patient records" />;
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) notFound();
-  const [patient, settings] = await Promise.all([getPatient(id), getSettings()]);
+  const [patient, settings, user] = await Promise.all([getPatient(id), getSettings(), forPatient(reader, id)]);
   if (!patient) notFound();
 
   const clinical = can(user, "medical.view");

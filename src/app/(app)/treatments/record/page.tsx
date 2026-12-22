@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { can, getSettings, requireUser } from "@/server/auth";
+import { can, forPatient, getSettings, requireUser } from "@/server/auth";
 import { getAppointment } from "@/server/services/appointments";
 import { getVisitForRecording } from "@/server/services/clinical";
 import { getPatient, listDentists } from "@/server/services/patients";
@@ -11,6 +11,7 @@ import { getChart } from "@/server/services/dental-chart";
 import { listDiscountAuthorizers } from "@/server/services/billing";
 import { NoAccess } from "@/components/no-access";
 import { PageHeader } from "@/components/page-header";
+import { RecordClosed } from "@/components/record-closed";
 import { Alert } from "@/components/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -90,6 +91,14 @@ export default async function RecordTreatmentPage({ searchParams }: PageProps<"/
         <Alert variant="warning" title="This patient's record is archived">
           Restore it from the patient file before recording treatment.
         </Alert>
+      </Shell>
+    );
+  }
+
+  if (!can(await forPatient(user, patientId), "clinical.write")) {
+    return (
+      <Shell>
+        <RecordClosed user={user} patient={patient} archived={false} />
       </Shell>
     );
   }

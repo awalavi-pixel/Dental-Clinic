@@ -9,6 +9,7 @@ import { escapeLike } from "@/lib/search-query";
 import { audit, type Actor } from "./audit";
 import { hasWords, identifiesPatient } from "./matching";
 import { requireActivePatient } from "./patients";
+import { isOpenTo, requireOpenRecord, type RecordActor, type RecordReader } from "./record-access";
 import { requireDentist } from "./staff";
 import { claimSubmission } from "./submissions";
 
@@ -57,11 +58,12 @@ function medicineList(items: { medicine: string }[]): string {
   return items.length ? items.map((i) => i.medicine).join(", ") : "advice only";
 }
 
-export async function createPrescription(actor: Actor, input: NewPrescriptionInput, today: string, submissionId: string): Promise<{ id: string; rxNumber: string }> {
+export async function createPrescription(actor: RecordActor, input: NewPrescriptionInput, today: string, submissionId: string): Promise<{ id: string; rxNumber: string }> {
   if (input.issuedOn > today) throw new UserError("The prescription date cannot be in the future.", "issuedOn");
   return db.transaction(async (tx) => {
     await claimSubmission(tx, submissionId);
     const patient = await requireActivePatient(tx, input.patientId);
+    await requireOpenRecord(tx, actor, input.patientId);
     await requireDentist(tx, input.dentistId);
     if (input.visitId) await requirePatientVisit(tx, input.visitId, input.patientId);
     const [row] = await tx
@@ -97,7 +99,7 @@ async function requirePatientVisit(tx: Transaction, visitId: string, patientId: 
 }
 
 /** Prescriptions are never edited once issued: a wrong one is cancelled (kept on file) and a new one written. */
-export async function cancelPrescription(actor: Actor, id: string, reason: string): Promise<void> {
+export async function cancelPrescription(actor: RecordActor, id: string, reason: string): Promise<void> {
   await db.transaction(async (tx) => {
     const [row] = await tx
       .select({ rxNumber: prescriptions.rxNumber, patientId: prescriptions.patientId, deletedAt: prescriptions.deletedAt })
@@ -105,6 +107,7 @@ export async function cancelPrescription(actor: Actor, id: string, reason: strin
       .where(eq(prescriptions.id, id))
       .for("update");
     if (!row) throw new UserError("Prescription not found.");
+    await requireOpenRecord(tx, actor, row.patientId);
     if (row.deletedAt) throw new UserError("This prescription is already cancelled.");
     await tx.update(prescriptions).set({ deletedAt: new Date(), deletedById: actor.id, deleteReason: reason }).where(eq(prescriptions.id, id));
     await audit(tx, actor, {
@@ -160,8 +163,9 @@ const medicinesAgg = sql<string | null>`(select string_agg(${prescriptionItems.m
 export type PrescriptionFilters = { q?: string; dentistId?: string; from?: string; to?: string; page: number };
 export const PRESCRIPTIONS_PAGE_SIZE = 50;
 
-export async function listPrescriptions(filters: PrescriptionFilters) {
-  const conditions: SQL[] = [];
+/** The prescriptions of the patients whose records the reader may open. */
+export async function listPrescriptions(filters: PrescriptionFilters, reader: RecordReader) {
+  const conditions: (SQL | undefined)[] = [isOpenTo(reader, prescriptions.patientId)];
   if (filters.q) {
     conditions.push(
       or(
@@ -174,7 +178,7 @@ export async function listPrescriptions(filters: PrescriptionFilters) {
   if (filters.dentistId) conditions.push(eq(prescriptions.dentistId, filters.dentistId));
   if (filters.from) conditions.push(gte(prescriptions.issuedOn, filters.from));
   if (filters.to) conditions.push(lte(prescriptions.issuedOn, filters.to));
-  const where = conditions.length ? and(...conditions) : undefined;
+  const where = and(...conditions);
 
   const [rows, [{ total }]] = await Promise.all([
     db

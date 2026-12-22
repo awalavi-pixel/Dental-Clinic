@@ -4,7 +4,7 @@ import { Form, SubmitButton, useAction } from "@/components/form";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/input";
-import { DEFAULT_ROLE_PERMISSIONS, PERMISSION_GROUPS, PERMISSIONS, ROLE_LABELS, togglePermission, type ConfigurableRole, type Permission } from "@/lib/permissions";
+import { DEFAULT_ROLE_PERMISSIONS, isChoiceFor, PERMISSION_GROUPS, PERMISSIONS, ROLE_LABELS, togglePermission, type ConfigurableRole, type Permission } from "@/lib/permissions";
 import { pluralize } from "@/lib/utils";
 import { setRolePermissionsAction } from "@/server/actions/settings";
 
@@ -31,7 +31,7 @@ export function RoleForm({ role, permissions, people }: { role: ConfigurableRole
           <fieldset key={group.label} className="min-w-0">
             <legend className="mb-2.5 text-sm font-semibold">{group.label}</legend>
             <div className="space-y-2.5">
-              {group.permissions.map((permission) => {
+              {group.permissions.filter((permission) => isChoiceFor(role, permission)).map((permission) => {
                 const allowed = granted.includes(permission);
                 return (
                   <label key={permission} className="flex items-start gap-2.5 text-[13px]">

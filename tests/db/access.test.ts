@@ -8,7 +8,7 @@ import { createSession, deleteOtherSessions, hashToken, validateSession } from "
 import { billingSchema, hoursSchema, loadSettings, profileSchema, rolePermissionsSchema, setRolePermissions, updateSettings } from "@/server/services/settings";
 import { checkSignIn } from "@/server/services/sign-in";
 import { getStaffMember, listStaffSessions, newStaffSchema, resetStaffPassword, setStaffLogin, staffSchema, updateStaff } from "@/server/services/staff";
-import { bill, book, hire, openClinic, OWNER_LOGIN, permissionsOf, refusal, register, treat, treatmentId, value, type Clinic } from "../support/clinic";
+import { bill, book, hire, openClinic, OWNER_LOGIN, permissionsOf, readerIn, refusal, register, treat, treatmentId, value, type Clinic } from "../support/clinic";
 
 let clinic: Clinic;
 beforeAll(async () => {
@@ -129,8 +129,8 @@ describe("the audit log", () => {
     const { id: patientId } = await register(clinic, { fullName: "Logged Patient" }, { conditions: ["Epilepsy"] });
     await treat(clinic, patientId, { procedures: [{ treatmentId: await treatmentId("Tooth Extraction"), teeth: ["48"] }] });
     await bill(clinic, patientId, { items: [{ unitPrice: "500" }] });
-    const [dentist, receptionist, manager] = [await permissionsOf("dentist"), await permissionsOf("receptionist"), await permissionsOf("manager")];
-    const timeline = async (permissions: typeof dentist) => (await listPatientTimeline(patientId, permissions, 50)).map((e) => e.entityType);
+    const [dentist, receptionist, manager] = [await readerIn(clinic, "dentist"), await readerIn(clinic, "receptionist"), await readerIn(clinic, "manager")];
+    const timeline = async (reader: typeof dentist) => (await listPatientTimeline(patientId, reader, 50)).map((e) => e.entityType);
     expect(await timeline(dentist)).toEqual(expect.arrayContaining(["treatment_record", "invoice"]));
     expect(await timeline(receptionist)).not.toContain("treatment_record");
     expect(await timeline(receptionist)).toContain("invoice");
@@ -151,7 +151,7 @@ describe("the audit log", () => {
     expect(await count()).toBe("1");
     await auditPatientView(clinic.owner, patientId, "Opened Patient");
     expect(await count()).toBe("2");
-    const activity = await listStaffActivity(clinic.dentist.id, await permissionsOf("manager"), 5);
+    const activity = await listStaffActivity(clinic.dentist.id, await readerIn(clinic, "manager"), 5);
     expect(activity[0]).toMatchObject({ action: "patient.view", patientId });
   });
 });

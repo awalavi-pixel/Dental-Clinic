@@ -8,7 +8,7 @@ import { createItem, newItemSchema } from "@/server/services/inventory";
 import { listNotifications } from "@/server/services/notifications";
 import { alertsSchema, loadSettings, updateSettings } from "@/server/services/settings";
 import { listPendingTasks } from "@/server/services/tasks";
-import { bill, hire, openClinic, permissionsOf, register, type Clinic } from "../support/clinic";
+import { bill, hire, openClinic, readerIn, register, type Clinic } from "../support/clinic";
 
 let clinic: Clinic;
 let staffIds: { receptionist: string; accountant: string; withoutSignIn: string };
@@ -70,7 +70,7 @@ describe("daily alerts", () => {
 
 describe("the task list on the dashboard", () => {
   it("lists only what the person can act on, most urgent first", async () => {
-    const tasks = async (role: "owner" | "receptionist" | "accountant") => (await listPendingTasks(await permissionsOf(role), clinic.settings, clinic.today)).map((t) => t.key);
+    const tasks = async (role: "owner" | "receptionist" | "accountant") => (await listPendingTasks(await readerIn(clinic, role), clinic.settings, clinic.today)).map((t) => t.key);
     expect(await tasks("receptionist")).toEqual(expect.arrayContaining(["followups", "overdue"]));
     expect(await tasks("receptionist")).not.toContain("closing");
     expect(await tasks("accountant")).not.toContain("followups");

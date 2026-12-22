@@ -214,7 +214,7 @@ export function QuickActions({ user }: { user: CurrentUser }) {
 /* ----------------------------------------------------------- pending tasks */
 
 export async function PendingTasksCard({ user, settings, today }: { user: CurrentUser; settings: ClinicSettings; today: DateString }) {
-  const tasks = await listPendingTasks(user.permissions, settings, today);
+  const tasks = await listPendingTasks(user, settings, today);
   return (
     <Card>
       <CardHeader>
@@ -293,7 +293,7 @@ export async function RecentCard({ user, settings, now }: { user: CurrentUser; s
   const [payments, patients, activity] = await Promise.all([
     can(user, "billing.view") ? listRecentPayments(RECENT) : null,
     can(user, "patients.view") ? listNewestPatients(RECENT) : null,
-    can(user, "audit.view") ? listRecentActivity(user.permissions, RECENT) : null,
+    can(user, "audit.view") ? listRecentActivity(user, RECENT) : null,
   ]);
   const tabs = [
     payments && {

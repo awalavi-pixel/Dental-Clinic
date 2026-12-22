@@ -8,6 +8,7 @@ import { formatSurfaces, isTooth, SURFACE_CONDITIONS, SURFACES, TOOTH_CONDITIONS
 import { optionalText } from "@/lib/validation";
 import { audit, type Actor } from "./audit";
 import { requireActivePatient } from "./patients";
+import { isOpenTo, requireOpenRecord, type RecordActor, type RecordReader } from "./record-access";
 import { identifiesPatient } from "./matching";
 import type { ClinicSettings } from "./settings";
 import { planForTooth, toothPlanSchema } from "./treatment-plans";
@@ -83,9 +84,10 @@ export const toothUpdateSchema = z
 export type ToothUpdate = z.input<typeof toothUpdateSchema>;
 
 /** What a dentist notes about one tooth: an examination finding or correction, and the treatment it needs. */
-export async function updateTooth(actor: Actor, patientId: string, { tooth, finding, planned }: z.infer<typeof toothUpdateSchema>, settings: ClinicSettings): Promise<void> {
+export async function updateTooth(actor: RecordActor, patientId: string, { tooth, finding, planned }: z.infer<typeof toothUpdateSchema>, settings: ClinicSettings): Promise<void> {
   await db.transaction(async (tx) => {
     const patient = await requireActivePatient(tx, patientId);
+    await requireOpenRecord(tx, actor, patientId);
     if (finding) {
       const { previous, surfaces } = await applyChartChange(tx, actor, { patientId, tooth, ...finding, treatmentRecordId: null, mergeSurfaces: false });
       await audit(tx, actor, {
@@ -157,14 +159,14 @@ export type ChartChangeFilters = { q?: string; from?: string; to?: string; condi
 
 export const CHART_CHANGES_PAGE_SIZE = 50;
 
-/** Recent chart entries across all patients, for the Dental Records screen. */
-export async function listChartChanges(filters: ChartChangeFilters, timeZone: string) {
-  const conditions: SQL[] = [];
+/** Recent chart entries of the patients whose records the reader may open, for the Dental Records screen. */
+export async function listChartChanges(filters: ChartChangeFilters, reader: RecordReader, timeZone: string) {
+  const conditions: (SQL | undefined)[] = [isOpenTo(reader, dentalChartHistory.patientId)];
   if (filters.q) conditions.push(identifiesPatient(filters.q));
   if (filters.from) conditions.push(gte(sql`(${dentalChartHistory.recordedAt} at time zone ${timeZone})::date`, filters.from));
   if (filters.to) conditions.push(lte(sql`(${dentalChartHistory.recordedAt} at time zone ${timeZone})::date`, filters.to));
   if (filters.condition) conditions.push(sql`${dentalChartHistory.condition} = ${filters.condition}`);
-  const where = conditions.length ? and(...conditions) : undefined;
+  const where = and(...conditions);
   const [rows, [{ total }]] = await Promise.all([
     db
       .select({

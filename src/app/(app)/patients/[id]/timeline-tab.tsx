@@ -21,7 +21,7 @@ const ACTION_DOT: Record<string, string> = {
 const LIMIT = 200;
 
 export async function TimelineTab({ patientId, user, timeZone }: { patientId: string; user: CurrentUser; timeZone: string }) {
-  const events = await listPatientTimeline(patientId, user.permissions, LIMIT);
+  const events = await listPatientTimeline(patientId, user, LIMIT);
   if (events.length === 0) {
     return (
       <Card>

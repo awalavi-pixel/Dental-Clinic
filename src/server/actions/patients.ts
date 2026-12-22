@@ -23,7 +23,6 @@ import {
   searchPatientsLite,
   setNotePinned,
   setPatientPhoto,
-  updateMedicalHistory,
   updatePatient,
   type DuplicateCandidate,
 } from "../services/patients";
@@ -64,35 +63,18 @@ export async function registerPatient(formData: FormData): Promise<ActionResult<
 
 export async function savePatient(patientId: string, formData: FormData): Promise<ActionResult> {
   try {
-    const user = await requirePermission("patients.edit");
+    const hasMedical = formData.has("medicalSection");
+    const user = await requirePermission("patients.edit", ...(hasMedical ? (["medical.view"] as const) : []));
     const { patient, medical } = parsePatientForm(formData);
     if (!patient.success) return validationFailure(patient.error);
-    const actor = await actorFor(user);
+    if (hasMedical && !medical.success) return validationFailure(medical.error);
     const settings = await getSettings();
-    await updatePatient(actor, patientId, patient.data, today(settings.timezone));
-    if (formData.has("medicalSection")) {
-      await requirePermission("medical.view");
-      if (!medical.success) return validationFailure(medical.error);
-      await updateMedicalHistory(actor, patientId, medical.data);
-    }
+    await updatePatient(await actorFor(user), patientId, patient.data, hasMedical ? medical.data! : null, today(settings.timezone));
   } catch (error) {
     return handleActionError(error);
   }
   revalidatePath(`/patients/${patientId}`);
   redirect(`/patients/${patientId}`);
-}
-
-export async function saveMedicalHistory(patientId: string, formData: FormData): Promise<ActionResult> {
-  try {
-    const user = await requirePermission("medical.view", "patients.edit");
-    const medical = medicalSchema.safeParse({ ...formToObject(formData), conditions: formArray(formData, "conditions") });
-    if (!medical.success) return validationFailure(medical.error);
-    await updateMedicalHistory(await actorFor(user), patientId, medical.data);
-  } catch (error) {
-    return handleActionError(error);
-  }
-  revalidatePath(`/patients/${patientId}`);
-  return success("Medical history updated.");
 }
 
 export async function checkDuplicates(probe: { fullName?: string; phone?: string; whatsapp?: string; email?: string; cnic?: string; excludeId?: string }) {
@@ -181,7 +163,7 @@ export async function toggleNotePin(noteId: string, pinned: boolean): Promise<Ac
 export async function findPatients(q: string) {
   const user = await requirePermission("patients.view");
   const settings = await getSettings();
-  return searchPatientsLite(String(q).slice(0, 100), { permissions: user.permissions, today: today(settings.timezone), timeZone: settings.timezone });
+  return searchPatientsLite(String(q).slice(0, 100), { id: user.id, permissions: user.permissions, today: today(settings.timezone), timeZone: settings.timezone });
 }
 
 export async function mergeSummary(id: string) {

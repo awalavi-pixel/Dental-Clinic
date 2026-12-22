@@ -37,6 +37,7 @@ import {
   requiredText,
 } from "@/lib/validation";
 import { audit, diff, type Actor } from "./audit";
+import { isOpenTo, patientsOf, requireOpenRecord, type RecordActor } from "./record-access";
 import { activeOrExactCode, bestMatchFirst, patientTextCondition, type PatientSearchContext } from "./search";
 
 /* ------------------------------------------------------------- validation */
@@ -206,10 +207,13 @@ export async function insertPatient(
   return created;
 }
 
-export async function updatePatient(actor: Actor, id: string, input: PatientInput, today: string): Promise<void> {
+/** Saves a patient's details, and their medical history unless it is null (the form leaves it out for who may not see it). */
+export async function updatePatient(actor: RecordActor, id: string, input: PatientInput, medical: MedicalInput | null, today: string): Promise<void> {
   await db.transaction(async (tx) => {
     const [before] = await tx.select().from(patients).where(and(eq(patients.id, id), isNull(patients.deletedAt))).for("update");
     if (!before) throw new UserError("Patient not found.");
+    // Asked first: handing the patient to another dentist in the same form can end one's own access.
+    if (medical) await requireOpenRecord(tx, actor, id);
     if (input.referredByPatientId === id) throw new UserError("A patient cannot refer themselves.", "referredByPatientId");
     if (input.referredByPatientId) await assertPatientExists(tx, input.referredByPatientId);
     const row = toRow(input, today, before.dobEstimated ? before.dateOfBirth : null);
@@ -225,29 +229,25 @@ export async function updatePatient(actor: Actor, id: string, input: PatientInpu
         changes,
       });
     }
+    if (medical) await updateMedicalHistory(tx, actor, { id, name: input.fullName }, medical);
   });
 }
 
-export async function updateMedicalHistory(actor: Actor, patientId: string, input: MedicalInput): Promise<void> {
-  await db.transaction(async (tx) => {
-    const [patient] = await tx.select({ name: patients.fullName }).from(patients).where(eq(patients.id, patientId));
-    if (!patient) throw new UserError("Patient not found.");
-    const [before] = await tx.select().from(patientMedicalHistory).where(eq(patientMedicalHistory.patientId, patientId));
-    await tx
-      .insert(patientMedicalHistory)
-      .values({ patientId, ...input, updatedById: actor.id })
-      .onConflictDoUpdate({ target: patientMedicalHistory.patientId, set: { ...input, updatedById: actor.id, updatedAt: new Date() } });
-    const changes = diff((before ?? {}) as Record<string, unknown>, input as Record<string, unknown>);
-    if (Object.keys(changes).length) {
-      await audit(tx, actor, {
-        action: "patient.medical_update",
-        entityType: "medical_history",
-        entityId: patientId,
-        patientId,
-        summary: `Updated medical history of ${patient.name}`,
-        changes,
-      });
-    }
+async function updateMedicalHistory(tx: Transaction, actor: Actor, patient: { id: string; name: string }, input: MedicalInput): Promise<void> {
+  const [before] = await tx.select().from(patientMedicalHistory).where(eq(patientMedicalHistory.patientId, patient.id));
+  await tx
+    .insert(patientMedicalHistory)
+    .values({ patientId: patient.id, ...input, updatedById: actor.id })
+    .onConflictDoUpdate({ target: patientMedicalHistory.patientId, set: { ...input, updatedById: actor.id, updatedAt: new Date() } });
+  const changes = diff((before ?? {}) as Record<string, unknown>, input as Record<string, unknown>);
+  if (Object.keys(changes).length === 0) return;
+  await audit(tx, actor, {
+    action: "patient.medical_update",
+    entityType: "medical_history",
+    entityId: patient.id,
+    patientId: patient.id,
+    summary: `Updated medical history of ${patient.name}`,
+    changes,
   });
 }
 
@@ -475,13 +475,9 @@ export async function listPatients(filters: PatientListFilters, ctx: PatientSear
   if (filters.lastFrom) conditions.push(sql`${lastVisitSql} >= ${filters.lastFrom}`);
   if (filters.lastTo) conditions.push(sql`${lastVisitSql} <= ${filters.lastTo}`);
   if (filters.treatment) {
-    conditions.push(sql`exists (select 1 from ${treatmentRecords} tr where tr.patient_id = ${patients.id} and tr.treatment_id = ${filters.treatment})`);
+    conditions.push(sql`exists (select 1 from ${treatmentRecords} tr where tr.patient_id = ${patients.id} and tr.treatment_id = ${filters.treatment})`, isOpenTo(ctx, patients.id));
   }
-  if (filters.dentist) {
-    conditions.push(
-      sql`(${patients.assignedDentistId} = ${filters.dentist} or exists (select 1 from ${treatmentRecords} tr where tr.patient_id = ${patients.id} and tr.dentist_id = ${filters.dentist}))`,
-    );
-  }
+  if (filters.dentist) conditions.push(sql`${patients.id} in (select own.patient_id from ${patientsOf(filters.dentist)} own)`);
   if (filters.balance === "outstanding") conditions.push(sql`${balanceSql} > 0`);
   if (filters.balance === "clear") conditions.push(sql`${balanceSql} = 0`);
   if (filters.category) conditions.push(sql`${patients.category} = ${filters.category}`);

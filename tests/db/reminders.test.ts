@@ -12,7 +12,7 @@ import { listPatientCommunications } from "@/server/services/communications";
 import { countUnsentReminders, processDueReminders, sendReminderNow } from "@/server/services/reminders";
 import { loadSettings, remindersSchema, updateReminderSettings } from "@/server/services/settings";
 import { listPendingTasks } from "@/server/services/tasks";
-import { book, openClinic, permissionsOf, refusal, register, type Clinic } from "../support/clinic";
+import { book, openClinic, readerIn, refusal, register, type Clinic } from "../support/clinic";
 
 const WHATSAPP = {
   WHATSAPP_ACCESS_TOKEN: "test-token",
@@ -298,7 +298,7 @@ describe("delivery reports", () => {
 
   it("turns a reminder that did not arrive into a task, until the patient has confirmed", async () => {
     const { id } = await remind("wamid.B", 13);
-    const task = async () => (await listPendingTasks(await permissionsOf("receptionist"), clinic.settings, clinic.today)).find((t) => t.key === "notReminded")?.count ?? 0;
+    const task = async () => (await listPendingTasks(await readerIn(clinic, "receptionist"), clinic.settings, clinic.today)).find((t) => t.key === "notReminded")?.count ?? 0;
     const listed = async () => (await listAppointments({ from: clinic.today, to: addDays(clinic.today, 30), status: "not_reminded", page: 1 }, clinic.settings.timezone)).rows.map((a) => a.id);
     const others = await listed();
     expect(await task()).toBe(others.length);

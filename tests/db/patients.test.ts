@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
 import { addMonths } from "@/lib/dates";
-import { archivePatient, findDuplicates, getPatient, getPatientStats, listNotes, addPatientNote, mergePatients, patientSchema, removePatientNote, restorePatient, updateMedicalHistory, updatePatient, medicalSchema } from "@/server/services/patients";
+import { archivePatient, findDuplicates, getPatient, getPatientStats, listNotes, addPatientNote, mergePatients, patientSchema, removePatientNote, restorePatient, updatePatient, medicalSchema } from "@/server/services/patients";
 import { getInvoice } from "@/server/services/billing-reads";
 import { bill, book, openClinic, pay, refusal, register, treat, treatmentId, value, type Clinic } from "../support/clinic";
 
@@ -61,7 +61,7 @@ describe("registration", () => {
     await db.execute(sql`update patients set date_of_birth = date_of_birth - 100 where id = ${id}`);
     const estimate = (await getPatient(id))!.dateOfBirth;
     const form = { ...first, dateOfBirth: null, ageYears: "35", fullName: "Age Only, Renamed" };
-    await updatePatient(clinic.owner, id, patientSchema.parse(form), clinic.today);
+    await updatePatient(clinic.owner, id, patientSchema.parse(form), null, clinic.today);
     expect(await getPatient(id)).toMatchObject({ dateOfBirth: estimate, fullName: "Age Only, Renamed", dobEstimated: true });
   });
 
@@ -127,15 +127,16 @@ describe("changes and removal", () => {
     const { id } = await register(clinic, { fullName: "Usman Ali", phone: "0300-1111111" });
     const saved = await getPatient(id);
     const edited = patientSchema.parse({ ...saved, phone: "0300-2222222" });
-    await updatePatient(clinic.owner, id, edited, clinic.today);
-    await updatePatient(clinic.owner, id, edited, clinic.today);
+    await updatePatient(clinic.owner, id, edited, null, clinic.today);
+    await updatePatient(clinic.owner, id, edited, null, clinic.today);
     const { rows } = await db.execute(sql`select summary, changes, staff_name from audit_logs where patient_id = ${id} and action = 'patient.update'`);
     expect(rows).toEqual([{ summary: expect.stringContaining("phone"), changes: { phone: { from: "0300-1111111", to: "0300-2222222" } }, staff_name: "Dr. Test Owner" }]);
   });
 
   it("keeps the medical history and logs its changes", async () => {
     const { id } = await register(clinic, {}, { conditions: ["Hypertension"] });
-    await updateMedicalHistory(clinic.dentist, id, medicalSchema.parse({ conditions: ["Hypertension", "Diabetes"], bloodGroup: "B+" }));
+    const details = patientSchema.parse(await getPatient(id));
+    await updatePatient(clinic.dentist, id, details, medicalSchema.parse({ conditions: ["Hypertension", "Diabetes"], bloodGroup: "B+" }), clinic.today);
     expect((await getPatient(id))?.medical).toMatchObject({ conditions: ["Hypertension", "Diabetes"], bloodGroup: "B+" });
     expect(await value(sql`select changes->'conditions'->'to' from audit_logs where patient_id = ${id} and action = 'patient.medical_update'`)).toEqual(["Hypertension", "Diabetes"]);
   });

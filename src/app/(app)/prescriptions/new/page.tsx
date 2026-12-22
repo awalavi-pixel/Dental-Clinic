@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { can, getSettings, requireUser } from "@/server/auth";
+import { can, forPatient, getSettings, requireUser } from "@/server/auth";
 import { getPatient, listDentists } from "@/server/services/patients";
 import { listPatientVisitOptions, listPrescribedMedicines, listTemplates } from "@/server/services/prescriptions";
 import { NoAccess } from "@/components/no-access";
 import { PageHeader } from "@/components/page-header";
+import { RecordClosed } from "@/components/record-closed";
 import { Alert } from "@/components/alert";
 import { Card, CardContent } from "@/components/ui/card";
 import { ChoosePatient } from "@/components/choose-patient";
@@ -52,14 +53,21 @@ export default async function NewPrescriptionPage({ searchParams }: PageProps<"/
     );
   }
 
+  if (!can(await forPatient(user, patientId), "prescriptions.write")) {
+    return (
+      <Shell>
+        <RecordClosed user={user} patient={patient} archived={false} />
+      </Shell>
+    );
+  }
+
   const today = todayIn(settings.timezone);
   const [dentists, visits, templates, suggestions] = await Promise.all([listDentists(), listPatientVisitOptions(patientId), listTemplates(), listPrescribedMedicines()]);
   const visitParam = readUuid(sp, "visit");
   const defaultVisitId = visits.find((v) => v.id === visitParam)?.id ?? visits.find((v) => v.visitDate === today)?.id ?? "";
   const defaultDentistId = [user.isDentist ? user.id : null, patient.assignedDentistId].find((id) => id && dentists.some((d) => d.id === id)) ?? "";
   const summary = [patient.dateOfBirth ? `${ageOn(patient.dateOfBirth, today)} yrs` : null, patient.gender ? genderLabels[patient.gender] : null].filter(Boolean).join(" · ");
-  // Allergies and alerts are medical data: shown to those allowed to see the medical history.
-  const medical = can(user, "medical.view") ? patient.medical : null;
+  const { medical } = patient;
 
   return (
     <Shell description={`For ${patient.fullName} (${patient.patientCode}). The prescription number is assigned when it is issued.`}>

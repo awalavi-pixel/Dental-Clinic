@@ -7,6 +7,7 @@ import { audit } from "@/server/services/audit";
 import { UserError } from "@/lib/action-result";
 import { db } from "@/lib/db";
 import { today } from "@/lib/dates";
+import { clinicWide } from "@/lib/permissions";
 import { readEnum } from "@/lib/search-params";
 import { pluralize } from "@/lib/utils";
 
@@ -19,13 +20,14 @@ export async function GET(request: NextRequest) {
   if (!user || user.mustChangePassword) return new Response("Please sign in to export data.", { status: 401 });
   if (!can(user, "data.export")) return new Response("Your role does not include exporting data.", { status: 403 });
   const params = Object.fromEntries(request.nextUrl.searchParams);
-  const available = exportableDatasets(user.permissions);
+  const permissions = clinicWide(user.permissions);
+  const available = exportableDatasets(permissions);
   const data = readEnum(params, "data", ["all", ...available]);
   const format = readEnum(params, "format", ["xlsx", "csv"]);
   if (!data || !format || (data === "all" && format === "csv")) return new Response("Unknown export, or your role does not include these records.", { status: 400 });
 
   const settings = await getSettings();
-  const reader = { permissions: user.permissions, timeZone: settings.timezone };
+  const reader = { permissions, timeZone: settings.timezone };
   const about = { settings, preparedBy: user.fullName, preparedAt: new Date() };
   try {
     // The file is complete before anything is sent, so a failure never leaves someone with half of it.

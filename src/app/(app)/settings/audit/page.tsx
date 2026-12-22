@@ -38,7 +38,7 @@ export default async function AuditPage({ searchParams }: PageProps<"/settings/a
   };
   const page = readPage(sp);
   const [{ rows, total }, people, names, patient] = await Promise.all([
-    listAuditLog(filters, user.permissions, settings.timezone, { limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE }),
+    listAuditLog(filters, user, settings.timezone, { limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE }),
     listAuditStaff(),
     auditNames(),
     patientId ? getPatientLabel(patientId) : null,

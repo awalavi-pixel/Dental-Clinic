@@ -14,6 +14,7 @@ import { insertInvoice, insertPayment, normalizeDiscount } from "./billing";
 import { applyChartChange, describeChartChange } from "./dental-chart";
 import { followUpDetailsSchema, insertFollowUp } from "./followups";
 import { requireActivePatient } from "./patients";
+import { isOpenTo, requireOpenRecord, type RecordActor, type RecordReader } from "./record-access";
 import { requireDentist } from "./staff";
 import { hasWords, identifiesPatient } from "./matching";
 import type { ClinicSettings } from "./settings";
@@ -110,7 +111,7 @@ async function resolveVisit(tx: Transaction, actor: Actor, input: RecordInput, c
  * treatment-plan progress, the invoice (with any authorised discounts) and payment received, a
  * follow-up, and checking the patient out. Either everything is saved or nothing is.
  */
-export async function recordTreatment(actor: Actor, input: RecordInput, settings: ClinicSettings, submissionId: string): Promise<{ visitId: string; invoiceId: string | null }> {
+export async function recordTreatment(actor: RecordActor, input: RecordInput, settings: ClinicSettings, submissionId: string): Promise<{ visitId: string; invoiceId: string | null }> {
   const clinicToday = todayIn(settings.timezone);
   if (input.performedOn > clinicToday) throw new UserError("The treatment date cannot be in the future.", "performedOn");
   if (input.followUp && input.followUp.dueDate < clinicToday) throw new UserError("The follow-up date must be today or later.", "followUp.dueDate");
@@ -118,6 +119,7 @@ export async function recordTreatment(actor: Actor, input: RecordInput, settings
   return db.transaction(async (tx) => {
     await claimSubmission(tx, submissionId);
     const patient = await requireActivePatient(tx, input.patientId);
+    await requireOpenRecord(tx, actor, input.patientId);
     const patientLabel = `${patient.name} (${patient.code})`;
     await requireDentist(tx, input.dentistId);
     const visit = await resolveVisit(tx, actor, input, clinicToday, patientLabel);
@@ -296,12 +298,13 @@ export async function recordTreatment(actor: Actor, input: RecordInput, settings
 }
 
 /** Completes a multi-visit treatment recorded as "in progress": updates the chart and the plan. */
-export async function completeTreatmentRecord(actor: Actor, recordId: string): Promise<{ patientId: string }> {
+export async function completeTreatmentRecord(actor: RecordActor, recordId: string): Promise<{ patientId: string }> {
   return db.transaction(async (tx) => {
     const [record] = await tx.select().from(treatmentRecords).where(eq(treatmentRecords.id, recordId)).for("update");
     if (!record) throw new UserError("Treatment record not found.");
     if (record.status !== "in_progress") throw new UserError("This treatment is already completed.");
     const patient = await requireActivePatient(tx, record.patientId);
+    await requireOpenRecord(tx, actor, record.patientId);
     await tx.update(treatmentRecords).set({ status: "completed" }).where(eq(treatmentRecords.id, recordId));
     const chartChanges: string[] = [];
     if (record.treatmentId) {
@@ -364,8 +367,9 @@ export type TreatmentRecordFilters = {
 
 export const RECORDS_PAGE_SIZE = 50;
 
-export async function listTreatmentRecords(filters: TreatmentRecordFilters) {
-  const conditions: SQL[] = [];
+/** The treatments of the patients whose records the reader may open. */
+export async function listTreatmentRecords(filters: TreatmentRecordFilters, reader: RecordReader) {
+  const conditions: (SQL | undefined)[] = [isOpenTo(reader, treatmentRecords.patientId)];
   if (filters.q) conditions.push(or(identifiesPatient(filters.q), hasWords(treatmentRecords.treatmentName, filters.q))!);
   if (filters.from) conditions.push(gte(treatmentRecords.performedOn, filters.from));
   if (filters.to) conditions.push(lte(treatmentRecords.performedOn, filters.to));
@@ -373,7 +377,7 @@ export async function listTreatmentRecords(filters: TreatmentRecordFilters) {
   if (filters.treatmentId) conditions.push(eq(treatmentRecords.treatmentId, filters.treatmentId));
   if (filters.status) conditions.push(eq(treatmentRecords.status, filters.status));
   if (filters.awaitingInvoice) conditions.push(awaitingInvoice);
-  const where = conditions.length ? and(...conditions) : undefined;
+  const where = and(...conditions);
   const [rows, [summary]] = await Promise.all([
     db
       .select({

@@ -135,7 +135,7 @@ export default async function CalendarPage({ searchParams }: PageProps<"/calenda
             workingDays={settings.workingDays}
             now={now}
             reschedule={can(user, "appointments.manage") ? rescheduleContext(settings, dentists, now) : null}
-            canRecord={can(user, "clinical.write")}
+            canRecord={(row) => can(user, "clinical.write") && (can(user, "records.all") || row.dentistId === user.id)}
             view={view}
             dayHref={(d) => href({ view: "day", date: d })}
           />
@@ -178,7 +178,7 @@ function TimeGrid({
   now: Date;
   /** For people who manage appointments: they can book from an empty time and act on an appointment. */
   reschedule: RescheduleContext | null;
-  canRecord: boolean;
+  canRecord: (row: AppointmentRow) => boolean;
   view: View;
   dayHref: (date: string) => string;
 }) {
@@ -261,7 +261,7 @@ function TimeGrid({
                     starts={formatClock(e.startTime)}
                     ends={formatClock(e.endTime)}
                     actions={reschedule && { appointment: actionable(e.row, now, tz), reschedule }}
-                    canRecord={canRecord}
+                    canRecord={canRecord(e.row)}
                     className={cn(
                       "absolute flex cursor-pointer flex-col items-stretch overflow-hidden rounded-md border-l-[3px] px-1.5 py-0.5 text-left text-[11px] leading-[1.2] shadow-xs ring-1 ring-black/5 transition hover:z-20 hover:shadow-md data-[state=open]:z-20 data-[state=open]:ring-2 data-[state=open]:ring-brand",
                       STATUS_STYLE[e.row.status],

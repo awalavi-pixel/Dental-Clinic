@@ -35,6 +35,7 @@ export default async function DentalRecordsPage({ searchParams }: PageProps<"/de
       condition: readEnum(sp, "condition", TOOTH_CONDITIONS),
       page,
     },
+    user,
     settings.timezone,
   );
   const notation = settings.toothNumbering as ToothNotation;
@@ -42,7 +43,7 @@ export default async function DentalRecordsPage({ searchParams }: PageProps<"/de
 
   return (
     <>
-      <PageHeader title="Dental records" description="Every dental chart entry across the clinic. Entries are permanent; corrections are added as new entries." />
+      <PageHeader title="Dental records" description={`Every dental chart entry ${can(user, "records.all") ? "across the clinic" : "of your patients"}. Entries are permanent; corrections are added as new entries.`} />
       <Card className="mb-6">
         <CardContent className="pt-5">
           <OpenChart />

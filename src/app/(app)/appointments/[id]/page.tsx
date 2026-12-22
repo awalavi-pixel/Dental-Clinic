@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { BellRing, CalendarDays, Clock, MessageSquare, Receipt, Stethoscope, UserRound } from "lucide-react";
-import { can, getSettings, requireUser } from "@/server/auth";
+import { can, forPatient, getSettings, requireUser } from "@/server/auth";
 import { getAppointment, listBookableDentists } from "@/server/services/appointments";
 import { appointmentTemplateValues } from "@/server/services/reminders";
 import { messagingStatus } from "@/server/messaging";
@@ -110,7 +110,7 @@ export default async function AppointmentPage({ params, searchParams }: PageProp
             {canManage && !appt.patientDeletedAt && (
               <AppointmentActionBar appointment={actionable(appt, now, tz)} reschedule={rescheduleContext(settings, dentists, now)} />
             )}
-            {(appt.status === "arrived" || appt.status === "in_treatment") && can(user, "clinical.write") && (
+            {(appt.status === "arrived" || appt.status === "in_treatment") && can(await forPatient(user, appt.patientId), "clinical.write") && (
               <Button asChild size="sm" variant="secondary">
                 <Link href={`/treatments/record?appointment=${appt.id}`}>
                   <Stethoscope /> Record treatment for this visit

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { BookmarkPlus, Pencil, Pill, Plus } from "lucide-react";
-import { can, requireUser } from "@/server/auth";
+import { can, requireUser, type CurrentUser } from "@/server/auth";
 import { listPrescriptions, listTemplates, PRESCRIPTIONS_PAGE_SIZE } from "@/server/services/prescriptions";
 import { listDentists } from "@/server/services/patients";
 import { PageHeader } from "@/components/page-header";
@@ -32,7 +32,7 @@ export default async function PrescriptionsPage({ searchParams }: PageProps<"/pr
     <>
       <PageHeader
         title="Prescriptions"
-        description="Prescriptions issued by the clinic's dentists, with printable copies for patients."
+        description={`Prescriptions issued ${can(user, "records.all") ? "by the clinic's dentists" : "to your patients"}, with printable copies.`}
         actions={
           canWrite && (
             <Button variant="brand" asChild>
@@ -51,15 +51,15 @@ export default async function PrescriptionsPage({ searchParams }: PageProps<"/pr
           { key: "templates", label: "Templates", href: "/prescriptions?tab=templates" },
         ]}
       />
-      {tab === "issued" ? <IssuedList sp={sp} /> : <TemplateList canWrite={canWrite} />}
+      {tab === "issued" ? <IssuedList sp={sp} user={user} /> : <TemplateList canWrite={canWrite} />}
     </>
   );
 }
 
-async function IssuedList({ sp }: { sp: SearchParams }) {
+async function IssuedList({ sp, user }: { sp: SearchParams; user: CurrentUser }) {
   const page = readPage(sp);
   const [{ rows, total }, dentists] = await Promise.all([
-    listPrescriptions({ q: readParam(sp, "q")?.slice(0, 100), dentistId: readUuid(sp, "dentist"), from: readDate(sp, "from"), to: readDate(sp, "to"), page }),
+    listPrescriptions({ q: readParam(sp, "q")?.slice(0, 100), dentistId: readUuid(sp, "dentist"), from: readDate(sp, "from"), to: readDate(sp, "to"), page }, user),
     listDentists(),
   ]);
   const filtered = ["q", "dentist", "from", "to"].some((k) => readParam(sp, k));

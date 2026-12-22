@@ -1,8 +1,6 @@
-import { z } from "zod";
 import { UserError } from "@/lib/action-result";
-import { requirePermission } from "@/server/auth";
 import { storedFileResponse } from "@/server/files";
-import { getDocumentFile } from "@/server/services/documents";
+import { loadDocument } from "../load-document";
 
 /**
  * The small preview of a document image. Previews appear in the patient file, whose opening is in the
@@ -10,15 +8,10 @@ import { getDocumentFile } from "@/server/services/documents";
  * document itself is logged by its own route.
  */
 export async function GET(_request: Request, { params }: RouteContext<"/documents/[id]/preview">) {
-  try {
-    await requirePermission("documents.view");
-  } catch (error) {
-    return new Response((error as Error).message, { status: 403 });
-  }
-  const { id } = await params;
-  if (!z.uuid().safeParse(id).success) return new Response("Preview not found", { status: 404 });
-  const file = await getDocumentFile(id);
-  if (!file?.previewKey) return new Response("Preview not found", { status: 404 });
+  const document = await loadDocument((await params).id);
+  if ("refusal" in document) return document.refusal;
+  const { file } = document;
+  if (!file.previewKey) return new Response("Preview not found", { status: 404 });
   try {
     return await storedFileResponse({ key: file.previewKey, type: "image/webp", name: `${file.title}.webp` });
   } catch (error) {

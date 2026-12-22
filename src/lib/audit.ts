@@ -1,6 +1,6 @@
 import { formatDate, formatDateTime, formatWorkingDays, isDateString } from "./dates";
 import { formatAmount } from "./money";
-import type { Permission } from "./permissions";
+import { RECORD_PERMISSIONS, type Permission } from "./permissions";
 import { formatLeadTime } from "./settings";
 
 /** Vocabulary of the audit log: what entries are about, who may read their details, and where their records open. */
@@ -78,6 +78,9 @@ export const entityLabel = (type: AuditEntity): string => entities[type].label;
 export const auditHref = (entry: Entry): string | null => entities[entry.entityType].page(entry);
 
 export const entitiesOf = (area: AuditArea): AuditEntity[] => ENTITY_KEYS.filter((type) => entities[type].area === area);
+
+/** The kinds that belong to a patient's clinical record: a dentist reads their entries for the patients they treat. */
+export const RECORD_ENTITIES: AuditEntity[] = ENTITY_KEYS.filter((type) => RECORD_PERMISSIONS.some((p) => p === entities[type].permission));
 
 /** The kinds of record whose entries someone with these permissions may not read. */
 export function closedEntities(permissions: readonly Permission[]): AuditEntity[] {

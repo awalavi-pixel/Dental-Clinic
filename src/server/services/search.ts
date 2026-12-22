@@ -27,9 +27,10 @@ import { escapeLike, parseAge, parseDay, parseMonth } from "@/lib/search-query";
 import { SEARCH_GROUPS, type SearchResult } from "@/lib/search-types";
 import { pluralize } from "@/lib/utils";
 import { hasNumber, hasWords, identifiesPatient, soundsLike } from "./matching";
+import { isOpenTo, patientsOf, type RecordReader } from "./record-access";
 
 /** Who searches and when. Text is only matched against records this person may read, so a search never tells more than the pages do. */
-export type PatientSearchContext = { permissions: readonly Permission[]; today: string; timeZone: string };
+export type PatientSearchContext = RecordReader & { today: string; timeZone: string };
 
 /** Active records, plus an archived or merged one when its exact patient ID is searched (old paper cards). */
 export function activeOrExactCode(q: string | undefined): SQL {
@@ -60,8 +61,7 @@ export function patientTextCondition(q: string, ctx: PatientSearchContext): SQL 
     // The same name in another spelling, when nobody has it as typed.
     sql`select x.id from ${patients} x where ${soundsLike(sql`x.full_name`, q)} and ${nobodyIdentified}`,
     // A dentist's patients, unless patients have the name themselves: "Abdullah" means Abdullah Khan, not everyone Dr. Abdullah treats.
-    sql`select x.id from ${patients} x join ${staff} s on s.id = x.assigned_dentist_id where ${hasWords(sql`s.full_name`, q)} and ${nobodyNamed}`,
-    sql`select t.patient_id from ${treatmentRecords} t join ${staff} s on s.id = t.dentist_id where ${hasWords(sql`s.full_name`, q)} and ${nobodyNamed}`,
+    sql`select own.patient_id from ${staff} s cross join lateral ${patientsOf(sql`s.id`)} own where ${hasWords(sql`s.full_name`, q)} and ${nobodyNamed}`,
   ];
   const age = parseAge(q);
   if (age !== null) found.push(sql`select x.id from ${patients} x where date_part('year', age(${ctx.today}::date, x.date_of_birth)) = ${age}`);
@@ -76,7 +76,7 @@ export function patientTextCondition(q: string, ctx: PatientSearchContext): SQL 
       found.push(sql`select a.patient_id from ${appointments} a where a.starts_at >= ${start} and a.starts_at < ${end}`);
     }
   }
-  if (may("medical.view")) found.push(sql`select t.patient_id from ${treatmentRecords} t where ${hasWords(sql`t.treatment_name`, q)}`);
+  if (may("medical.view")) found.push(sql`select t.patient_id from ${treatmentRecords} t where ${and(hasWords(sql`t.treatment_name`, q), isOpenTo(ctx, sql`t.patient_id`))}`);
   if (may("billing.view")) {
     found.push(
       sql`select i.patient_id from ${invoices} i where i.invoice_number ilike ${like}`,
@@ -176,7 +176,7 @@ async function findTreatments(search: Search): Promise<Found[]> {
     .select({ id: treatmentRecords.id, patientId: treatmentRecords.patientId, name: treatmentRecords.treatmentName, on: treatmentRecords.performedOn, patient: patients.fullName, code: patients.patientCode })
     .from(treatmentRecords)
     .innerJoin(patients, eq(patients.id, treatmentRecords.patientId))
-    .where(and(isNull(patients.deletedAt), or(hasWords(treatmentRecords.treatmentName, search.q), ofPeople(treatmentRecords.patientId, search))))
+    .where(and(isNull(patients.deletedAt), isOpenTo(search.reader, treatmentRecords.patientId), or(hasWords(treatmentRecords.treatmentName, search.q), ofPeople(treatmentRecords.patientId, search))))
     .orderBy(desc(treatmentRecords.performedOn))
     .limit(6);
   return rows.map((t) => ({ id: t.id, group: "Treatments", title: t.name, subtitle: `${t.patient} · ${t.code}`, meta: formatDate(t.on), href: `/patients/${t.patientId}?tab=visits` }));
@@ -226,7 +226,7 @@ async function findPrescriptions(search: Search): Promise<Found[]> {
     .select({ id: prescriptions.id, number: prescriptions.rxNumber, on: prescriptions.issuedOn, cancelledAt: prescriptions.deletedAt, patient: patients.fullName })
     .from(prescriptions)
     .innerJoin(patients, eq(patients.id, prescriptions.patientId))
-    .where(or(ilike(prescriptions.rxNumber, search.like), inArray(prescriptions.id, prescribed), ofPeople(prescriptions.patientId, search)))
+    .where(and(isOpenTo(search.reader, prescriptions.patientId), or(ilike(prescriptions.rxNumber, search.like), inArray(prescriptions.id, prescribed), ofPeople(prescriptions.patientId, search))))
     .orderBy(desc(prescriptions.issuedOn))
     .limit(5);
   return rows.map((r) => ({ id: r.id, number: r.number, group: "Prescriptions", title: `${r.number} · ${r.patient}`, subtitle: r.cancelledAt ? "Cancelled" : undefined, meta: formatDate(r.on), href: `/prescriptions/${r.id}` }));
