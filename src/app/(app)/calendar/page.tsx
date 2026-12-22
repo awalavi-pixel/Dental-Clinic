@@ -1,9 +1,11 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { CalendarPlus, ChevronLeft, ChevronRight, List } from "lucide-react";
+import { CalendarOff, CalendarPlus, ChevronLeft, ChevronRight, List } from "lucide-react";
 import { can, getSettings, requireUser } from "@/server/auth";
 import { listAppointmentsBetween, listBookableDentists, type AppointmentRow } from "@/server/services/appointments";
+import { listDaysOff } from "@/server/services/days-off";
 import { NoAccess } from "@/components/no-access";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { SelectParam } from "@/components/url-filters";
@@ -18,13 +20,14 @@ import {
   endOfMonth,
   formatClock,
   formatDate,
+  formatRange,
   minutesOfDay,
   rangeToUtc,
   startOfMonth,
   startOfWeek,
   toZoned,
-  weekday,
 } from "@/lib/dates";
+import { dayOffNotes, whyClosed, type DayOff } from "@/lib/days-off";
 import { cn } from "@/lib/utils";
 import { filteredHref, readDate, readEnum, readUuid } from "@/lib/search-params";
 import { CalendarEvent } from "./calendar-event";
@@ -57,70 +60,75 @@ export default async function CalendarPage({ searchParams }: PageProps<"/calenda
   const [from, to] =
     view === "day" ? [anchor, anchor] : view === "week" ? [startOfWeek(anchor), addDays(startOfWeek(anchor), 6)] : [startOfWeek(startOfMonth(anchor)), addDays(startOfWeek(startOfMonth(anchor)), 41)];
   const { start, end } = rangeToUtc(from, to, tz);
-  const rows = await listAppointmentsBetween(start, end, { dentistId });
+  const [rows, daysOff] = await Promise.all([listAppointmentsBetween(start, end, { dentistId }), listDaysOff({ from, to }, dentistId)]);
 
   const shift = (dir: -1 | 1) => (view === "day" ? addDays(anchor, dir) : view === "week" ? addDays(anchor, 7 * dir) : addMonths(anchor, dir));
   const href = (changes: Record<string, string | undefined>) => filteredHref("/calendar", { view, date: anchor, dentist: dentistId, ...changes });
-  const title =
-    view === "day"
-      ? formatDate(anchor, "long")
-      : view === "week"
-        ? `${formatDate(from, "short")} – ${formatDate(to, "medium")}`
-        : formatDate(anchor, "month");
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-3">
-          <h1 className="text-[22px] font-semibold tracking-tight">Calendar</h1>
-          <span className="text-sm text-muted-foreground">{title}</span>
+      <PageHeader
+        title="Calendar"
+        className="mb-4"
+        actions={
+          <>
+            <Button variant="outline" asChild>
+              <Link href={`/appointments?from=${from}&to=${to}`}>
+                <List /> List
+              </Link>
+            </Button>
+            <Button variant="outline" asChild>
+              <Link href="/calendar/days-off">
+                <CalendarOff /> Days off
+              </Link>
+            </Button>
+            {can(user, "appointments.manage") && (
+              <Button variant="brand" asChild>
+                <Link href="/appointments/new">
+                  <CalendarPlus /> Book
+                </Link>
+              </Button>
+            )}
+          </>
+        }
+      />
+
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="inline-flex rounded-lg border border-border bg-card p-0.5 text-[13px] font-medium">
+          {VIEWS.map((v) => (
+            <Link
+              key={v}
+              href={href({ view: v })}
+              className={cn("rounded-md px-3 py-1.5 capitalize transition", v === view ? "bg-brand text-brand-foreground" : "text-muted-foreground hover:text-foreground")}
+            >
+              {v}
+            </Link>
+          ))}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-lg border border-border bg-card p-0.5 text-[13px] font-medium">
-            {VIEWS.map((v) => (
-              <Link
-                key={v}
-                href={href({ view: v })}
-                className={cn("rounded-md px-3 py-1.5 capitalize transition", v === view ? "bg-brand text-brand-foreground" : "text-muted-foreground hover:text-foreground")}
-              >
-                {v}
-              </Link>
-            ))}
-          </div>
-          <div className="inline-flex items-center gap-1">
-            <Button variant="outline" size="icon-sm" asChild>
-              <Link href={href({ date: shift(-1) })} aria-label="Previous">
-                <ChevronLeft />
-              </Link>
-            </Button>
-            <Button variant="outline" size="sm" asChild>
-              <Link href={href({ date: today })}>Today</Link>
-            </Button>
-            <Button variant="outline" size="icon-sm" asChild>
-              <Link href={href({ date: shift(1) })} aria-label="Next">
-                <ChevronRight />
-              </Link>
-            </Button>
-          </div>
-          <SelectParam name="dentist" placeholder="All dentists" options={dentists.map((d) => ({ value: d.id, label: d.fullName }))} />
-          <Button variant="outline" size="sm" asChild>
-            <Link href={`/appointments?from=${from}&to=${to}`}>
-              <List /> List
+        <div className="inline-flex items-center gap-1">
+          <Button variant="outline" size="icon-sm" asChild>
+            <Link href={href({ date: shift(-1) })} aria-label="Previous">
+              <ChevronLeft />
             </Link>
           </Button>
-          {can(user, "appointments.manage") && (
-            <Button variant="brand" size="sm" asChild>
-              <Link href="/appointments/new">
-                <CalendarPlus /> Book
-              </Link>
-            </Button>
-          )}
+          <Button variant="outline" size="sm" asChild>
+            <Link href={href({ date: today })}>Today</Link>
+          </Button>
+          <Button variant="outline" size="icon-sm" asChild>
+            <Link href={href({ date: shift(1) })} aria-label="Next">
+              <ChevronRight />
+            </Link>
+          </Button>
+        </div>
+        <p className="text-sm font-medium">{view === "day" ? formatDate(anchor, "long") : view === "week" ? formatRange({ from, to }) : formatDate(anchor, "month")}</p>
+        <div className="sm:ml-auto">
+          <SelectParam name="dentist" placeholder="All dentists" options={dentists.map((d) => ({ value: d.id, label: d.fullName }))} />
         </div>
       </div>
 
       <Card className="overflow-hidden">
         {view === "month" ? (
-          <MonthGrid from={from} anchor={anchor} today={today} rows={rows} tz={tz} dayHref={(d) => href({ view: "day", date: d })} />
+          <MonthGrid from={from} anchor={anchor} today={today} rows={rows} dentistId={dentistId} workingDays={settings.workingDays} daysOff={daysOff} tz={tz} dayHref={(d) => href({ view: "day", date: d })} />
         ) : (
           <TimeGrid
             columns={
@@ -133,6 +141,7 @@ export default async function CalendarPage({ searchParams }: PageProps<"/calenda
             opening={settings.openingTime}
             closing={settings.closingTime}
             workingDays={settings.workingDays}
+            daysOff={daysOff}
             now={now}
             reschedule={can(user, "appointments.manage") ? rescheduleContext(settings, dentists, now) : null}
             canRecord={(row) => can(user, "clinical.write") && (can(user, "records.all") || row.dentistId === user.id)}
@@ -163,6 +172,7 @@ function TimeGrid({
   opening,
   closing,
   workingDays,
+  daysOff,
   now,
   reschedule,
   canRecord,
@@ -175,6 +185,7 @@ function TimeGrid({
   opening: string;
   closing: string;
   workingDays: number[];
+  daysOff: DayOff[];
   now: Date;
   /** For people who manage appointments: they can book from an empty time and act on an appointment. */
   reschedule: RescheduleContext | null;
@@ -214,6 +225,7 @@ function TimeGrid({
                   {c.label}
                 </span>
               )}
+              <DayNotes notes={dayOffNotes(c.date, c.dentistId ?? null, workingDays, daysOff)} />
             </div>
           ))}
         </div>
@@ -226,12 +238,12 @@ function TimeGrid({
             ))}
           </div>
           {columns.map((c) => {
-            const closed = !workingDays.includes(weekday(c.date));
+            const closed = whyClosed(c.date, c.dentistId ?? null, workingDays, daysOff) !== null;
             const colEvents = layoutLanes(events.filter((e) => e.date === c.date && (view === "week" || e.row.dentistId === c.dentistId)));
             const open = minutesOfDay(opening);
             const close = minutesOfDay(closing);
             return (
-              <div key={c.key} className={cn("relative border-l border-border", closed && "bg-subtle")} style={{ height }}>
+              <div key={c.key} className={cn("relative border-l border-border", closed && "closed-day")} style={{ height }}>
                 {hours.map((m) => (
                   <div key={m} className="absolute inset-x-0 border-t border-border/70" style={{ top: (m - gridStart) * PX_PER_MIN }} />
                 ))}
@@ -289,11 +301,23 @@ function TimeGrid({
   );
 }
 
+/** Why a day is closed, or who is away, in small print. */
+function DayNotes({ notes }: { notes: string[] }) {
+  return notes.map((note) => (
+    <p key={note} title={note} className="truncate py-0.5 text-[11px] font-normal text-amber-700 dark:text-amber-300">
+      {note}
+    </p>
+  ));
+}
+
 function MonthGrid({
   from,
   anchor,
   today,
   rows,
+  dentistId,
+  workingDays,
+  daysOff,
   tz,
   dayHref,
 }: {
@@ -301,6 +325,9 @@ function MonthGrid({
   anchor: string;
   today: string;
   rows: AppointmentRow[];
+  dentistId: string | undefined;
+  workingDays: number[];
+  daysOff: DayOff[];
   tz: string;
   dayHref: (date: string) => string;
 }) {
@@ -325,16 +352,18 @@ function MonthGrid({
         {days.map((d) => {
           const items = byDay.get(d) ?? [];
           const inMonth = d >= monthStart && d <= monthEnd;
+          const closed = whyClosed(d, dentistId ?? null, workingDays, daysOff) !== null;
           return (
             <Link
               key={d}
               href={dayHref(d)}
-              className={cn("min-h-28 border-b border-r border-border p-2 transition hover:bg-accent/50 [&:nth-child(7n)]:border-r-0", !inMonth && "bg-subtle/60 text-muted-foreground")}
+              className={cn("min-h-28 border-b border-r border-border p-2 transition hover:bg-accent/50 [&:nth-child(7n)]:border-r-0", !inMonth && "bg-subtle/60 text-muted-foreground", closed && "closed-day")}
             >
               <div className="mb-1 flex items-center justify-between">
                 <span className={cn("grid size-6 place-items-center rounded-full text-xs font-medium", d === today && "bg-brand text-brand-foreground")}>{Number(d.slice(8))}</span>
                 {items.length > 0 && <span className="text-[11px] text-muted-foreground">{items.length}</span>}
               </div>
+              <DayNotes notes={dayOffNotes(d, dentistId ?? null, workingDays, daysOff)} />
               <ul className="space-y-0.5">
                 {items.slice(0, 3).map((r) => (
                   <li key={r.id} className={cn("truncate rounded px-1.5 py-0.5 text-[11px]", STATUS_STYLE[r.status])}>

@@ -1,7 +1,8 @@
 import { and, eq, gte, inArray, isNull, lt, lte, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { appointments, followUps, patients } from "@/lib/db/schema";
-import { minutesOfDay, rangeToUtc, toZoned, weekday } from "@/lib/dates";
+import { minutesOfDay, rangeToUtc, toZoned } from "@/lib/dates";
+import { closedOn } from "../services/days-off";
 import type { ClinicSettings } from "../services/settings";
 
 export async function sidebarBadges(today: string, timeZone: string) {
@@ -24,9 +25,9 @@ export async function sidebarBadges(today: string, timeZone: string) {
   return { appointments: appt.n, followUps: fu.n };
 }
 
-export function isClinicOpen(settings: Pick<ClinicSettings, "timezone" | "openingTime" | "closingTime" | "workingDays">, now = new Date()) {
+export async function isClinicOpen(settings: ClinicSettings, now = new Date()): Promise<boolean> {
   const { date, time } = toZoned(now, settings.timezone);
-  if (!settings.workingDays.includes(weekday(date))) return false;
   const m = minutesOfDay(time);
-  return m >= minutesOfDay(settings.openingTime) && m < minutesOfDay(settings.closingTime);
+  if (m < minutesOfDay(settings.openingTime) || m >= minutesOfDay(settings.closingTime)) return false;
+  return (await closedOn(settings, date, null)) === null;
 }

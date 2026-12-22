@@ -13,8 +13,8 @@ import { Alert } from "@/components/alert";
 import { APPOINTMENT_DURATIONS, appointmentSourceLabels } from "@/lib/labels";
 import { formatClock, formatDate, formatDuration, minutesOfDay } from "@/lib/dates";
 import { cn } from "@/lib/utils";
-import { bookAppointment, busySlots } from "@/server/actions/appointments";
-import type { BusySlot } from "@/server/services/appointments";
+import { bookAppointment, dentistDay } from "@/server/actions/appointments";
+import type { DentistDay } from "@/server/services/appointments";
 
 type Dentist = { id: string; fullName: string; accepting: boolean };
 type Treatment = { id: string; name: string; durationMinutes: number | null; defaultDentistId: string | null };
@@ -24,7 +24,7 @@ export function BookingForm({
   treatments,
   hours,
   defaults,
-  initialBusy,
+  initialDay,
   today,
   nowMinutes,
   canCreatePatient,
@@ -33,7 +33,7 @@ export function BookingForm({
   treatments: Treatment[];
   hours: { opening: string; closing: string; step: number };
   defaults: { patient: PickedPatient | null; dentistId: string; isDentistChosen: boolean; date: string; time: string; duration: number; followUpId: string | null; treatmentId: string | null; notes: string | null };
-  initialBusy: BusySlot[];
+  initialDay: DentistDay;
   today: string;
   nowMinutes: number;
   canCreatePatient: boolean;
@@ -46,8 +46,8 @@ export function BookingForm({
   const [date, setDate] = useState(defaults.date);
   const [time, setTime] = useState(defaults.time);
   const [duration, setDuration] = useState(defaults.duration);
-  const [busy, setBusy] = useState(initialBusy);
-  const [loadingBusy, startBusy] = useTransition();
+  const [{ busy, closed }, setDay] = useState(initialDay);
+  const [loadingDay, startLoading] = useTransition();
   const alertsRef = useRef<HTMLDivElement>(null);
 
   const duplicates = form.failureData?.duplicates ?? [];
@@ -56,17 +56,17 @@ export function BookingForm({
     if (form.failureData) alertsRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
   }, [form.failureData]);
 
-  const reloadBusy = (nextDentist: string, nextDate: string) => {
+  const reloadDay = (nextDentist: string, nextDate: string) => {
     if (!nextDentist || !nextDate) return;
-    startBusy(async () => {
-      const slots = await serverAnswer(busySlots(nextDentist, nextDate));
-      if (slots) setBusy(slots);
+    startLoading(async () => {
+      const day = await serverAnswer(dentistDay(nextDentist, nextDate));
+      if (day) setDay(day);
     });
   };
 
   const selectDentist = (id: string) => {
     setDentistId(id);
-    reloadBusy(id, date);
+    reloadDay(id, date);
   };
 
   /** Fills in how long the treatment usually takes and who does it, unless the dentist was chosen already. */
@@ -219,7 +219,7 @@ export function BookingForm({
                   onChange={(e) => {
                     setDate(e.target.value);
                     setTime("");
-                    reloadBusy(dentistId, e.target.value);
+                    reloadDay(dentistId, e.target.value);
                   }}
                 />
               </Field>
@@ -227,6 +227,14 @@ export function BookingForm({
                 <Input id="time" name="time" type="time" step={300} value={time} onChange={(e) => setTime(e.target.value)} />
               </Field>
             </div>
+            {closed && (
+              // The key: a tick counts for the day it was given for, not for the next one that is chosen.
+              <Alert key={closed} variant="warning" title={closed}>
+                <label className="mt-1 flex items-center gap-2">
+                  <Checkbox name="allowOutsideHours" /> Book this day anyway
+                </label>
+              </Alert>
+            )}
             {date && (
               <SlotPicker
                 opening={hours.opening}
@@ -237,7 +245,7 @@ export function BookingForm({
                 value={time}
                 onChange={setTime}
                 earliest={date === today ? nowMinutes : undefined}
-                loading={loadingBusy}
+                loading={loadingDay}
               />
             )}
             {timeClash && (
@@ -302,7 +310,7 @@ export function BookingForm({
               )}
             </div>
           )}
-          {outsideHours && (
+          {outsideHours && !closed && (
             <Alert variant="warning" title="Outside clinic hours">
               <label className="mt-1 flex items-center gap-2">
                 <Checkbox name="allowOutsideHours" /> Book this time anyway

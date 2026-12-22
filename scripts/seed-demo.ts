@@ -682,6 +682,11 @@ async function main() {
       book({ patient, dentist: patient.dentist, date, minutes: 30, procedures: [patient.age < 14 ? "Pediatric Dentistry" : pick(["Consultation", "Scaling & Polishing"])], teeth: [] });
     }
   }
+  // A dentist's leave, entered when some of those days were already booked, and a day on which the clinic stays closed.
+  const daysOff: (typeof schema.daysOff.$inferInsert)[] = [
+    { dentistId: maryam.id, fromDate: addDays(today, 9), toDate: addDays(today, 11), reason: "Annual leave", createdById: usman.id },
+    { fromDate: addDays(today, 24), toDate: addDays(today, 24), reason: "Public holiday", createdById: usman.id },
+  ];
   const upcoming = followUps.filter((f) => f.status === "pending" && f.dueDate > today).sort((a, b) => a.dueDate.localeCompare(b.dueDate));
   for (const followUp of upcoming.slice(0, 2)) followUp.dueDate = today;
 
@@ -785,6 +790,7 @@ async function main() {
       patientCodes.set(row.id, created.code);
     }
     await insertAll(tx, schema.patientMedicalHistory, medical);
+    await insertAll(tx, schema.daysOff, daysOff);
     await insertAll(tx, schema.appointments, appointments);
     await insertAll(tx, schema.visits, visits);
     await tx.execute(sql`update appointments a set visit_id = v.id from visits v where v.appointment_id = a.id`);

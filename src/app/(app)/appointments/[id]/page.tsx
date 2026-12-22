@@ -5,6 +5,7 @@ import { z } from "zod";
 import { BellRing, CalendarDays, Clock, MessageSquare, Receipt, Stethoscope, UserRound } from "lucide-react";
 import { can, forPatient, getSettings, requireUser } from "@/server/auth";
 import { getAppointment, listBookableDentists } from "@/server/services/appointments";
+import { closedOn } from "@/server/services/days-off";
 import { appointmentTemplateValues } from "@/server/services/reminders";
 import { messagingStatus } from "@/server/messaging";
 import { NoAccess } from "@/components/no-access";
@@ -40,6 +41,7 @@ export default async function AppointmentPage({ params, searchParams }: PageProp
   const now = new Date();
   const duration = Math.round((appt.endsAt.getTime() - appt.startsAt.getTime()) / 60_000);
   const upcoming = (appt.status === "scheduled" || appt.status === "confirmed") && appt.startsAt > now;
+  const closed = upcoming ? await closedOn(settings, start.date, appt.dentistId) : null;
 
   const message = fillTemplate(
     settings.whatsappReminderTemplate,
@@ -64,6 +66,11 @@ export default async function AppointmentPage({ params, searchParams }: PageProp
       {readParam(sp, "booked") && (
         <Alert variant="success" title="Appointment booked">
           {appt.patientName} is booked with {appt.dentistName} on {formatDate(start.date, "long")} at {formatClock(start.time)}.
+        </Alert>
+      )}
+      {closed && (
+        <Alert variant="warning" title={closed}>
+          Move this appointment to another day, or leave it if the patient will be seen all the same.
         </Alert>
       )}
 

@@ -478,6 +478,22 @@ export const appointments = pgTable(
   ],
 );
 
+/** Days on which the clinic is closed, or one dentist is away. The weekly closed days are in the settings. */
+export const daysOff = pgTable(
+  "days_off",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** Who is away; null when the whole clinic is closed. */
+    dentistId: uuid("dentist_id").references(() => staff.id),
+    fromDate: date("from_date").notNull(),
+    toDate: date("to_date").notNull(),
+    reason: text("reason").notNull(),
+    createdById: uuid("created_by_id").references(() => staff.id),
+    createdAt: createdAt(),
+  },
+  (t) => [index("days_off_to_idx").on(t.toDate), check("days_off_order", sql`${t.toDate} >= ${t.fromDate}`)],
+);
+
 export const appointmentReminders = pgTable(
   "appointment_reminders",
   {

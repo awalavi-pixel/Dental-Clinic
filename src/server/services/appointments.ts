@@ -13,10 +13,11 @@ import {
   visits,
 } from "@/lib/db/schema";
 import { UserError } from "@/lib/action-result";
-import { formatClock, formatDate, minutesOfDay, rangeToUtc, toZoned, today as todayIn, weekday, WEEKDAYS, zonedToUtc, type DateString } from "@/lib/dates";
+import { formatClock, formatDate, minutesOfDay, rangeToUtc, toZoned, today as todayIn, zonedToUtc, type DateString } from "@/lib/dates";
 import { checkbox, optionalText, optionalUuid, requiredDate, requiredTime, uuid } from "@/lib/validation";
 import { ACTIVE_STATUSES, APPOINTMENT_SOURCES, OPEN_STATUSES, TRANSITIONS, type AppointmentFilter, type AppointmentStatus } from "@/lib/appointments";
 import { audit, type Actor } from "./audit";
+import { closedOn } from "./days-off";
 import { identifiesPatient } from "./matching";
 import { requireActivePatient } from "./patients";
 import { cancelReminders, planReminders } from "./reminders";
@@ -45,17 +46,18 @@ export const rescheduleSchema = z.object(slotFields);
 export type BookingInput = z.infer<typeof bookingSchema>;
 export type RescheduleInput = z.infer<typeof rescheduleSchema>;
 
-/** The chosen time is outside opening hours or on a closed day; staff may confirm to book anyway. */
+/** The clinic is closed at the chosen time, or the dentist is away; staff may confirm to book anyway. */
 export class OutsideHoursError extends UserError {}
 
-function assertWithinHours(settings: ClinicSettings, date: string, time: string, minutes: number) {
+async function assertWithinHours(tx: Transaction, settings: ClinicSettings, { date, time, durationMinutes, dentistId }: RescheduleInput) {
   const problems: string[] = [];
-  if (!settings.workingDays.includes(weekday(date))) problems.push(`the clinic is closed on ${WEEKDAYS[weekday(date)]}s`);
+  const closed = await closedOn(settings, date, dentistId, tx);
+  if (closed) problems.push(closed);
   const start = minutesOfDay(time);
-  if (start < minutesOfDay(settings.openingTime) || start + minutes > minutesOfDay(settings.closingTime)) {
-    problems.push(`it is outside opening hours (${formatClock(settings.openingTime)} – ${formatClock(settings.closingTime)})`);
+  if (start < minutesOfDay(settings.openingTime) || start + durationMinutes > minutesOfDay(settings.closingTime)) {
+    problems.push(`The appointment is outside opening hours (${formatClock(settings.openingTime)} – ${formatClock(settings.closingTime)}).`);
   }
-  if (problems.length) throw new OutsideHoursError(`This appointment is not in clinic hours: ${problems.join(" and ")}.`);
+  if (problems.length) throw new OutsideHoursError(problems.join(" "));
 }
 
 function slotInstants(settings: ClinicSettings, input: { date: string; time: string; durationMinutes: number }) {
@@ -85,9 +87,9 @@ export async function insertAppointment(
   settings: ClinicSettings,
 ): Promise<{ id: string }> {
   if (input.date < todayIn(settings.timezone)) throw new UserError("Choose today or a future date.", "date");
-  if (!input.allowOutsideHours) assertWithinHours(settings, input.date, input.time, input.durationMinutes);
   const patient = await requireActivePatient(tx, patientId);
   const dentist = await activeDentist(tx, input.dentistId);
+  if (!input.allowOutsideHours) await assertWithinHours(tx, settings, input);
   if (input.treatmentId) {
     const [t] = await tx.select({ id: treatments.id }).from(treatments).where(eq(treatments.id, input.treatmentId));
     if (!t) throw new UserError("The selected treatment no longer exists.", "treatmentId");
@@ -130,8 +132,8 @@ export async function rescheduleAppointment(actor: Actor, id: string, input: Res
     if (!appt) throw new UserError("Appointment not found.");
     if (appt.status !== "scheduled" && appt.status !== "confirmed") throw new UserError("Only scheduled or confirmed appointments can be rescheduled.");
     if (input.date < todayIn(settings.timezone)) throw new UserError("Choose today or a future date.", "date");
-    if (!input.allowOutsideHours) assertWithinHours(settings, input.date, input.time, input.durationMinutes);
     const dentist = await activeDentist(tx, input.dentistId);
+    if (!input.allowOutsideHours) await assertWithinHours(tx, settings, input);
     const { startsAt, endsAt } = slotInstants(settings, input);
     await tx
       .update(appointments)
@@ -453,6 +455,13 @@ export async function dentistBusySlots(dentistId: string, date: string, settings
 }
 
 export type BusySlot = Awaited<ReturnType<typeof dentistBusySlots>>[number];
+
+/** What the booking form shows of a dentist's day: the times that are taken, and why nobody should be booked on it at all. */
+export async function getDentistDay(dentistId: string, date: string, settings: ClinicSettings, excludeId?: string): Promise<DentistDay> {
+  const [busy, closed] = await Promise.all([dentistBusySlots(dentistId, date, settings, excludeId), closedOn(settings, date, dentistId)]);
+  return { busy, closed };
+}
+export type DentistDay = { busy: BusySlot[]; closed: string | null };
 
 /** Dentists that can be booked, with their calendar colour. */
 export async function listBookableDentists() {

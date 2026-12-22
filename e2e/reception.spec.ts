@@ -149,6 +149,40 @@ test("a time that is taken cannot be booked again, and a booking can be moved an
   await expect(page.getByText("Travelling that week").first()).toBeVisible();
 });
 
+test("a dentist's leave shows in the calendar, and booking on it asks first", async ({ page }) => {
+  const patient = someone("Nadia");
+  await register(page, patient);
+  const date = inDays(47);
+  await page.goto("/calendar");
+  await page.getByRole("link", { name: "Days off" }).click();
+  await page.getByRole("button", { name: "Add days off" }).click();
+  const form = page.getByRole("dialog");
+  await field(form, "Who").selectOption({ label: "Dr. Maryam Khan is away" });
+  await fillIn(form, { "First day": date, Reason: "Conference" });
+  await form.getByRole("button", { name: "Add days off" }).click();
+  const leave = page.getByRole("row", { name: "Conference" });
+  await expect(leave).toContainText("Nobody");
+
+  await page.goto(`/appointments/new?date=${date}`);
+  await pickPatient(page, patient.name);
+  await field(page, "Dentist").selectOption({ label: "Dr. Maryam Khan" });
+  const away = page.getByRole("main").getByText(/^Dr\. Maryam Khan is away on .* \(Conference\)\.$/);
+  await expect(away).toBeVisible();
+  await page.getByRole("button", { name: "1:00 PM", exact: true }).click();
+  await page.getByRole("button", { name: "Book appointment" }).click();
+  await expect(page.locator("[data-sonner-toast]")).toContainText("(Conference)");
+  await page.getByLabel("Book this day anyway").click();
+  await page.getByRole("button", { name: "Book appointment" }).click();
+  await expect(page.getByText("Appointment booked")).toBeVisible();
+  await expect(away).toBeVisible();
+
+  await page.goto(`/calendar?view=day&date=${date}`);
+  await expect(page.getByText("Away: Conference")).toBeVisible();
+  await page.getByRole("link", { name: "Days off" }).click();
+  await leave.getByRole("link", { name: "1 appointment to move" }).click();
+  await expect(page.getByRole("row", { name: patient.name })).toBeVisible();
+});
+
 test("a booking is confirmed, moved and cancelled without leaving the calendar", async ({ page }) => {
   const patient = someone("Khadija");
   await register(page, patient);

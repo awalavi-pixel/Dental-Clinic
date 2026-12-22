@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Stethoscope } from "lucide-react";
 import { can, getSettings, requireUser } from "@/server/auth";
-import { dentistBusySlots, listBookableDentists } from "@/server/services/appointments";
+import { getDentistDay, listBookableDentists } from "@/server/services/appointments";
 import { listActiveTreatments } from "@/server/services/treatments";
 import { getPatientBrief } from "@/server/services/patients";
 import { getPendingFollowUp } from "@/server/services/followups";
@@ -54,7 +54,7 @@ export default async function NewAppointmentPage({ searchParams }: PageProps<"/a
   const requestedDate = readDate(sp, "date");
   const date = requestedDate && requestedDate >= now.date ? requestedDate : now.date;
   const requestedTime = readParam(sp, "time");
-  const initialBusy = await dentistBusySlots(dentistId, date, settings);
+  const initialDay = await getDentistDay(dentistId, date, settings);
 
   return (
     <div className="mx-auto max-w-6xl">
@@ -82,7 +82,7 @@ export default async function NewAppointmentPage({ searchParams }: PageProps<"/a
           treatmentId: followUp?.treatmentId ?? null,
           notes: followUp?.reason ?? null,
         }}
-        initialBusy={initialBusy}
+        initialDay={initialDay}
         today={now.date}
         nowMinutes={minutesOfDay(now.time)}
         canCreatePatient={can(user, "patients.create")}

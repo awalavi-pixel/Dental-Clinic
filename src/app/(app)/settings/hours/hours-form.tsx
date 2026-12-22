@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { Field, FormSection, useActionForm } from "@/components/form";
 import { Input, Select } from "@/components/ui/input";
 import { formatDuration, WEEK_FROM_MONDAY, WEEKDAYS } from "@/lib/dates";
@@ -35,6 +36,13 @@ export function HoursForm({ defaults, timezone }: { defaults: Defaults; timezone
           error={form.error("workingDays")}
           className="sm:col-span-2"
         />
+        <p className="text-[13px] text-muted-foreground sm:col-span-2">
+          Public holidays and dentists&apos; leave are entered under{" "}
+          <Link href="/calendar/days-off" className="font-medium text-brand hover:underline">
+            Calendar → Days off
+          </Link>
+          .
+        </p>
       </FormSection>
       <FormSection title="Booking" description="Staff can choose another length for each appointment.">
         <Field label="Times are offered every" htmlFor="slotMinutes" required error={form.error("slotMinutes")}>

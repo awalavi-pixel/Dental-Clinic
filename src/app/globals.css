@@ -195,6 +195,11 @@
   .grid {
     grid-template-columns: minmax(0, 1fr);
   }
+
+  /* A day off in the calendar, hatched as on a wall planner. */
+  .closed-day {
+    background-image: repeating-linear-gradient(135deg, var(--border) 0 1px, transparent 1px 8px);
+  }
 }
 
 @media print {

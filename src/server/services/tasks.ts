@@ -1,11 +1,13 @@
 import { and, gt, lt, ne, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { invoices, treatmentRecords } from "@/lib/db/schema";
-import { addDays, formatDate, weekday, type DateString } from "@/lib/dates";
+import { addDays, eachDay, formatDate, type DateString } from "@/lib/dates";
+import { whyClosed } from "@/lib/days-off";
 import type { Permission } from "@/lib/permissions";
 import { countAppointments } from "./appointments";
 import { awaitingInvoice } from "./clinical";
 import { listDaysToClose } from "./closing";
+import { countBookedOnDaysOff, listDaysOff } from "./days-off";
 import { followUpSummary } from "./followups";
 import { inventorySummary } from "./inventory";
 import { isOpenTo, type RecordReader } from "./record-access";
@@ -16,18 +18,19 @@ export type PendingTask = { key: string; count: number; label: string; detail: s
 
 const countSql = sql<number>`count(*)::int`;
 
-/** The first working day after `date`, at most a week ahead. */
-function nextWorkingDay(date: DateString, workingDays: number[]): DateString {
-  for (let i = 1; i <= 7; i++) if (workingDays.includes(weekday(addDays(date, i)))) return addDays(date, i);
-  return addDays(date, 1);
+/** The first working day after `date`; the day after it when the clinic is closed for the next month. */
+async function nextWorkingDay(date: DateString, settings: ClinicSettings): Promise<DateString> {
+  const coming = eachDay(addDays(date, 1), addDays(date, 31));
+  const daysOff = await listDaysOff({ from: coming[0], to: coming[coming.length - 1] });
+  return coming.find((day) => !whyClosed(day, null, settings.workingDays, daysOff)) ?? coming[0];
 }
 
 /** The bookings of the next working day that nobody has confirmed yet. */
 export async function bookingsToConfirm(settings: ClinicSettings, today: DateString): Promise<{ count: number; dayName: string; href: string }> {
-  const day = nextWorkingDay(today, settings.workingDays);
+  const day = await nextWorkingDay(today, settings);
   return {
     count: await countAppointments(day, day, "scheduled", settings.timezone),
-    dayName: day === addDays(today, 1) ? "tomorrow" : formatDate(day, "weekdayLong"),
+    dayName: day === addDays(today, 1) ? "tomorrow" : formatDate(day, day < addDays(today, 7) ? "weekdayLong" : "day"),
     href: `/appointments?from=${day}&to=${day}&status=scheduled`,
   };
 }
@@ -45,8 +48,9 @@ export async function overdueInvoices(today: DateString): Promise<{ count: numbe
 export async function listPendingTasks(person: RecordReader, settings: ClinicSettings, today: DateString): Promise<PendingTask[]> {
   const has = (p: Permission) => person.permissions.includes(p);
   const tz = settings.timezone;
-  const [followUps, notReminded, unfinished, unconfirmed, daysToClose, overdue, [toInvoice], stock] = await Promise.all([
+  const [followUps, onDaysOff, notReminded, unfinished, unconfirmed, daysToClose, overdue, [toInvoice], stock] = await Promise.all([
     has("followups.manage") ? followUpSummary(today, tz) : null,
+    has("appointments.manage") ? countBookedOnDaysOff(tz) : 0,
     has("appointments.manage") ? countAppointments(today, addDays(today, 30), "not_reminded", tz) : 0,
     has("appointments.manage") ? countAppointments(addDays(today, -30), addDays(today, -1), "open", tz) : 0,
     has("appointments.manage") ? bookingsToConfirm(settings, today) : null,
@@ -66,6 +70,7 @@ export async function listPendingTasks(person: RecordReader, settings: ClinicSet
       href: "/follow-ups",
       urgent: !!followUps?.overdue,
     },
+    { key: "daysOff", count: onDaysOff, label: "Appointments on days off", detail: "Move them to another day", href: "/calendar/days-off", urgent: true },
     { key: "notReminded", count: notReminded, label: "Reminders that did not arrive", detail: "Call the patients about their appointment", href: "/appointments?range=upcoming&status=not_reminded", urgent: true },
     { key: "unfinished", count: unfinished, label: "Past appointments without an outcome", detail: "Mark them completed, cancelled or missed", href: "/appointments?range=past&status=open", urgent: true },
     {

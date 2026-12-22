@@ -1,4 +1,5 @@
-import { addMonths, eachDay, formatDate, formatDateTime, formatRange, today as todayIn, weekday, WEEKDAYS, type DateRange, type DateString } from "@/lib/dates";
+import { addMonths, eachDay, formatDate, formatDateTime, formatRange, today as todayIn, WEEKDAYS, type DateRange, type DateString } from "@/lib/dates";
+import { whyClosed } from "@/lib/days-off";
 import { expenseCategoryLabels, paymentMethodLabels, registrationSourceLabels } from "@/lib/labels";
 import { formatMoney, money, sum } from "@/lib/money";
 import { previousRange, summaryTable, type Granularity, type Measure, type ReportCell, type ReportKey, type ReportTable } from "@/lib/reports";
@@ -13,6 +14,7 @@ import {
   type AppointmentCounts,
 } from "./clinic-analytics";
 import { getClosingDay, type ClosingDay } from "./closing";
+import { listDaysOff } from "./days-off";
 import {
   collectionsByMethod,
   expensesByCategory,
@@ -310,7 +312,8 @@ export async function patientsReport(range: DateRange, granularity: Granularity,
 async function perWorkingDay({ from, to }: DateRange, settings: ClinicSettings, today: DateString): Promise<string | null> {
   const soFar = { from, to: to < today ? to : today };
   if (soFar.from > soFar.to) return null;
-  const days = eachDay(soFar.from, soFar.to).filter((d) => settings.workingDays.includes(weekday(d))).length;
+  const daysOff = await listDaysOff(soFar);
+  const days = eachDay(soFar.from, soFar.to).filter((d) => !whyClosed(d, null, settings.workingDays, daysOff)).length;
   if (!days) return null;
   const { booked, cancelled } = await appointmentSummary(soFar, settings.timezone);
   return ((booked - cancelled) / days).toFixed(1);

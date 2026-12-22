@@ -603,6 +603,24 @@ export const DATASETS = {
     query: () => sql`select t.name, t.category, t.description, t.standard_price, t.duration_minutes, ${yesNo("t.is_active")} as active from treatments t order by t.sort_order, t.name`,
   },
 
+  days_off: {
+    title: "Days off",
+    description: "Holidays of the clinic and dentists' leave.",
+    group: "Clinic",
+    permission: "appointments.view",
+    columns: {
+      from_date: ["First day", "date"],
+      to_date: ["Last day", "date"],
+      who: ["Who", "text"],
+      reason: ["Reason", "text"],
+      entered_by: ["Entered by", "text"],
+    },
+    query: () => sql`
+      select o.from_date, o.to_date, coalesce(d.full_name, 'Whole clinic') as who, o.reason, s.full_name as entered_by
+      from days_off o left join staff d on d.id = o.dentist_id left join staff s on s.id = o.created_by_id
+      order by o.from_date, o.id`,
+  },
+
   staff: {
     title: "Staff",
     description: "Names, roles and contact details. Never passwords.",

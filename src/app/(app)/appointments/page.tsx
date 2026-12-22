@@ -159,7 +159,7 @@ export default async function AppointmentsPage({ searchParams }: PageProps<"/app
                           <span className="min-w-0">
                             <span className="block truncate font-medium group-hover:text-brand">{a.patientName}</span>
                             <span className="block text-xs text-muted-foreground">
-                              <span className="font-mono">{a.patientCode}</span> · {a.patientPhone}
+                              <span className="font-mono">{a.patientCode}</span> · <span className="whitespace-nowrap">{a.patientPhone}</span>
                             </span>
                           </span>
                         </Link>

@@ -10,6 +10,7 @@ import { DATASET_KEYS, dataset, exportableDatasets } from "@/server/exports/data
 import { changeAppointmentStatus } from "@/server/services/appointments";
 import { voidInvoice, voidPayment } from "@/server/services/billing";
 import { closeDay, closingSchema } from "@/server/services/closing";
+import { dayOffSchema, saveDayOff } from "@/server/services/days-off";
 import { createExpense, expenseSchema, removeExpense } from "@/server/services/expenses";
 import { financeByPeriod, financialSummary, outstandingByPeriod, outstandingOn, receivables, revenueByDentist, revenueByTreatment } from "@/server/services/finance-analytics";
 import { createFollowUp, newFollowUpSchema } from "@/server/services/followups";
@@ -162,6 +163,7 @@ describe("the data export", () => {
     await createFollowUp(clinic.owner, newFollowUpSchema.parse({ patientId, dueDate: clinic.today, reason: "Check", priority: "low" }), clinic.today);
     await createItem(clinic.owner, newItemSchema.parse({ name: "Gloves", category: "Disposables", unit: "box", minStock: "1", openingStock: "2" }));
     await saveSupplier(clinic.owner, null, supplierSchema.parse({ name: "Supplier" }));
+    await saveDayOff(clinic.owner, null, dayOffSchema.parse({ who: clinic.dentist.id, from: clinic.today, to: clinic.today, reason: "Leave" }), tz());
     const appointmentId = await book(clinic, patientId, { time: "15:00" });
     await changeAppointmentStatus(clinic.owner, appointmentId, "cancelled", clinic.settings, "Travelling");
   });

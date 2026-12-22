@@ -45,7 +45,7 @@ export function CalendarEvent({
               {row.patientName}
             </Link>
             <p className="text-muted-foreground">
-              <span className="font-mono">{row.patientCode}</span> · {row.patientPhone}
+              <span className="font-mono">{row.patientCode}</span> · <span className="whitespace-nowrap">{row.patientPhone}</span>
             </p>
           </div>
           <StatusBadge meta={appointmentStatusMeta} value={row.status} />

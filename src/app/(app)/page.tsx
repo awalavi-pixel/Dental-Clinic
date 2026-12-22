@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import { can, getSettings, requireUser } from "@/server/auth";
 import { listAppointmentsBetween } from "@/server/services/appointments";
+import { listDaysOff } from "@/server/services/days-off";
 import { followUpSummary } from "@/server/services/followups";
 import { getPatient, getPatientStats } from "@/server/services/patients";
 import { nextPatient } from "@/lib/appointments";
 import { rangeToUtc, toZoned } from "@/lib/dates";
+import { describeDayOff } from "@/lib/days-off";
 import { greetingName } from "@/lib/staff";
 import { pluralize } from "@/lib/utils";
 import {
@@ -34,8 +36,9 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
   const today = toZoned(now, tz).date;
   const { start, end } = rangeToUtc(today, today, tz);
 
-  const [schedule, followUps] = await Promise.all([
+  const [schedule, daysOff, followUps] = await Promise.all([
     can(user, "appointments.view") ? listAppointmentsBetween(start, end, { includeInactive: true }) : null,
+    can(user, "appointments.view") ? listDaysOff({ from: today, to: today }) : [],
     can(user, "followups.manage") ? followUpSummary(today, tz) : null,
   ]);
   const upcoming = schedule && can(user, "patients.view") ? nextPatient(schedule, now) : null;
@@ -46,6 +49,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
   const count = (...statuses: string[]) => (schedule ?? []).filter((a) => statuses.includes(a.status)).length;
   const due = followUps ? followUps.overdue + followUps.dueToday : 0;
   const summary = [
+    ...daysOff.map(describeDayOff),
     schedule &&
       (schedule.length === 0
         ? "No appointments are booked for today."

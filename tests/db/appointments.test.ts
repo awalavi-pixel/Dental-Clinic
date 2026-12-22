@@ -78,7 +78,7 @@ describe("booking", () => {
     await expect(early).rejects.toThrow(OutsideHoursError);
     expect(await refusal(book(clinic, patient.id, { date: addDays(clinic.today, 5), time: "21:15", durationMinutes: 30 }))).toMatch(/11:30 AM – 9:30 PM/);
     const closed = { ...clinic, settings: { ...clinic.settings, workingDays: [] } };
-    expect(await refusal(book(closed, patient.id, { date: addDays(clinic.today, 5) }))).toMatch(/the clinic is closed on/);
+    expect(await refusal(book(closed, patient.id, { date: addDays(clinic.today, 5) }))).toMatch(/^The clinic is closed on \w+days\.$/);
     await book(clinic, patient.id, { date: addDays(clinic.today, 5), time: "10:00", allowOutsideHours: "on" });
   });
 

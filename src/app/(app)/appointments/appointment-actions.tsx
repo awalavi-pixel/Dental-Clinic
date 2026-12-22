@@ -13,8 +13,8 @@ import { serverAnswer } from "@/components/server-answer";
 import { TRANSITIONS, type ActionableAppointment, type AppointmentStatus, type RescheduleContext } from "@/lib/appointments";
 import { APPOINTMENT_DURATIONS } from "@/lib/labels";
 import { formatDuration } from "@/lib/dates";
-import { busySlots, changeAppointmentStatusAction, rescheduleAppointmentAction } from "@/server/actions/appointments";
-import type { BusySlot } from "@/server/services/appointments";
+import { changeAppointmentStatusAction, dentistDay, rescheduleAppointmentAction } from "@/server/actions/appointments";
+import type { DentistDay } from "@/server/services/appointments";
 
 const ACTION_META: Record<AppointmentStatus, { label: string; icon: LucideIcon }> = {
   confirmed: { label: "Confirm", icon: CircleCheck },
@@ -149,17 +149,17 @@ function RescheduleForm({ appointment, context, onDone }: { appointment: Actiona
   const [date, setDate] = useState(appointment.date < context.today ? context.today : appointment.date);
   const [time, setTime] = useState(appointment.time);
   const [duration, setDuration] = useState(appointment.durationMinutes);
-  const [busy, setBusy] = useState<BusySlot[] | null>(null);
+  const [day, setDay] = useState<DentistDay | null>(null);
   const [loading, startLoading] = useTransition();
   const form = useActionForm(rescheduleAppointmentAction.bind(null, appointment.id), { onSuccess: onDone });
 
-  // The busy slots follow the chosen dentist and day; an answer for an earlier choice is dropped.
+  // What is known of the day follows the chosen dentist and date; an answer for an earlier choice is dropped.
   useEffect(() => {
     if (!date) return;
     let current = true;
     startLoading(async () => {
-      const slots = await serverAnswer(busySlots(dentistId, date, appointment.id));
-      if (slots && current) setBusy(slots);
+      const answer = await serverAnswer(dentistDay(dentistId, date, appointment.id));
+      if (answer && current) setDay(answer);
     });
     return () => {
       current = false;
@@ -216,25 +216,26 @@ function RescheduleForm({ appointment, context, onDone }: { appointment: Actiona
         <Field label="Time" htmlFor="rs-time" error={form.error("time")}>
           <Input id="rs-time" name="time" type="time" step={300} value={time} onChange={(e) => setTime(e.target.value)} className="w-40" />
         </Field>
+        {(day?.closed || form.failureData?.outsideHours) && (
+          // The key: a tick counts for the day it was given for, not for the next one that is chosen.
+          <Alert key={day?.closed} variant="warning" title={day?.closed ?? "Outside clinic hours"}>
+            <label className="mt-1 flex items-center gap-2">
+              <Checkbox name="allowOutsideHours" /> Reschedule to this time anyway
+            </label>
+          </Alert>
+        )}
         {date && (
           <SlotPicker
             opening={context.hours.opening}
             closing={context.hours.closing}
             step={context.hours.step}
             duration={duration}
-            busy={busy ?? []}
+            busy={day?.busy ?? []}
             value={time}
             onChange={setTime}
             earliest={date === context.today ? context.nowMinutes : undefined}
-            loading={loading || busy === null}
+            loading={loading || day === null}
           />
-        )}
-        {form.failureData?.outsideHours && (
-          <Alert variant="warning" title="Outside clinic hours">
-            <label className="mt-1 flex items-center gap-2">
-              <Checkbox name="allowOutsideHours" /> Reschedule to this time anyway
-            </label>
-          </Alert>
         )}
       </DialogBody>
       <DialogFooter>

@@ -11,13 +11,13 @@ import { APPOINTMENT_STATUSES } from "@/lib/appointments";
 import {
   bookingSchema,
   changeAppointmentStatus,
-  dentistBusySlots,
+  getDentistDay,
   insertAppointment,
   OutsideHoursError,
   rescheduleAppointment,
   rescheduleSchema,
   updateAppointmentNotes,
-  type BusySlot,
+  type DentistDay,
 } from "../services/appointments";
 import { duplicateOverride, findDuplicates, insertPatient, medicalSchema, patientSchema, type DuplicateCandidate } from "../services/patients";
 import { sendReminderNow } from "../services/reminders";
@@ -152,8 +152,9 @@ export async function logPatientMessage(input: z.input<typeof manualMessageSchem
   }
 }
 
-export async function busySlots(dentistId: string, date: string, excludeId?: string): Promise<BusySlot[]> {
+/** A dentist's day for the booking form, without the appointment that is being moved. */
+export async function dentistDay(dentistId: string, date: string, excludeId?: string): Promise<DentistDay> {
   await requirePermission("appointments.view");
   const ids = z.object({ dentistId: z.uuid(), date: z.iso.date(), excludeId: z.uuid().optional() }).parse({ dentistId, date, excludeId });
-  return dentistBusySlots(ids.dentistId, ids.date, await getSettings(), ids.excludeId);
+  return getDentistDay(ids.dentistId, ids.date, await getSettings(), ids.excludeId);
 }

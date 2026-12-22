@@ -19,7 +19,7 @@ The clinic's management system: patients, appointments, treatment records, billi
 | Area | |
 |---|---|
 | Patients | Registration with a permanent patient number, medical history, allergy alerts wherever they matter, a warning before someone is registered twice, merging of duplicates, a printable patient file, and a timeline of everything that happened |
-| Appointments | Day, week and month calendar, free times, no double booking, and each visit from check-in to completion |
+| Appointments | Day, week and month calendar, free times, no double booking, public holidays and dentists' leave, and each visit from check-in to completion |
 | Treatment | Visit notes, an interactive dental chart for adult and primary teeth with its history, treatment plans, prescriptions |
 | Documents | X-rays, reports and photos on the patient's file, consents, and a before-and-after gallery that shows a photo for marketing only with the patient's consent |
 | Billing | Invoices, discounts with a reason and the person who allowed them, part payments, receipts, corrections that keep the old figures, and the daily cash closing |
@@ -154,7 +154,7 @@ This starts three containers: the app, a web server that gets and renews the HTT
 ### First days
 
 1. **Prices.** Every treatment starts without a price, because the clinic has not given any. Enter them under Treatments → Catalogue & prices.
-2. **Clinic profile, hours and booking.** Check the address and the phone number, upload the logo, and set opening hours, working days and lengths of appointments.
+2. **Clinic profile, hours and booking.** Check the address and the phone number, upload the logo, and set opening hours, working days and lengths of appointments. Public holidays and dentists' leave go under Calendar → Days off.
 3. **Numbering.** Set prefixes and the next number for invoices and receipts if they should continue an earlier series. Payment terms and footers of the documents are next to it.
 4. **Staff.** Add everyone with their role. Each person gets a temporary password and chooses their own at the first sign-in.
 5. **Messages.** Read the texts of the WhatsApp messages and change them to the clinic's wording.

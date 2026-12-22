@@ -47,6 +47,7 @@ const ENTITIES = {
   document: { label: "Document", area: "patients", permission: "documents.view", page: patientTab("documents") },
   consent: { label: "Consent", area: "patients", permission: "documents.view", page: patientTab("documents") },
   appointment: { label: "Appointment", area: "scheduling", permission: "appointments.view", page: own("/appointments") },
+  day_off: { label: "Days off", area: "scheduling", permission: "appointments.view", page: list("/calendar/days-off") },
   follow_up: { label: "Follow-up", area: "scheduling", permission: "followups.manage", page: patientTab("appointments") },
   visit: { label: "Visit", area: "clinical", permission: "patients.view", page: patientTab("visits") },
   treatment_record: { label: "Treatment", area: "clinical", permission: "medical.view", page: patientTab("visits") },

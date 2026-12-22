@@ -22,7 +22,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const settings = await getSettings();
   const day = today(settings.timezone);
   await collectAlerts(settings, day);
-  const [badges, notes, jar] = await Promise.all([sidebarBadges(day, settings.timezone), listNotifications(user.id, { limit: 15 }), cookies()]);
+  const [badges, isOpenNow, notes, jar] = await Promise.all([sidebarBadges(day, settings.timezone), isClinicOpen(settings), listNotifications(user.id, { limit: 15 }), cookies()]);
   const theme = jar.get("theme")?.value === "light" ? "light" : "dark";
   const sidebarProps = {
     clinicName: settings.name,
@@ -30,7 +30,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     permissions: user.permissions,
     badges,
     hours: `${formatClock(settings.openingTime)} – ${formatClock(settings.closingTime)}`,
-    isOpenNow: isClinicOpen(settings),
+    isOpenNow,
   };
   const roleLabel = user.designation ?? ROLE_LABELS[user.role];
 
