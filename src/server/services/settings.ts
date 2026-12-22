@@ -24,7 +24,7 @@ import {
   type NumberedRecord,
 } from "@/lib/settings";
 import { TOOTH_NOTATIONS } from "@/lib/teeth";
-import { formatList } from "@/lib/utils";
+import { fillTemplate, formatList } from "@/lib/utils";
 import { checkbox, listOf, optionalEmail, optionalHours, optionalText, phone, requiredText, requiredTime } from "@/lib/validation";
 import { messagingStatus } from "../messaging";
 import { audit, diff, type Actor } from "./audit";
@@ -139,7 +139,7 @@ export const templatesSchema = z.object({
   whatsappFollowUpTemplate: messageText("whatsappFollowUpTemplate"),
   whatsappPaymentTemplate: messageText("whatsappPaymentTemplate"),
   whatsappLabTemplate: messageText("whatsappLabTemplate"),
-  whatsappRecallTemplate: messageText("whatsappRecallTemplate"),
+  whatsappRecallTemplate: messageText("whatsappRecallTemplate").refine((text) => fillTemplate(text, { last_visit: null }) !== "", "Write {last_visit} in a sentence of its own, because that sentence is left out for someone who has no visit on record."),
 });
 
 export const alertsSchema = z.object({ staffAlerts: listOf(z.enum(STAFF_ALERT_KEYS)) });

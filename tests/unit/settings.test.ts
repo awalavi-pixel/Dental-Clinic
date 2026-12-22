@@ -31,6 +31,15 @@ describe("messages", () => {
     expect(fillTemplate("Dear {patient}, see you on {date}. {unknown}", { patient: "Ahmed", date: "22 Dec" })).toBe("Dear Ahmed, see you on 22 Dec. {unknown}");
   });
 
+  it("leaves out a sentence about something that is not known", () => {
+    const recall = "Assalam-o-Alaikum {patient}, this is {clinic}. We last saw you on {last_visit}. Would you like to book your next visit? Please reply here or call {phone}.";
+    const values = { patient: "Sana", clinic: "ARFEEN DENTAL CARE", phone: "0334-3538315" };
+    expect(fillTemplate(recall, { ...values, last_visit: "14 Sept 2024" })).toBe("Assalam-o-Alaikum Sana, this is ARFEEN DENTAL CARE. We last saw you on 14 Sept 2024. Would you like to book your next visit? Please reply here or call 0334-3538315.");
+    expect(fillTemplate(recall, { ...values, last_visit: null })).toBe("Assalam-o-Alaikum Sana, this is ARFEEN DENTAL CARE. Would you like to book your next visit? Please reply here or call 0334-3538315.");
+    expect(fillTemplate("We missed you since {last_visit}!\nDear {patient}, call us... or write", { patient: "Dr. Sana", last_visit: null })).toBe("Dear Dr. Sana, call us... or write");
+    expect(fillTemplate("السلام علیکم {patient}۔ آپ {last_visit} کو آئے تھے۔ کیا آپ وقت لیں گے؟", { patient: "ثنا", last_visit: null })).toBe("السلام علیکم ثنا۔ کیا آپ وقت لیں گے؟");
+  });
+
   it("finds misspelt details, and those another message has", () => {
     expect(unknownPlaceholders("Dear {patinet}, {patinet}, {amount}", "whatsappReminderTemplate")).toEqual(["patinet", "amount"]);
     expect(unknownPlaceholders("Dear {patient}, {amount} is outstanding on {invoice}", "whatsappPaymentTemplate")).toEqual([]);

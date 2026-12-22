@@ -88,7 +88,7 @@ export async function RecallList({
             </THead>
             <TBody>
               {rows.map((p) => {
-                const message = fillTemplate(settings.whatsappRecallTemplate, { patient: p.fullName, clinic: settings.name, last_visit: formatDate(p.lastSeen), phone: settings.phone });
+                const message = fillTemplate(settings.whatsappRecallTemplate, { patient: p.fullName, clinic: settings.name, last_visit: p.lastVisitOn && formatDate(p.lastVisitOn), phone: settings.phone });
                 return (
                   <TR key={p.id}>
                     <TD className="whitespace-nowrap">

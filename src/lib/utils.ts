@@ -33,8 +33,15 @@ export function internationalNumber(phone: string): string {
   return d;
 }
 
-export function fillTemplate(template: string, values: Record<string, string>): string {
-  return template.replace(/\{(\w+)\}/g, (match, key: string) => values[key] ?? match);
+/** Puts a patient's details into a message text. A sentence with a detail that is null, because it is not known, is left out. */
+export function fillTemplate(template: string, values: Record<string, string | null>): string {
+  const missing = Object.keys(values).filter((key) => values[key] === null);
+  const sentences = template.match(/[^.!?۔؟\n]*[.!?۔؟\n]+|[^.!?۔؟\n]+/g) ?? [];
+  return sentences
+    .filter((sentence) => !missing.some((key) => sentence.includes(`{${key}}`)))
+    .join("")
+    .trim()
+    .replace(/\{(\w+)\}/g, (match, key: string) => values[key] ?? match);
 }
 
 export function pluralize(count: number, singular: string, plural = `${singular}s`): string {

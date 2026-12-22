@@ -240,7 +240,8 @@ test("patients who have not been in for a while are called, booked, or left in p
     await page.getByPlaceholder("Patient or phone").fill(back.name);
     await expect(row(back)).toContainText("Not seen for 14 months");
     await expect(row(back)).toContainText("Not contacted");
-    await expect(row(back).getByRole("link", { name: `Message ${back.name} on WhatsApp` })).toHaveAttribute("href", /We%20last%20saw%20you%20on/);
+    // The message does not claim a visit, because there has not been one.
+    await expect(row(back).getByRole("link", { name: `Message ${back.name} on WhatsApp` })).toHaveAttribute("href", /ARFEEN%20DENTAL%20CARE\.%20Would%20you%20like%20to%20book/);
     await more(back, "Log a phone call");
     await field(page, "What was discussed").fill("No answer");
     await page.getByRole("button", { name: "Save call" }).click();

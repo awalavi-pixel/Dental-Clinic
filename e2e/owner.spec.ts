@@ -97,11 +97,11 @@ test("the clinic's existing patients come in from its own list, and nobody twice
   const [mother, son] = [someone("Naheed"), someone("Zohaib")];
   // The son has no number of his own, and a spreadsheet has dropped the zero of hers.
   const rows = [
-    "Patient name,Mobile no.,Sex,DOB,Registration date,Allergy,File no.",
-    `${mother.name},${mother.phone.replace(/\D/g, "").slice(1)},F,03/05/1990,02/11/2021,Penicillin,17`,
-    `${son.name},${mother.phone},M,14/08/2015,02/11/2021,,18`,
-    `${mother.name},${mother.phone},F,,,,17`,
-    "Wrong Number,12,M,,,,19",
+    "Patient name,Mobile no.,Sex,DOB,Registration date,Last visit,Allergy,File no.",
+    `${mother.name},${mother.phone.replace(/\D/g, "").slice(1)},F,03/05/1990,02/11/2021,20/01/2024,Penicillin,17`,
+    `${son.name},${mother.phone},M,14/08/2015,02/11/2021,,,18`,
+    `${mother.name},${mother.phone},F,,,,,17`,
+    "Wrong Number,12,M,,,,,19",
   ];
   const list = (lines: string[]) => ({ name: "patients.csv", mimeType: "text/csv", buffer: Buffer.from(lines.join("\r\n")) });
 
@@ -129,9 +129,14 @@ test("the clinic's existing patients come in from its own list, and nobody twice
     await expect(page.getByText("Penicillin").first()).toBeVisible();
   });
 
+  await test.step("the recall list knows when she was last here", async () => {
+    await page.goto(`/follow-ups?view=recall&q=${encodeURIComponent(mother.name)}`);
+    await expect(page.getByRole("link", { name: `Message ${mother.name} on WhatsApp` })).toHaveAttribute("href", /We%20last%20saw%20you%20on%2020%20Jan%202024\./);
+  });
+
   await test.step("the corrected list brings in only who was missing", async () => {
     await page.goto("/settings/import");
-    await field(page, "File").setInputFiles(list([...rows.slice(0, 4), `Right Number,${son.phone},M,,,,19`]));
+    await field(page, "File").setInputFiles(list([...rows.slice(0, 4), `Right Number,${son.phone},M,,,,,19`]));
     await page.getByRole("button", { name: "Check the list" }).click();
     await page.getByRole("button", { name: "Import 1 patient", exact: true }).click();
     await expect(page.getByText("1 patient is registered")).toBeVisible();

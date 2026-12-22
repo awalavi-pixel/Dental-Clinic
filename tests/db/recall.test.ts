@@ -11,6 +11,7 @@ import { saveSupplier, supplierSchema } from "@/server/services/inventory";
 import { cancelLabOrder, createLabOrder, newLabOrderSchema } from "@/server/services/lab";
 import { archivePatient, getPatient, markInactive, patientSchema, restorePatient, updatePatient } from "@/server/services/patients";
 import { listRecall, type RecallFilters } from "@/server/services/recall";
+import { templatesSchema } from "@/server/services/settings";
 import { listPendingTasks } from "@/server/services/tasks";
 import { createPlan, listPatientPlans, planSchema, setPlanItemCancelled, setPlanStatus } from "@/server/services/treatment-plans";
 import { book, hire, openClinic, readerIn, refusal, register, treat, treatmentId, type Clinic } from "../support/clinic";
@@ -157,6 +158,16 @@ describe("contacting a patient", () => {
     const before = zonedToUtc(monthsAgo(14), "12:00", clinic.settings.timezone);
     await db.insert(communications).values({ patientId: id, channel: "phone", purpose: "recall", body: "Will come next month", status: "logged", createdAt: before });
     expect(await listed(id)).toMatchObject({ contactedAt: null });
+  });
+});
+
+describe("the message text", () => {
+  const problems = (whatsappRecallTemplate: string) => templatesSchema.safeParse({ ...clinic.settings, whatsappRecallTemplate }).error?.issues.map((issue) => [issue.path[0], issue.message]) ?? [];
+
+  it("still has to say something to a patient without a visit on record", () => {
+    expect(problems(clinic.settings.whatsappRecallTemplate)).toEqual([]);
+    expect(problems("Dear {patient}, please call {phone}")).toEqual([]);
+    expect(problems("Dear {patient}, we last saw you on {last_visit}, please call {phone}")).toEqual([["whatsappRecallTemplate", expect.stringContaining("in a sentence of its own")]]);
   });
 });
 

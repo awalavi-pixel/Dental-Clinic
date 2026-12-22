@@ -88,7 +88,7 @@ export const MESSAGE_TEMPLATES = {
   },
   whatsappRecallTemplate: {
     label: "Recall",
-    use: "Filled in from the recall list: patients with treatment still to do, or not seen for a while.",
+    use: "Filled in from the recall list: patients with treatment still to do, or not seen for a while. The sentence with {last_visit} is left out for someone who has no visit on record.",
     placeholders: { patient: PATIENT, clinic: CLINIC, last_visit: "The day they were last at the clinic", phone: PHONE },
   },
 } as const satisfies Record<string, { label: string; use: string; placeholders: Record<string, string> }>;
