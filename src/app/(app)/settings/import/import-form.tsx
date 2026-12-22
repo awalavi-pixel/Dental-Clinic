@@ -12,12 +12,13 @@ import { Checkbox, Input } from "@/components/ui/input";
 import { formatDate } from "@/lib/dates";
 import { formatNumber } from "@/lib/money";
 import { IMPORT_COLUMNS, IMPORT_FIELDS, MAX_IMPORT_ROWS } from "@/lib/patient-import";
-import { formatList, pluralize } from "@/lib/utils";
+import { formatList } from "@/lib/utils";
 import { checkPatientImport, importPatients } from "@/server/actions/patient-import";
 import type { ListCheck } from "@/server/services/patient-import";
 
 const headings = IMPORT_FIELDS.map((field) => IMPORT_COLUMNS[field]);
-const patients = (count: number) => `${formatNumber(count)} ${count === 1 ? "patient" : "patients"}`;
+const howMany = (count: number, what: string) => `${formatNumber(count)} ${what}${count === 1 ? "" : "s"}`;
+const patients = (count: number) => howMany(count, "patient");
 
 /** Two steps on one page: the list is checked and shown as it was understood, and then imported. */
 export function ImportForm({ today }: { today: string }) {
@@ -107,7 +108,7 @@ export function ImportForm({ today }: { today: string }) {
           {imported === null && (
             <>
               <div className="grid gap-3 sm:grid-cols-3">
-                <StatCard label="Can be imported" value={formatNumber(ready)} hint={`of ${formatNumber(check.accepted + check.refused.total)} rows`} tone={ready ? "green" : undefined} />
+                <StatCard label="Can be imported" value={formatNumber(ready)} hint={`of ${howMany(check.accepted + check.refused.total, "row")}`} tone={ready ? "green" : undefined} />
                 <StatCard label="Known already" value={formatNumber(check.known.total)} hint="Registered, or twice in the list" tone={check.known.total ? "amber" : undefined} />
                 <StatCard label="With mistakes" value={formatNumber(check.refused.total)} hint="To correct in the file" tone={check.refused.total ? "red" : undefined} />
               </div>
@@ -152,6 +153,7 @@ function Columns({ check, registeredOn }: { check: ListCheck; registeredOn: stri
           <CardDescription>
             With the first entry of each. Check the order of day and month in dates.
             {check.undated > 0 && ` ${patients(check.undated)} without a registration date ${check.undated === 1 ? "gets" : "get"} ${formatDate(registeredOn)}.`}
+            {!check.hasLastVisits && " There is no column “Last visit”, so the recall list will go by the day somebody was registered."}
           </CardDescription>
         </div>
       </CardHeader>
@@ -277,5 +279,5 @@ function Refused({ refused }: { refused: ListCheck["refused"] }) {
 
 function More({ shown, total }: { shown: number; total: number }) {
   if (total <= shown) return null;
-  return <p className="border-t border-border px-5 py-3 text-[13px] text-muted-foreground">And {pluralize(total - shown, "more row")}.</p>;
+  return <p className="border-t border-border px-5 py-3 text-[13px] text-muted-foreground">And {howMany(total - shown, "more row")}.</p>;
 }

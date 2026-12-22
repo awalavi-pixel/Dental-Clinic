@@ -203,7 +203,7 @@ export async function insertPatient(
 /** `today` is the day an age was given on. */
 export type NewPatient = { input: PatientInput; medical: MedicalInput; today: DateString };
 
-/** Registers several patients at once, such as a whole list. */
+/** Registers several patients at once, such as a whole list, and returns them in the same order. */
 export async function insertPatients(tx: Transaction, actor: Actor, entries: NewPatient[]): Promise<{ id: string; patientCode: string }[]> {
   const rows = entries.map(({ input, medical, today }) => ({ id: randomUUID(), medical, details: toRow(input, today) }));
   const created = await tx
@@ -216,7 +216,8 @@ export async function insertPatients(tx: Transaction, actor: Actor, entries: New
     actor,
     ...created.map(({ id, fullName, patientCode }) => ({ action: "patient.create", entityType: "patient" as const, entityId: id, patientId: id, summary: `Registered patient ${fullName} (${patientCode})` })),
   );
-  return created.map(({ id, patientCode }) => ({ id, patientCode }));
+  const codes = new Map(created.map(({ id, patientCode }) => [id, patientCode]));
+  return rows.map(({ id }) => ({ id, patientCode: codes.get(id)! }));
 }
 
 /** Saves a patient's details, and their medical history unless it is null (the form leaves it out for who may not see it). */

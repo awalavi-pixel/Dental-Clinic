@@ -8,7 +8,8 @@ import { exportCsv, exportWorkbook } from "@/server/exports/data-export";
 import { workbookBytes } from "@/server/exports/xlsx";
 import { patientTemplate } from "@/server/imports/patient-template";
 import { checkPatientList, importPatientList, importSchema } from "@/server/services/patient-import";
-import { getPatient } from "@/server/services/patients";
+import { getPatient, getPatientStats } from "@/server/services/patients";
+import { listRecall } from "@/server/services/recall";
 import { openClinic, permissionsOf, refusal, register, value, type Clinic } from "../support/clinic";
 
 let clinic: Clinic;
@@ -71,6 +72,37 @@ describe("a list as clinics keep it", () => {
     expect(rows[0]).toMatchObject({ action: "patient.import", staff_name: "Dr. Test Owner", summary: "Imported 3 patients from the list patients.xlsx" });
     expect(rows.slice(1).map((r) => r.summary)).toEqual(expect.arrayContaining([expect.stringMatching(/^Registered patient Nida Farooq \(ADC-\d{6}\)$/)]));
     expect(rows.slice(1).every((r) => r.patient_id)).toBe(true);
+  });
+
+  it("knows from the list when somebody was last here, and since when they must be registered", async () => {
+    const bytes = await list(
+      ["Name", "Phone", "Registration date", "Last seen"],
+      ["Rubina Shah", "0311-1000001", "02/11/2021", "14/08/2023"],
+      ["Danish Raza", "0311-1000002", null, new Date("2022-01-09")],
+      ["Hira Mani", "0311-1000003", null, null],
+      ["Not Yet", "0311-1000004", null, "31/12/2099"],
+    );
+    const found = await check(bytes, { registeredOn: "2022-06-30" });
+    expect(found).toMatchObject({ hasLastVisits: true, accepted: 3, undated: 1, refused: { rows: [{ row: 5, problems: ["Last visit “31 Dec 2099”: This day has not come yet."] }] } });
+    await importList(bytes, { registeredOn: "2022-06-30" });
+    const people = await Promise.all(
+      ["Rubina Shah", "Danish Raza", "Hira Mani"].map(async (name) => {
+        const id = await patientId(name);
+        const [{ registrationDate }, { totalVisits, lastVisit }] = [(await getPatient(id))!, await getPatientStats(id)];
+        return { registrationDate, totalVisits, lastVisit };
+      }),
+    );
+    expect(people).toEqual([
+      { registrationDate: "2021-11-02", totalVisits: 1, lastVisit: "2023-08-14" },
+      { registrationDate: "2022-01-09", totalVisits: 1, lastVisit: "2022-01-09" },
+      { registrationDate: "2022-06-30", totalVisits: 0, lastVisit: null },
+    ]);
+    const { rows } = await listRecall({ why: "absent", q: "0311-100000", page: 1 }, clinic.settings, clinic.today);
+    expect(rows.map((r) => [r.fullName, r.lastSeen, r.lastVisitOn])).toEqual([
+      ["Rubina Shah", "2023-08-14", "2023-08-14"],
+      ["Hira Mani", "2022-06-30", null],
+      ["Danish Raza", "2022-01-09", "2022-01-09"],
+    ]);
   });
 
   it("goes by the rules of the registration form, and says what to correct", async () => {
@@ -191,6 +223,7 @@ describe("files", () => {
     expect(found).toMatchObject({ accepted: 1, refused: { total: 0 }, otherSheets: [] });
     expect(found.columns.map((c) => c.becomes)).toEqual(IMPORT_FIELDS.map((field) => IMPORT_COLUMNS[field].heading));
     await importList(filled);
+    expect(await getPatientStats(await patientId("Ayesha Khan"))).toMatchObject({ lastVisit: "2025-08-14" });
     expect(await getPatient(await patientId("Ayesha Khan"))).toMatchObject({ dateOfBirth: "1990-03-15", registrationDate: "2021-11-02", registrationSource: "referral", referredByName: "Bilal Ahmed", medical: { allergies: "Penicillin", medicalAlerts: "Takes blood thinners" } });
   });
 

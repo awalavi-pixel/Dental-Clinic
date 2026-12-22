@@ -58,9 +58,9 @@ export function ReportTableView({ table, currency, bars, limit }: TableProps) {
         <tfoot>
           <tr className="bg-subtle font-semibold">
             {table.total.map((cell, i) => (
-              <td key={i} className={cn("whitespace-nowrap border-t border-border px-4 py-3 first:pl-5 last:pr-5", align(i))}>
+              <TD key={i} className={cn("whitespace-nowrap border-b-0 border-t", align(i))}>
                 {cell === null ? "" : formatCell(cell, table.columns[i].kind)}
-              </td>
+              </TD>
             ))}
           </tr>
         </tfoot>

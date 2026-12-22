@@ -66,7 +66,7 @@ const patientColumns = sql.raw("p.patient_code, p.full_name as patient");
 export const DATASETS = {
   patients: {
     title: "Patients",
-    description: "Contact details, guardian, emergency contact and how they found the clinic.",
+    description: "Contact details, guardian, emergency contact, last visit and how they found the clinic.",
     group: "Patients",
     permission: "patients.view",
     columns: {
@@ -74,6 +74,7 @@ export const DATASETS = {
       full_name: ["Name", "text"],
       status: ["Status", "text"],
       registration_date: ["Registered on", "date"],
+      last_visit: ["Last visit", "date"],
       gender: ["Gender", "text", genderLabels],
       date_of_birth: ["Date of birth", "date"],
       dob_estimated: ["Date of birth estimated", "text"],
@@ -95,7 +96,8 @@ export const DATASETS = {
       internal_notes: ["Internal notes", "text"],
     },
     query: () => sql`
-      select p.patient_code, p.full_name, p.registration_date, p.gender, p.date_of_birth, ${yesNo("p.dob_estimated")} as dob_estimated, p.phone, p.whatsapp, p.email, p.cnic,
+      select p.patient_code, p.full_name, p.registration_date, (select max(v.visit_date) from visits v where v.patient_id = p.id) as last_visit,
+        p.gender, p.date_of_birth, ${yesNo("p.dob_estimated")} as dob_estimated, p.phone, p.whatsapp, p.email, p.cnic,
         p.address, p.city, p.guardian_name, p.emergency_contact_name, p.emergency_contact_phone, p.emergency_contact_relation, p.category, p.registration_source,
         coalesce(r.full_name || ' (' || r.patient_code || ')', p.referred_by_name) as referred_by, d.full_name as dentist, p.inactive_reason, p.internal_notes,
         case when m.id is not null then 'Merged into ' || m.patient_code when p.deleted_at is not null then 'Archived' when p.status = 'inactive' then 'Inactive' else 'Active' end as status

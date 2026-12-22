@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { z } from "zod";
-import { db, type DbOrTx } from "@/lib/db";
+import { db, type DbOrTx, type Transaction } from "@/lib/db";
+import { visits } from "@/lib/db/schema";
 import { UserError } from "@/lib/action-result";
 import type { DateString } from "@/lib/dates";
 import { formatNumber } from "@/lib/money";
@@ -26,7 +27,7 @@ const ROWS_AT_ONCE = 500;
 
 export const importSchema = (today: DateString) =>
   z.object({
-    /** The registration date of patients whose row has none. */
+    /** The registration date of patients whose row has no date at all. */
     registeredOn: requiredDate().refine((day) => day <= today, "Choose today or an earlier day"),
     /** Rows to import although the person seems to be registered already. */
     anyway: listOf(z.coerce.number().int()),
@@ -34,7 +35,7 @@ export const importSchema = (today: DateString) =>
 export type ImportOptions = z.infer<ReturnType<typeof importSchema>>;
 
 type List = { sheet: string; headings: string[]; fields: (ImportField | null)[]; rows: SheetRow[] };
-type Accepted = NewPatient & { row: number; /** The list has no registration date for them. */ undated: boolean };
+type Accepted = NewPatient & { row: number; lastVisit?: DateString; /** Gets the registration date chosen for the import. */ undated: boolean };
 type Refused = { row: number; name: string; problems: string[] };
 /** Somebody who is registered already, or stands further up in the same list. */
 type Known = { row: number; name: string; phone: string; same: { name: string; phone: string; patient: { id: string; code: string } | null; row: number | null } };
@@ -51,11 +52,14 @@ function findLists(sheets: Sheet[]): List[] {
 
 function checkRow(fields: List["fields"], { number: row, cells }: SheetRow, registeredOn: DateString, today: DateString): Accepted | Refused {
   const { values, problems } = readRow(fields, cells);
-  const registrationDate = values.registrationDate ?? registeredOn;
+  // Whoever was here is registered since that day at the latest.
+  const registrationDate = values.registrationDate ?? (values.lastVisit && values.lastVisit < registeredOn ? values.lastVisit : registeredOn);
   const input = patientSchema.safeParse({ category: "regular", registrationSource: "other", ...values, registrationDate });
   const medical = medicalSchema.safeParse(values);
   const advice = new Map<ImportField, string>();
-  if (registrationDate > today) advice.set("registrationDate", "This day has not come yet.");
+  for (const field of ["registrationDate", "lastVisit"] as const) {
+    if (values[field] && values[field] > today) advice.set(field, "This day has not come yet.");
+  }
   for (const { path, message } of [...(input.error?.issues ?? []), ...(medical.error?.issues ?? [])]) {
     const field = path[0] as ImportField;
     // A cell that is empty or could not be read is noted already.
@@ -64,7 +68,7 @@ function checkRow(fields: List["fields"], { number: row, cells }: SheetRow, regi
   for (const [field, message] of advice) problems.push(cellProblem(field, describeCell(field, cells[fields.indexOf(field)])!, message));
   if (problems.length || !input.success || !medical.success) return { row, name: values.fullName ?? "", problems };
   // The age in a list is from the day the patient was entered there.
-  return { row, undated: !values.registrationDate, input: input.data, medical: medical.data, today: registrationDate };
+  return { row, undated: !values.registrationDate && registrationDate === registeredOn, lastVisit: values.lastVisit, input: input.data, medical: medical.data, today: registrationDate };
 }
 
 async function readList(bytes: Uint8Array<ArrayBuffer>, registeredOn: DateString, today: DateString) {
@@ -134,6 +138,8 @@ export async function checkPatientList(bytes: Uint8Array<ArrayBuffer>, { registe
       const field = list.fields[i];
       return { heading, becomes: field && IMPORT_COLUMNS[field].heading, cell, read: field && cell && describeCell(field, cell) };
     }),
+    /** Whether the list says when the patients were last here. */
+    hasLastVisits: list.fields.includes("lastVisit"),
     accepted: accepted.length,
     undated: accepted.filter((person) => person.undated).length,
     refused: { total: refused.length, rows: refused.slice(0, SHOWN) },
@@ -151,8 +157,18 @@ export async function importPatientList(actor: Actor, bytes: Uint8Array<ArrayBuf
     const known = new Set((await findKnown(tx, accepted)).map(({ row }) => row).filter((row) => !anyway.includes(row)));
     const people = accepted.filter(({ row }) => !known.has(row));
     if (people.length === 0) throw new UserError("Nobody in this list is new: everyone is registered already.");
-    for (let i = 0; i < people.length; i += ROWS_AT_ONCE) await insertPatients(tx, actor, people.slice(i, i + ROWS_AT_ONCE));
+    for (let i = 0; i < people.length; i += ROWS_AT_ONCE) {
+      const batch = people.slice(i, i + ROWS_AT_ONCE);
+      const registered = await insertPatients(tx, actor, batch);
+      await recordLastVisits(tx, actor, batch.flatMap(({ lastVisit }, n) => (lastVisit ? [{ patientId: registered[n].id, visitDate: lastVisit }] : [])));
+    }
     await audit(tx, actor, { action: "patient.import", entityType: "patient", summary: `Imported ${pluralize(people.length, "patient")} from the list ${fileName}` });
     return people.length;
   });
+}
+
+/** The last visit a list names goes on the patient's record, so that the recall list knows how long ago it was. */
+async function recordLastVisits(tx: Transaction, actor: Actor, lastVisits: { patientId: string; visitDate: DateString }[]): Promise<void> {
+  if (lastVisits.length === 0) return;
+  await tx.insert(visits).values(lastVisits.map((visit) => ({ ...visit, status: "completed" as const, reason: "Last visit, from the imported list", createdById: actor.id })));
 }

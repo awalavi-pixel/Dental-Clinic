@@ -162,7 +162,7 @@ This starts three containers: the app, a web server that gets and renews the HTT
 6. **Messages.** Read the texts of the WhatsApp messages and change them to the clinic's wording.
 7. **Privacy policy and terms.** Enter the addresses of the two pages in the clinic profile. The app then links to them at the bottom of every page.
 8. **Backups.** Set them up before the first patient is registered, and bring one back as a trial.
-9. **Existing patients.** *Settings → Import patients* takes the clinic's list from Excel or CSV, in the template or with headings of its own. Before anything is saved it shows how it understood every column, which rows have mistakes, and who is registered already; those are left out, so a corrected list can simply be imported again. What somebody owes from before goes in as an invoice with a line such as "Balance from before".
+9. **Existing patients.** *Settings → Import patients* takes the clinic's list from Excel or CSV, in the template or with headings of its own. Before anything is saved it shows how it understood every column, which rows have mistakes, and who is registered already; those are left out, so a corrected list can simply be imported again. Put in a column "Last visit" if the clinic knows it: the recall list goes by it. What somebody owes from before goes in as an invoice with a line such as "Balance from before".
 
 ### Reminders
 
@@ -293,6 +293,6 @@ Both need `TEST_DATABASE_URL`, a PostgreSQL server where they may create databas
 
 - **Not yet tried with the real services.** WhatsApp, SMS and Supabase were built from their documentation and tested against stand-ins, because they need the clinic's own accounts. Try each with your own phone and a test patient first.
 - Replies that patients send to an automatic message are not shown in the app, so its text should ask them to call.
-- An imported list says who the patients are. Their earlier visits, treatments and invoices are not part of it.
+- An imported list says who the patients are and when they were last here. Their other earlier visits, treatments and invoices are not part of it.
 - One installation serves one clinic.
 - The printed documents have no letters for scripts other than Latin, Urdu and Pashto. Such letters appear as question marks.
