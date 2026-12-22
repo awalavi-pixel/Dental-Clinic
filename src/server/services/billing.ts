@@ -173,10 +173,10 @@ function draftFromContent(content: InvoiceContent, target: { patientId: string; 
 /** Every discount needs a reason and someone allowed to authorise it; returns the authoriser's name. */
 async function checkDiscountAuthorization(tx: Transaction, draft: InvoiceDraft, calc: InvoiceCalculation, settings: ClinicSettings): Promise<string | null> {
   if (!calc.discountTotal.greaterThan(0)) return null;
-  if (!draft.discountReason) throw new UserError("Give a reason for the discount.");
-  if (!draft.discountAuthorizedById) throw new UserError("Select who authorised the discount.");
+  if (!draft.discountReason) throw new UserError("Give a reason for the discount.", "discountReason");
+  if (!draft.discountAuthorizedById) throw new UserError("Select who authorised the discount.", "discountAuthorizedById");
   const authorizer = (await listDiscountAuthorizers(settings, tx)).find((m) => m.id === draft.discountAuthorizedById);
-  if (!authorizer) throw new UserError("The selected person cannot authorise discounts.");
+  if (!authorizer) throw new UserError("The selected person cannot authorise discounts.", "discountAuthorizedById");
   return authorizer.fullName;
 }
 
@@ -280,7 +280,7 @@ async function insertLines(tx: Transaction, actor: Actor, invoiceId: string, dra
 }
 
 function checkDates(draft: Pick<InvoiceDraft, "issueDate">, settings: ClinicSettings) {
-  if (draft.issueDate > todayIn(settings.timezone)) throw new UserError("An invoice cannot be dated in the future.");
+  if (draft.issueDate > todayIn(settings.timezone)) throw new UserError("An invoice cannot be dated in the future.", "issueDate");
 }
 
 /**
@@ -463,10 +463,10 @@ export type PaymentDraft = {
  * concurrent payments cannot overpay it; payments are never edited or deleted afterwards (only voided).
  */
 export async function insertPayment(tx: Transaction, actor: Actor, draft: PaymentDraft, settings: ClinicSettings): Promise<{ id: string; receiptNumber: string }> {
-  if (!settings.enabledPaymentMethods.includes(draft.method)) throw new UserError("This payment method is not enabled in Settings.");
+  if (!settings.enabledPaymentMethods.includes(draft.method)) throw new UserError("This payment method is not enabled in Settings.", "method");
   const amount = money(draft.amount);
   if (!amount.greaterThan(0)) throw new UserError("Enter an amount above zero.");
-  if (draft.paidAt > new Date()) throw new UserError("A payment cannot be dated in the future.");
+  if (draft.paidAt > new Date()) throw new UserError("A payment cannot be dated in the future.", "paidOn");
   const [invoice] = await tx.select().from(invoices).where(eq(invoices.id, draft.invoiceId)).for("update");
   if (!invoice) throw new UserError("Invoice not found.");
   if (invoice.status === "void") throw new UserError("This invoice is void and cannot take payments.");

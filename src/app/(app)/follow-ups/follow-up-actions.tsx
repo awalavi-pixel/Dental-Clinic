@@ -104,15 +104,15 @@ function FollowUpForm({ target, context, onDone }: { target: Target; context: Fo
       <DialogBody className="space-y-4">
         {target.kind === "create" && (
           <Field label="Patient" required error={form.error("patientId")}>
-            <PatientPicker value={patient} onChange={setPatient} disabled={!!fixedPatient} invalid={!!form.error("patientId")} autoFocus={!fixedPatient} />
+            <PatientPicker value={patient} onChange={setPatient} disabled={!!fixedPatient} autoFocus={!fixedPatient} />
           </Field>
         )}
         <Field label="Reason" htmlFor="fu-reason" required error={form.error("reason")}>
-          <Input id="fu-reason" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Review after root canal treatment" aria-invalid={!!form.error("reason") || undefined} />
+          <Input id="fu-reason" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Review after root canal treatment" />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Due date" htmlFor="fu-due" required error={form.error("dueDate")}>
-            <Input id="fu-due" type="date" min={context.today} value={dueDate} onChange={(e) => setDueDate(e.target.value)} aria-invalid={!!form.error("dueDate") || undefined} />
+            <Input id="fu-due" type="date" min={context.today} value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
           </Field>
           <Field label="Priority" htmlFor="fu-priority" error={form.error("priority")}>
             <Select id="fu-priority" value={priority} onChange={(e) => setPriority(e.target.value as Priority)}>

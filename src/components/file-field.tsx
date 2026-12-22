@@ -47,7 +47,6 @@ export function FileField({
         name={name}
         accept={accept}
         disabled={!storage.ready}
-        aria-invalid={!!shown || undefined}
         onChange={(e) => {
           const file = e.currentTarget.files?.[0];
           if (file && file.size > MAX_UPLOAD_BYTES) {

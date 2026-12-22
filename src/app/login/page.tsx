@@ -17,7 +17,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const { next } = await searchParams;
   return (
     <AuthShell settings={settings}>
-      <h2 className="text-2xl font-semibold tracking-tight">Welcome back</h2>
+      <h1 className="text-2xl font-semibold tracking-tight">Welcome back</h1>
       <p className="mt-1.5 text-sm text-muted-foreground">Sign in to the clinic management system.</p>
       {owners === 0 ? (
         <div className="mt-8 rounded-xl border border-border bg-card p-5 text-sm">

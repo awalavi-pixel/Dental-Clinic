@@ -63,7 +63,7 @@ export type SupplierInput = z.infer<typeof supplierSchema>;
 
 async function requireActiveSupplier(tx: Transaction, id: string): Promise<void> {
   const [row] = await tx.select({ id: suppliers.id }).from(suppliers).where(and(eq(suppliers.id, id), eq(suppliers.isActive, true)));
-  if (!row) throw new UserError("Select an active supplier.");
+  if (!row) throw new UserError("Select an active supplier.", "supplierId");
 }
 
 /** Column values from the form, in the form the database returns them (so unchanged values compare equal). */
@@ -168,7 +168,7 @@ export async function recordMovement(actor: Actor, itemId: string, input: Moveme
     const change = isStockIn(input.type) ? quantity : quantity.negated();
     const balance = before.plus(change);
     if (balance.isNegative()) {
-      throw new UserError(`Only ${formatQuantity(before)} ${item.unit} of ${item.name} in stock. If the shelf count is different, record a count correction first.`);
+      throw new UserError(`Only ${formatQuantity(before)} ${item.unit} of ${item.name} in stock. If the shelf count is different, record a count correction first.`, "quantity");
     }
 
     await tx.insert(inventoryMovements).values({

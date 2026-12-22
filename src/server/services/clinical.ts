@@ -111,8 +111,8 @@ async function resolveVisit(tx: Transaction, actor: Actor, input: RecordInput, c
  */
 export async function recordTreatment(actor: Actor, input: RecordInput, settings: ClinicSettings): Promise<{ visitId: string; invoiceId: string | null }> {
   const clinicToday = todayIn(settings.timezone);
-  if (input.performedOn > clinicToday) throw new UserError("The treatment date cannot be in the future.");
-  if (input.followUp && input.followUp.dueDate < clinicToday) throw new UserError("The follow-up date must be today or later.");
+  if (input.performedOn > clinicToday) throw new UserError("The treatment date cannot be in the future.", "performedOn");
+  if (input.followUp && input.followUp.dueDate < clinicToday) throw new UserError("The follow-up date must be today or later.", "followUp.dueDate");
 
   return db.transaction(async (tx) => {
     const patient = await requireActivePatient(tx, input.patientId);
@@ -127,8 +127,8 @@ export async function recordTreatment(actor: Actor, input: RecordInput, settings
     const treatmentById = new Map(catalogue.map((t) => [t.id, t]));
     input.procedures.forEach((p, i) => {
       const treatment = treatmentById.get(p.treatmentId);
-      if (!treatment) throw new UserError(`Procedure ${i + 1}: the selected treatment no longer exists.`);
-      if (treatment.requiresTooth && p.teeth.length === 0) throw new UserError(`Select the tooth for ${treatment.name} (procedure ${i + 1}).`);
+      if (!treatment) throw new UserError(`Procedure ${i + 1}: the selected treatment no longer exists.`, `procedures.${i}.treatmentId`);
+      if (treatment.requiresTooth && p.teeth.length === 0) throw new UserError(`Select the tooth for ${treatment.name} (procedure ${i + 1}).`, `procedures.${i}.teeth`);
     });
 
     const planItemIds = input.procedures.map((p) => p.planItemId).filter((id): id is string => !!id);

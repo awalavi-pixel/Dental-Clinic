@@ -9,7 +9,8 @@ export function testServer(): string {
   return url;
 }
 
-/** Runs one of the project's scripts against a database, as `npm run db:…` does. */
-export async function runScript(script: string, databaseUrl: string): Promise<void> {
-  await promisify(execFile)("npx", ["tsx", script], { env: { ...process.env, DATABASE_URL: databaseUrl } });
+/** Runs one of the project's scripts against a database, as `npm run db:…` does, and returns what it printed. */
+export async function runScript(script: string, databaseUrl: string): Promise<string> {
+  const { stdout } = await promisify(execFile)("npx", ["tsx", script], { env: { ...process.env, DATABASE_URL: databaseUrl } });
+  return stdout;
 }

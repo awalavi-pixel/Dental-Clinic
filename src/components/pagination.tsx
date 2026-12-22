@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatNumber } from "@/lib/money";
+import { filteredHref } from "@/lib/search-params";
 
 export function Pagination({
   page,
@@ -17,13 +18,7 @@ export function Pagination({
   basePath: string;
 }) {
   const pages = Math.max(1, Math.ceil(total / pageSize));
-  const href = (p: number) => {
-    const q = new URLSearchParams();
-    for (const [k, v] of Object.entries(params)) if (v && k !== "page") q.set(k, v);
-    if (p > 1) q.set("page", String(p));
-    const s = q.toString();
-    return s ? `${basePath}?${s}` : basePath;
-  };
+  const href = (p: number) => filteredHref(basePath, { ...params, page: p > 1 ? String(p) : undefined });
   const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
   const to = Math.min(total, page * pageSize);
   const linkClass = "inline-flex h-8 items-center gap-1 rounded-lg border border-border bg-card px-2.5 text-[13px] font-medium transition hover:bg-accent";

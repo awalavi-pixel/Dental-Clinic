@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { hashPassword, passwordProblem, temporaryPassword, verifyPassword } from "@/lib/auth/password";
-import { flatParams, ownPath, readDate, readEnum, readPage, readParam, readUuid } from "@/lib/search-params";
+import { filteredHref, flatParams, ownPath, readDate, readEnum, readPage, readParam, readUuid } from "@/lib/search-params";
 import { describeDevice, greetingName } from "@/lib/staff";
 import { digits, formatList, initials, internationalNumber, pluralize } from "@/lib/utils";
 
@@ -69,6 +69,11 @@ describe("the address bar", () => {
     expect(readUuid(params, "dentist")).toBeUndefined();
     expect([readPage(params), readPage({ page: "4" }), readPage({ page: "2.5" })]).toEqual([1, 4, 1]);
     expect(flatParams({ q: ["a", "b"], page: "2" })).toEqual({ q: "a", page: "2" });
+  });
+
+  it("builds links that keep the filters and leave out the empty ones", () => {
+    expect(filteredHref("/patients", {})).toBe("/patients");
+    expect(filteredHref("/patients", { q: "Khan & Sons", page: undefined, status: "" })).toBe("/patients?q=Khan+%26+Sons");
   });
 
   it("never leads to another site after signing in", () => {

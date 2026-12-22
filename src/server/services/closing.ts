@@ -116,7 +116,7 @@ export async function closeDay(actor: Actor, day: DateString, input: ClosingInpu
       .minus(movement?.paidOut ?? 0);
     const difference = toDb(money(input.countedCash).minus(expected));
     if (!money(difference).isZero() && !input.notes) {
-      throw new UserError(`The cash counted is ${describeDifference(difference, settings.currency)}. Recount it, or add a note about the difference.`);
+      throw new UserError(`The cash counted is ${describeDifference(difference, settings.currency)}. Recount it, or add a note about the difference.`, "notes");
     }
     await tx.insert(dailyClosings).values({
       closingDate: day,

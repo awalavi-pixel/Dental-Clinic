@@ -210,7 +210,7 @@ export async function updatePatient(actor: Actor, id: string, input: PatientInpu
   await db.transaction(async (tx) => {
     const [before] = await tx.select().from(patients).where(and(eq(patients.id, id), isNull(patients.deletedAt))).for("update");
     if (!before) throw new UserError("Patient not found.");
-    if (input.referredByPatientId === id) throw new UserError("A patient cannot refer themselves.");
+    if (input.referredByPatientId === id) throw new UserError("A patient cannot refer themselves.", "referredByPatientId");
     if (input.referredByPatientId) await assertPatientExists(tx, input.referredByPatientId);
     const row = toRow(input, today, before.dobEstimated ? before.dateOfBirth : null);
     await tx.update(patients).set(row).where(eq(patients.id, id));

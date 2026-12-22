@@ -38,6 +38,7 @@ export default async function DentalRecordsPage({ searchParams }: PageProps<"/de
     settings.timezone,
   );
   const notation = settings.toothNumbering as ToothNotation;
+  const filtered = ["q", "condition", "from", "to"].some((key) => readParam(sp, key));
 
   return (
     <>
@@ -58,7 +59,11 @@ export default async function DentalRecordsPage({ searchParams }: PageProps<"/de
           </div>
         </div>
         {rows.length === 0 ? (
-          <EmptyState icon={ClipboardList} title="No chart entries" description="Chart entries appear here as dentists record findings and treatments." />
+          <EmptyState
+            icon={ClipboardList}
+            title={filtered ? "No chart entries match" : "No chart entries yet"}
+            description={filtered ? "Try another search or clear the filters." : "Chart entries appear here as dentists record findings and treatments."}
+          />
         ) : (
           <>
             <Table>

@@ -12,7 +12,7 @@ export default async function ChangePasswordPage() {
   const settings = await getSettings();
   return (
     <AuthShell settings={settings}>
-      <h2 className="text-2xl font-semibold tracking-tight">Change password</h2>
+      <h1 className="text-2xl font-semibold tracking-tight">Change password</h1>
       <p className="mt-1.5 text-sm text-muted-foreground">Signed in as {user.fullName}. Other devices will be signed out.</p>
       {user.mustChangePassword && (
         <Alert variant="warning" className="mt-5" title="Please choose a new password">

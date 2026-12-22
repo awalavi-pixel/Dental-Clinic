@@ -28,7 +28,7 @@ export default async function CataloguePage() {
         description="The services the clinic offers, with standard prices used when recording treatment and invoicing."
         actions={canManage && <TreatmentEditor currency={settings.currency} />}
       />
-      <TreatmentTabs active="catalogue" canManageCatalogue={canManage} />
+      <TreatmentTabs active="catalogue" permissions={user.permissions} />
       {unpriced > 0 && (
         <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-[13px] text-amber-900 dark:border-amber-500/25 dark:bg-amber-500/10 dark:text-amber-100">
           {unpriced} active {unpriced === 1 ? "treatment has" : "treatments have"} no standard price yet; the price is entered each time{canManage ? " until you set one" : ""}.

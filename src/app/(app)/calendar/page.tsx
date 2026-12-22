@@ -25,7 +25,7 @@ import {
   weekday,
 } from "@/lib/dates";
 import { cn } from "@/lib/utils";
-import { readDate, readEnum, readUuid } from "@/lib/search-params";
+import { filteredHref, readDate, readEnum, readUuid } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: "Calendar" };
 
@@ -57,12 +57,7 @@ export default async function CalendarPage({ searchParams }: PageProps<"/calenda
   const rows = await listAppointmentsBetween(start, end, { dentistId });
 
   const shift = (dir: -1 | 1) => (view === "day" ? addDays(anchor, dir) : view === "week" ? addDays(anchor, 7 * dir) : addMonths(anchor, dir));
-  const href = (changes: Record<string, string | undefined>) => {
-    const q = new URLSearchParams();
-    const merged = { view, date: anchor, dentist: dentistId, ...changes };
-    for (const [k, v] of Object.entries(merged)) if (v) q.set(k, v);
-    return `/calendar?${q}`;
-  };
+  const href = (changes: Record<string, string | undefined>) => filteredHref("/calendar", { view, date: anchor, dentist: dentistId, ...changes });
   const title =
     view === "day"
       ? formatDate(anchor, "long")
@@ -241,21 +236,17 @@ function TimeGrid({
                   c.date >= now.date &&
                   Array.from({ length: (close - open) / 30 }, (_, i) => open + i * 30)
                     .filter((m) => c.date > now.date || m + 30 > nowMin)
-                    .map((m) => {
-                      const q = new URLSearchParams({ date: c.date, time: clockFromMinutes(m) });
-                      if (c.dentistId) q.set("dentist", c.dentistId);
-                      return (
-                        <Link
-                          key={m}
-                          href={`/appointments/new?${q}`}
-                          aria-label={`Book ${formatDate(c.date)} at ${formatClock(clockFromMinutes(m))}`}
-                          className="group/slot absolute inset-x-0 flex items-center justify-center text-[11px] font-medium text-brand opacity-0 transition hover:bg-brand-soft hover:opacity-100"
-                          style={{ top: (m - gridStart) * PX_PER_MIN, height: 30 * PX_PER_MIN }}
-                        >
-                          + {formatClock(clockFromMinutes(m))}
-                        </Link>
-                      );
-                    })}
+                    .map((m) => (
+                      <Link
+                        key={m}
+                        href={filteredHref("/appointments/new", { date: c.date, time: clockFromMinutes(m), dentist: c.dentistId ?? undefined })}
+                        aria-label={`Book ${formatDate(c.date)} at ${formatClock(clockFromMinutes(m))}`}
+                        className="group/slot absolute inset-x-0 flex items-center justify-center text-[11px] font-medium text-brand opacity-0 transition hover:bg-brand-soft hover:opacity-100"
+                        style={{ top: (m - gridStart) * PX_PER_MIN, height: 30 * PX_PER_MIN }}
+                      >
+                        + {formatClock(clockFromMinutes(m))}
+                      </Link>
+                    ))}
                 {colEvents.map((e) => (
                   <Link
                     key={e.row.id}

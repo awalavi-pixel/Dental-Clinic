@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { z } from "zod";
-import { BellRing, CalendarDays, Clock, MessageSquare, Stethoscope, UserRound } from "lucide-react";
+import { BellRing, CalendarDays, Clock, MessageSquare, Receipt, Stethoscope, UserRound } from "lucide-react";
 import { can, getSettings, requireUser } from "@/server/auth";
 import { getAppointment, listBookableDentists } from "@/server/services/appointments";
 import { appointmentTemplateValues } from "@/server/services/reminders";
@@ -130,6 +130,13 @@ export default async function AppointmentPage({ params, searchParams }: PageProp
               <Button asChild size="sm" variant="secondary">
                 <Link href={`/treatments/record?appointment=${appt.id}`}>
                   <Stethoscope /> Record treatment for this visit
+                </Link>
+              </Button>
+            )}
+            {appt.visitId && can(user, "billing.view") && (
+              <Button asChild size="sm" variant="secondary">
+                <Link href={`/patients/${appt.patientId}?tab=billing`}>
+                  <Receipt /> Invoice &amp; payment
                 </Link>
               </Button>
             )}

@@ -18,7 +18,7 @@ import { ClearFilters, SearchParamInput, SelectParam } from "@/components/url-fi
 import { PRIORITIES } from "@/lib/billing";
 import { formatDate, formatDateTime, formatRelative, today as todayIn } from "@/lib/dates";
 import { followUpDisplayMeta, followUpDisplayStatus, priorityMeta } from "@/lib/labels";
-import { flatParams, readEnum, readPage, readParam, readUuid } from "@/lib/search-params";
+import { filteredHref, flatParams, readEnum, readPage, readParam, readUuid } from "@/lib/search-params";
 import { fillTemplate, internationalNumber, pluralize } from "@/lib/utils";
 import { FollowUpRowActions, NewFollowUpButton, type FollowUpFormContext } from "./follow-up-actions";
 import { DueText } from "./due-text";
@@ -48,7 +48,9 @@ export default async function FollowUpsPage({ searchParams }: PageProps<"/follow
   const context: FollowUpFormContext = { dentists, treatments, today };
   const pending = view === "attention" || view === "upcoming";
   const canBook = can(user, "appointments.manage");
-  const viewHref = (key: FollowUpView) => (key === "attention" ? "/follow-ups" : `/follow-ups?view=${key}`);
+  const { q, priority, dentist } = flatParams(sp);
+  const filtered = Boolean(q || priority || dentist);
+  const viewHref = (key: FollowUpView) => filteredHref("/follow-ups", { q, priority, dentist, view: key === "attention" ? undefined : key });
 
   return (
     <>
@@ -84,7 +86,7 @@ export default async function FollowUpsPage({ searchParams }: PageProps<"/follow
           </div>
         </div>
         {rows.length === 0 ? (
-          <EmptyState icon={BellRing} {...EMPTY[view]} />
+          <EmptyState icon={BellRing} {...(filtered ? { title: "No follow-ups match here", description: "Look under the other tabs, try another search or clear the filters." } : EMPTY[view])} />
         ) : (
           <>
             <Table>

@@ -97,7 +97,7 @@ export function BookingForm({
             )}
             {mode === "existing" ? (
               <Field error={form.error("patientId")}>
-                <PatientPicker name="patientId" value={patient} onChange={setPatient} invalid={!!form.error("patientId")} autoFocus={!patient} />
+                <PatientPicker name="patientId" value={patient} onChange={setPatient} autoFocus={!patient} />
               </Field>
             ) : (
               <div className="grid gap-4 sm:grid-cols-2">

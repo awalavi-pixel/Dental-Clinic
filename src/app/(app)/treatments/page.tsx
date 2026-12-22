@@ -63,7 +63,7 @@ export default async function TreatmentsPage({ searchParams }: PageProps<"/treat
           )
         }
       />
-      <TreatmentTabs active="records" canManageCatalogue={can(user, "settings.manage")} />
+      <TreatmentTabs active="records" permissions={user.permissions} />
 
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard label="Treatments recorded" value={String(summary.total)} />

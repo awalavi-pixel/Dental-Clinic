@@ -19,7 +19,7 @@ export async function requireDentist(conn: DbOrTx, id: string): Promise<string> 
     .from(staff)
     .innerJoin(doctors, eq(doctors.staffId, staff.id))
     .where(and(eq(staff.id, id), isNull(staff.deletedAt), ne(staff.employmentStatus, "inactive")));
-  if (!dentist) throw new UserError("Select an active dentist.");
+  if (!dentist) throw new UserError("Select an active dentist.", "dentistId");
   return dentist.name;
 }
 
@@ -168,10 +168,10 @@ export async function updateStaff(admin: StaffAdmin, id: string, input: StaffInp
   await db.transaction(async (tx) => {
     const before = await lockStaff(tx, id);
     ownerRule(admin, before.role, input.role);
-    if (id === admin.id && input.role !== before.role) throw new UserError("You cannot change your own role.");
-    if (id === admin.id && input.employmentStatus === "inactive") throw new UserError("You cannot make your own account inactive.");
+    if (id === admin.id && input.role !== before.role) throw new UserError("You cannot change your own role.", "role");
+    if (id === admin.id && input.employmentStatus === "inactive") throw new UserError("You cannot make your own account inactive.", "employmentStatus");
     if (before.role === "owner" && (input.role !== "owner" || input.employmentStatus === "inactive")) await keepAnOwner(tx, id);
-    if (before.loginEnabled && !input.email) throw new UserError("This person signs in with their email address. Turn off sign-in before removing it.");
+    if (before.loginEnabled && !input.email) throw new UserError("This person signs in with their email address. Turn off sign-in before removing it.", "email");
 
     const [doctor] = await tx.select().from(doctors).where(eq(doctors.staffId, id));
     const couldTreat = !!doctor && before.employmentStatus !== "inactive";

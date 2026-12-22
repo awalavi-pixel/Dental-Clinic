@@ -14,6 +14,7 @@ import {
   Receipt,
   Search,
   Stethoscope,
+  Tag,
   UserCog,
   Users,
   Wallet,
@@ -27,6 +28,7 @@ import { useLiveSearch } from "../use-live-search";
 
 const groupIcons: Record<SearchGroup, LucideIcon> = {
   Patients: Users,
+  "Price list": Tag,
   Appointments: CalendarClock,
   Visits: History,
   Treatments: Stethoscope,

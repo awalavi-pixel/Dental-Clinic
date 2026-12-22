@@ -93,7 +93,7 @@ function VisitCard({ visit, patientId, user, settings, active }: { visit: Patien
             ]
               .filter(Boolean)
               .join(" · ")}
-            {visit.appointmentId && (
+            {visit.appointmentId && can(user, "appointments.view") && (
               <>
                 {" · "}
                 <Link href={`/appointments/${visit.appointmentId}`} className="text-brand hover:underline">

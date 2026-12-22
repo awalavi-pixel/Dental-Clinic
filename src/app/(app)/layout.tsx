@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { Sidebar } from "@/components/layout/sidebar";
 import { MobileNav } from "@/components/layout/mobile-nav";
 import { CommandPalette } from "@/components/layout/command-palette";
+import { LoadingBar } from "@/components/layout/loading-bar";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { NotificationBell } from "@/components/layout/notification-bell";
 import { UserMenu } from "@/components/layout/user-menu";
@@ -33,6 +34,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <div className="min-h-dvh">
+      <LoadingBar />
       <Sidebar {...sidebarProps} />
       <div className="flex min-h-dvh flex-col lg:pl-[264px]">
         <header className="no-print sticky top-0 z-20 border-b border-border bg-header backdrop-blur-xl">

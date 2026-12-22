@@ -57,7 +57,7 @@ function medicineList(items: { medicine: string }[]): string {
 }
 
 export async function createPrescription(actor: Actor, input: NewPrescriptionInput, today: string): Promise<{ id: string; rxNumber: string }> {
-  if (input.issuedOn > today) throw new UserError("The prescription date cannot be in the future.");
+  if (input.issuedOn > today) throw new UserError("The prescription date cannot be in the future.", "issuedOn");
   return db.transaction(async (tx) => {
     const patient = await requireActivePatient(tx, input.patientId);
     await requireDentist(tx, input.dentistId);

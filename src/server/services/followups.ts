@@ -47,7 +47,7 @@ export type FollowUpDraft = {
 };
 
 function checkDueDate(dueDate: string, today: string) {
-  if (dueDate < today) throw new UserError("The follow-up date must be today or later.");
+  if (dueDate < today) throw new UserError("The follow-up date must be today or later.", "dueDate");
 }
 
 /** Schedules a follow-up inside the caller's transaction. */

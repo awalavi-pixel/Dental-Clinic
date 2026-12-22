@@ -16,7 +16,7 @@ export default async function SetupPage() {
   const settings = await getSettings();
   return (
     <AuthShell settings={settings}>
-      <h2 className="text-2xl font-semibold tracking-tight">Set up your clinic</h2>
+      <h1 className="text-2xl font-semibold tracking-tight">Set up your clinic</h1>
       <p className="mt-1.5 text-sm text-muted-foreground">
         Create the clinic owner&apos;s account. You can add dentists and staff afterwards.
       </p>

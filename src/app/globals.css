@@ -123,7 +123,8 @@
   --animate-fade-in: fade-in 160ms ease-out;
   --animate-scale-in: scale-in 160ms cubic-bezier(0.16, 1, 0.3, 1);
   --animate-slide-in-left: slide-in-left 220ms cubic-bezier(0.16, 1, 0.3, 1);
-  --animate-shimmer: shimmer 1.6s linear infinite;
+  /* Quick at first, then ever slower: it never claims to be finished. The delay keeps it away from fast pages. */
+  --animate-loading-bar: loading-bar 12s cubic-bezier(0.05, 0.75, 0.1, 1) 180ms both;
 }
 
 @keyframes fade-in {
@@ -138,9 +139,9 @@
   from { transform: translateX(-100%); }
   to { transform: none; }
 }
-@keyframes shimmer {
-  from { background-position: -400px 0; }
-  to { background-position: 400px 0; }
+@keyframes loading-bar {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(0.96); }
 }
 
 /* ------------------------------------------------------------------ base */
@@ -184,12 +185,6 @@
      pushes the page off the side of a phone; this lets it shrink so text can wrap or truncate instead. */
   .grid {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .skeleton {
-    background: linear-gradient(90deg, var(--muted) 0%, color-mix(in srgb, var(--muted) 55%, var(--card)) 50%, var(--muted) 100%);
-    background-size: 800px 100%;
-    animation: var(--animate-shimmer);
-    border-radius: 0.5rem;
   }
 }
 

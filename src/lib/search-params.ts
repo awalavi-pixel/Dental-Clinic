@@ -35,6 +35,12 @@ export function flatParams(params: SearchParams): Record<string, string | undefi
   return Object.fromEntries(Object.keys(params).map((k) => [k, readParam(params, k)]));
 }
 
+/** A link to a page with these filters; empty ones are left out. */
+export function filteredHref(path: string, params: Record<string, string | undefined>): string {
+  const query = new URLSearchParams(Object.entries(params).filter((entry): entry is [string, string] => Boolean(entry[1])));
+  return query.size ? `${path}?${query}` : path;
+}
+
 /**
  * The page of this application to open next, as given in a link; the dashboard for anything that leads
  * to another site. Browsers decide where a path like "/\example.com" leads, so it is resolved the way they do.

@@ -14,6 +14,7 @@ import {
   prescriptions,
   staff,
   treatmentRecords,
+  treatments,
   visits,
 } from "@/lib/db/schema";
 import { OPEN_STATUSES } from "@/lib/appointments";
@@ -158,6 +159,17 @@ async function findVisits(search: Search, can: (p: Permission) => boolean): Prom
   return rows.map((v) => ({ id: v.patientId, group: "Visits", title: `${nameOf(search, v.patientId)} · ${pluralize(v.count, "visit")}`, meta: `Last ${formatDate(v.last)}`, href: `/patients/${v.patientId}${tab}` }));
 }
 
+/** What a treatment costs, for someone who asks at the desk or on the phone. */
+async function findPrices({ q, reader }: Search): Promise<Found[]> {
+  const rows = await db
+    .select({ id: treatments.id, name: treatments.name, price: treatments.standardPrice })
+    .from(treatments)
+    .where(and(eq(treatments.isActive, true), hasWords(treatments.name, q)))
+    .orderBy(asc(treatments.sortOrder), asc(treatments.name))
+    .limit(3);
+  return rows.map((t) => ({ id: t.id, group: "Price list", title: t.name, subtitle: t.price === null ? "No standard price set" : formatMoney(t.price, reader.currency), href: "/treatments/catalogue" }));
+}
+
 async function findTreatments(search: Search): Promise<Found[]> {
   const rows = await db
     .select({ id: treatmentRecords.id, patientId: treatmentRecords.patientId, name: treatmentRecords.treatmentName, on: treatmentRecords.performedOn, patient: patients.fullName, code: patients.patientCode })
@@ -267,6 +279,7 @@ export async function searchEverything(text: string, reader: Reader): Promise<Se
   const groups = await Promise.all([
     findPeriod(search, can),
     people,
+    can("medical.view") || can("billing.view") ? findPrices(search) : [],
     can("appointments.view") ? findUpcoming(search) : [],
     findVisits(search, can),
     can("medical.view") ? findTreatments(search) : [],

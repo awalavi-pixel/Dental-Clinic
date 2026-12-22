@@ -19,7 +19,8 @@ import { PaymentReminderButton } from "./billing-actions";
 export async function OutstandingView({ sp, settings, canCollect }: { sp: SearchParams; settings: ClinicSettings; canCollect: boolean }) {
   const today = todayIn(settings.timezone);
   const page = readPage(sp);
-  const { rows, summary } = await listOutstanding({ q: readParam(sp, "q")?.slice(0, 100), page }, today);
+  const q = readParam(sp, "q")?.slice(0, 100);
+  const { rows, summary } = await listOutstanding({ q, page }, today);
   const currency = settings.currency;
   const fmt = (v: string) => (money(v).isZero() ? "—" : formatMoney(v, currency));
 
@@ -39,7 +40,7 @@ export async function OutstandingView({ sp, settings, canCollect }: { sp: Search
           <p className="text-xs text-muted-foreground">Aged by invoice date. Balances are what each patient still owes on valid invoices.</p>
         </div>
         {rows.length === 0 ? (
-          <EmptyState icon={CircleCheck} title="Nothing outstanding" description="No patient has an unpaid balance." />
+          <EmptyState icon={CircleCheck} title={q ? "Nobody found who owes anything" : "Nothing outstanding"} description={q ? "Patients who have paid everything are not listed here." : "No patient has an unpaid balance."} />
         ) : (
           <>
             <Table>

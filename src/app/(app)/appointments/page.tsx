@@ -17,7 +17,7 @@ import { ClearFilters, DateParam, SearchParamInput, SelectParam } from "@/compon
 import { APPOINTMENT_FILTERS, APPOINTMENT_STATUSES } from "@/lib/appointments";
 import { appointmentSourceLabels, appointmentStatusMeta } from "@/lib/labels";
 import { addDays, formatClock, formatDate, startOfWeek, toZoned } from "@/lib/dates";
-import { flatParams, readDate, readEnum, readPage, readParam, readUuid } from "@/lib/search-params";
+import { filteredHref, flatParams, readDate, readEnum, readPage, readParam, readUuid } from "@/lib/search-params";
 import { AppointmentRowMenu } from "./appointment-actions";
 
 export const metadata: Metadata = { title: "Appointments" };
@@ -66,13 +66,7 @@ export default async function AppointmentsPage({ searchParams }: PageProps<"/app
     tz,
   );
   const params = flatParams(sp);
-  const keep = new URLSearchParams(Object.entries({ dentist: params.dentist, status: params.status, q: params.q }).filter(([, v]) => v) as [string, string][]);
-  const tabHref = (p: Preset) => {
-    const q = new URLSearchParams(keep);
-    if (p !== "today") q.set("range", p);
-    const s = q.toString();
-    return s ? `/appointments?${s}` : "/appointments";
-  };
+  const tabHref = (p: Preset) => filteredHref("/appointments", { dentist: params.dentist, status: params.status, q: params.q, range: p === "today" ? undefined : p });
   const canManage = can(user, "appointments.manage");
   const multiDay = from !== to;
 

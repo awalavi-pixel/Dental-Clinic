@@ -1,0 +1,89 @@
+import { expect, test } from "@playwright/test";
+import { field, figure, fillIn, register, signIn, someone } from "./support/clinic";
+import { PASSWORD, signedInAs } from "./support/settings";
+
+test.use({ storageState: signedInAs("owner") });
+
+test("a price the owner sets is what the front desk bills, and the log says who did what", async ({ page, browser }) => {
+  const patient = someone("Shaista");
+
+  await test.step("the owner sets the price of a treatment", async () => {
+    await page.goto("/settings");
+    await page.getByRole("link", { name: /^Treatments & prices/ }).click();
+    await page.getByRole("button", { name: "Edit Aligners" }).click();
+    const form = page.getByRole("dialog");
+    await field(form, "Standard price (PKR)").fill("185000");
+    await form.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByRole("row", { name: /^Aligners/ })).toContainText("PKR 185,000");
+  });
+
+  await test.step("the front desk bills it", async () => {
+    const context = await browser.newContext({ storageState: signedInAs("receptionist") });
+    const desk = await context.newPage();
+    await register(desk, patient);
+    await desk.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Billing" }).click();
+    await desk.getByRole("main").getByRole("link", { name: "New invoice" }).click();
+    await desk.getByRole("button", { name: "Add item" }).click();
+    await field(desk, "Treatment").selectOption({ label: "Aligners" });
+    await expect(field(desk, "Price (PKR)")).toHaveValue("185000");
+    await desk.getByRole("button", { name: "Create invoice" }).click();
+    await expect(figure(desk, "Balance due")).toHaveText("PKR 185,000");
+    await context.close();
+  });
+
+  await test.step("the owner sees who owes what", async () => {
+    await page.goto("/billing?tab=outstanding");
+    await page.getByPlaceholder("Patient name, ID or phone").fill(patient.phone);
+    await expect(page.getByRole("row", { name: patient.name })).toContainText("PKR 185,000");
+  });
+
+  await test.step("and who did what", async () => {
+    await page.goto("/settings/audit?q=Aligners");
+    const change = page.getByRole("row", { name: /Dr. Abdullah Arfeen.*Aligners/ }).first();
+    await change.getByText("Details").click();
+    await expect(change).toContainText("185,000");
+    await page.goto(`/settings/audit?q=${encodeURIComponent(patient.name)}`);
+    await expect(page.getByRole("row", { name: /Hina Siddiqui.*INV-\d{6}/ }).first()).toBeVisible();
+  });
+});
+
+test("someone new gets their own sign-in, and loses it the moment they leave", async ({ page, browser }) => {
+  const { name, phone } = someone("Adeel");
+  const email = `${name.toLowerCase().replace(" ", ".")}@example.com`;
+  const context = await browser.newContext({ storageState: undefined });
+  const theirs = await context.newPage();
+  let temporary = "";
+
+  await test.step("the owner adds them", async () => {
+    await page.goto("/staff");
+    await page.getByRole("link", { name: "Add staff member" }).click();
+    await fillIn(page, { "Full name": name, Phone: phone, Email: email });
+    await field(page, "Role").selectOption({ label: "Accountant" });
+    await page.getByRole("button", { name: "Add staff member" }).click();
+    temporary = await page.getByTestId("temporary-password").innerText();
+    await page.getByRole("button", { name: "Done" }).click();
+    await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+    await expect(page.getByText(temporary)).toHaveCount(0);
+  });
+
+  await test.step("they choose a password nobody else knows", async () => {
+    await theirs.goto("/login");
+    await signIn(theirs, email, temporary);
+    await fillIn(theirs, { "Current password": temporary, "New password": PASSWORD, "Confirm new password": PASSWORD });
+    await theirs.getByRole("button", { name: /password/i }).click();
+    await theirs.getByRole("link", { name: "Expenses", exact: true }).click();
+    await expect(theirs.getByRole("heading", { level: 1, name: "Expenses" })).toBeVisible();
+  });
+
+  await test.step("when they leave, the next click signs them out", async () => {
+    await page.getByRole("link", { name: "Edit", exact: true }).click();
+    await field(page, "Employment status").selectOption({ label: "Inactive" });
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page.getByRole("main").getByText("Inactive").first()).toBeVisible();
+    await theirs.getByRole("link", { name: "Patients", exact: true }).click();
+    await expect(theirs).toHaveURL(/\/login/);
+    await signIn(theirs, email);
+    await expect(theirs.getByText("Incorrect email or password.")).toBeVisible();
+  });
+  await context.close();
+});

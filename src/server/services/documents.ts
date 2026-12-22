@@ -53,7 +53,7 @@ async function procedureLabel(tx: Transaction, patientId: string, treatmentRecor
     .select({ name: treatmentRecords.treatmentName, performedOn: treatmentRecords.performedOn })
     .from(treatmentRecords)
     .where(and(eq(treatmentRecords.id, treatmentRecordId), eq(treatmentRecords.patientId, patientId)));
-  if (!record) throw new UserError("Choose one of this patient's procedures.");
+  if (!record) throw new UserError("Choose one of this patient's procedures.", "treatmentRecordId");
   return `${record.name} on ${formatDate(record.performedOn)}`;
 }
 

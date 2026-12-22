@@ -60,7 +60,7 @@ export async function DiscountsView({ sp, settings }: { sp: SearchParams; settin
           <ClearFilters keys={["authorizer", "from", "to"]} />
         </div>
         {rows.length === 0 ? (
-          <EmptyState icon={BadgePercent} title="No discounts" description="No discount was given in this period." />
+          <EmptyState icon={BadgePercent} title="No discounts found" description="No discount was given in this period with the current filters." />
         ) : (
           <>
             <Table>

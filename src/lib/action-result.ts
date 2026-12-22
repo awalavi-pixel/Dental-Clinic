@@ -7,8 +7,6 @@ export type ActionResult<T = undefined> =
   | { ok: true; message?: string; data?: T }
   | { ok: false; error: string; fieldErrors?: FieldErrors; data?: T };
 
-export const idle: ActionResult<never> | null = null;
-
 export function failure(error: string, fieldErrors?: FieldErrors): { ok: false; error: string; fieldErrors?: FieldErrors } {
   return { ok: false, error, fieldErrors };
 }
@@ -44,50 +42,57 @@ function findPgError(error: unknown): PgError | null {
   return null;
 }
 
-const CONSTRAINT_MESSAGES: Record<string, string> = {
-  appointments_no_double_booking: "This dentist already has an appointment at that time. Choose another time or dentist.",
-  staff_email_unique: "Another staff member already uses this email address.",
-  treatments_name_unique: "A treatment with this name already exists.",
-  inventory_sku_unique: "Another inventory item already uses this SKU.",
-  inventory_stock_non_negative: "Stock cannot go below zero. Check the quantity on hand.",
-  invoices_amounts_valid: "The amount paid cannot exceed the invoice total.",
-  invoices_void_has_no_payments: "Void the invoice's payments before voiding the invoice.",
-  daily_closings_pkey: "This day has already been closed.",
+/** An expected failure that staff can act on. Thrown inside a transaction, it rolls everything back. */
+export class UserError extends Error {
+  /** @param field the form field to correct, named as in validation errors ("procedures.0.teeth") */
+  constructor(
+    message: string,
+    readonly field?: string,
+  ) {
+    super(message);
+  }
+}
+
+const CONSTRAINTS: Record<string, UserError> = {
+  appointments_no_double_booking: new UserError("This dentist already has an appointment at that time. Choose another time or dentist.", "time"),
+  staff_email_unique: new UserError("Another staff member already uses this email address.", "email"),
+  treatments_name_unique: new UserError("A treatment with this name already exists.", "name"),
+  inventory_sku_unique: new UserError("Another inventory item already uses this SKU.", "sku"),
+  inventory_stock_non_negative: new UserError("Stock cannot go below zero. Check the quantity on hand.", "quantity"),
+  invoices_amounts_valid: new UserError("The amount paid cannot exceed the invoice total."),
+  invoices_void_has_no_payments: new UserError("Void the invoice's payments before voiding the invoice."),
+  daily_closings_pkey: new UserError("This day has already been closed."),
 };
 
 /**
- * Translates expected database errors (constraint violations, guarded triggers) into messages for
- * staff. Returns null for anything unexpected so the caller can log and report it.
+ * What staff are told when the database refuses a change (constraint violations, guarded triggers).
+ * Returns null for anything unexpected so the caller can log and report it.
  */
-export function describeDatabaseError(error: unknown): string | null {
+export function describeDatabaseError(error: unknown): UserError | null {
   const pg = findPgError(error);
   if (!pg) return null;
-  if (pg.constraint && CONSTRAINT_MESSAGES[pg.constraint]) return CONSTRAINT_MESSAGES[pg.constraint];
+  if (pg.constraint && CONSTRAINTS[pg.constraint]) return CONSTRAINTS[pg.constraint];
   switch (pg.code) {
     case "23505":
-      return "This record already exists.";
+      return new UserError("This record already exists.");
     case "23P01":
-      return "This conflicts with an existing booking.";
+      return new UserError("This conflicts with an existing booking.");
     case "23514":
-      return "The values entered are not valid for this record.";
+      return new UserError("The values entered are not valid for this record.");
     case "23503":
-      return "This record is linked to other records and cannot be changed this way.";
+      return new UserError("This record is linked to other records and cannot be changed this way.");
     case "P0001":
-      return pg.message;
+      return new UserError(pg.message);
     default:
       return null;
   }
 }
 
 /** Shared catch block for server actions: known errors become messages, unknown ones are logged. */
-export function handleActionError(error: unknown): { ok: false; error: string } {
+export function handleActionError(error: unknown) {
   unstable_rethrow(error); // never swallow redirect()/notFound() control flow
-  const known = describeDatabaseError(error);
-  if (known) return { ok: false, error: known };
-  if (error instanceof UserError) return { ok: false, error: error.message };
+  const known = error instanceof UserError ? error : describeDatabaseError(error);
+  if (known) return failure(known.message, known.field ? { [known.field]: [known.message] } : undefined);
   console.error("[action] unexpected error", error);
-  return { ok: false, error: "Something went wrong while saving. Please try again; if it keeps happening, contact the administrator." };
+  return failure("Something went wrong while saving. Please try again; if it keeps happening, contact the administrator.");
 }
-
-/** An expected, user-facing failure thrown from inside a transaction (rolls it back). */
-export class UserError extends Error {}

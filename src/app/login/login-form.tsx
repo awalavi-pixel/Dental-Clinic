@@ -4,7 +4,7 @@ import { Input } from "@/components/ui/input";
 import { signIn } from "@/server/actions/auth";
 
 export function LoginForm({ next }: { next?: string }) {
-  const form = useActionForm(signIn);
+  const form = useActionForm(signIn, { toastError: false });
   return (
     <Form onSubmit={form.onSubmit} className="mt-8 space-y-4" noValidate>
       <input type="hidden" name="next" value={next ?? ""} />

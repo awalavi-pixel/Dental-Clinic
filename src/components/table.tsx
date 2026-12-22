@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
+import { filteredHref } from "@/lib/search-params";
 import { cn } from "@/lib/utils";
 
 export function Table({ className, ...props }: React.ComponentProps<"table">) {
@@ -51,14 +52,10 @@ export function SortableTH({
 }) {
   const active = params.sort === sortKey;
   const nextDir = active && params.dir === "asc" ? "desc" : "asc";
-  const query = new URLSearchParams();
-  for (const [k, v] of Object.entries(params)) if (v && k !== "page") query.set(k, v);
-  query.set("sort", sortKey);
-  query.set("dir", nextDir);
   const Icon = !active ? ArrowUpDown : params.dir === "asc" ? ArrowUp : ArrowDown;
   return (
     <TH className={className}>
-      <Link href={`${basePath}?${query}`} className={cn("inline-flex items-center gap-1 hover:text-foreground", active && "text-foreground")}>
+      <Link href={filteredHref(basePath, { ...params, page: undefined, sort: sortKey, dir: nextDir })} className={cn("inline-flex items-center gap-1 hover:text-foreground", active && "text-foreground")}>
         {label}
         <Icon className="size-3.5 opacity-70" />
       </Link>

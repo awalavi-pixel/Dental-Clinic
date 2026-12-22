@@ -1,16 +1,18 @@
 "use client";
-import { useState, useTransition } from "react";
+import { useId, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { LoaderCircle } from "lucide-react";
 import type { ActionResult, FieldErrors } from "@/lib/action-result";
 import { cn } from "@/lib/utils";
 import { Button, type ButtonProps } from "./ui/button";
-import { Label } from "./ui/input";
+import { FieldContext, Label } from "./ui/input";
 
 type Options<T> = {
   onSuccess?: (result: { ok: true; message?: string; data?: T }) => void;
   /** Show the action's success message as a toast (default true). */
   toastSuccess?: boolean;
+  /** Show why the action failed as a toast (default true). Turn off where the form itself shows `formError`. */
+  toastError?: boolean;
 };
 
 /**
@@ -37,7 +39,7 @@ export function useSubmit<I, T = undefined>(action: (input: I) => Promise<Action
         setFieldErrors(result.fieldErrors ?? {});
         setFormError(result.error);
         setFailureData(result.data ?? null);
-        toast.error(result.error);
+        if (options.toastError !== false) toast.error(result.error);
       }
     });
   }
@@ -110,6 +112,7 @@ export function Field({
   className?: string;
   children: React.ReactNode;
 }) {
+  const messageId = useId();
   return (
     <div className={cn("flex min-w-0 flex-col gap-1.5", className)}>
       {label && (
@@ -118,13 +121,15 @@ export function Field({
           {required && <span className="ml-0.5 text-danger">*</span>}
         </Label>
       )}
-      {children}
+      <FieldContext value={{ "aria-invalid": error ? true : undefined, "aria-describedby": error || hint ? messageId : undefined }}>{children}</FieldContext>
       {error ? (
-        <p className="text-xs text-danger" role="alert">
+        <p id={messageId} className="text-xs text-danger" role="alert">
           {error}
         </p>
       ) : hint ? (
-        <p className="text-xs text-muted-foreground">{hint}</p>
+        <p id={messageId} className="text-xs text-muted-foreground">
+          {hint}
+        </p>
       ) : null}
     </div>
   );

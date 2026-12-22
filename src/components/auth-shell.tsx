@@ -22,9 +22,9 @@ export function AuthShell({ settings, children }: { settings: ClinicSettings; ch
           <HeroTooth />
         </div>
         <div className="relative mt-auto px-12 pb-12">
-          <h1 className="text-4xl font-bold leading-tight tracking-tight">
+          <p className="text-4xl font-bold leading-tight tracking-tight">
             {first} <span className="text-[#4b8ef7]">{rest.join(" ")}</span>
-          </h1>
+          </p>
           {settings.tagline && <p className="mt-2 text-lg text-white/70">{settings.tagline}</p>}
           {settings.facilities.length > 0 && (
             <ul className="mt-5 flex flex-wrap gap-2" aria-label="Facilities">
@@ -48,14 +48,14 @@ export function AuthShell({ settings, children }: { settings: ClinicSettings; ch
           </div>
         </div>
       </div>
-      <div className="flex items-center justify-center px-5 py-10 sm:px-10">
+      <main className="flex items-center justify-center px-5 py-10 sm:px-10">
         <div className="w-full max-w-[400px]">
           <div className="mb-8 lg:hidden">
             <Logo name={settings.name} src={logoUrl(settings)} />
           </div>
           {children}
         </div>
-      </div>
+      </main>
     </div>
   );
 }

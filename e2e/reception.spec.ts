@@ -1,0 +1,135 @@
+import { expect, test } from "@playwright/test";
+import { expectPdf, field, figure, fillIn, inDays, pickPatient, register, someone } from "./support/clinic";
+import { signedInAs } from "./support/settings";
+
+test.use({ storageState: signedInAs("receptionist") });
+
+test("a visit at the front desk: register, book, check in, invoice, part payment, the rest", async ({ page }) => {
+  const patient = someone("Zarina");
+
+  await test.step("register the patient", async () => {
+    await page.goto("/");
+    await page.getByRole("link", { name: "Register patient" }).first().click();
+    await fillIn(page, { "Full name": patient.name, "or Age": "34", Phone: patient.phone });
+    await page.getByRole("button", { name: "Register patient" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: patient.name })).toBeVisible();
+    await expect(figure(page, "Patient ID")).toHaveText(/^ADC-\d{6}$/);
+  });
+
+  await test.step("book today, outside clinic hours only after asking", async () => {
+    await page.getByRole("main").getByRole("link", { name: "Book appointment" }).click();
+    await field(page, "Time").fill("08:00");
+    await page.getByRole("button", { name: "Book appointment" }).click();
+    await page.getByLabel("Book this time anyway").check();
+    await page.getByRole("button", { name: "Book appointment" }).click();
+    await expect(page.getByText("Appointment booked")).toBeVisible();
+  });
+
+  await test.step("check the patient in", async () => {
+    await page.getByRole("button", { name: "Check in" }).click();
+    await expect(page.getByRole("button", { name: "Start treatment" })).toBeVisible();
+    await page.goto("/appointments");
+    const booking = page.getByRole("row", { name: patient.name });
+    await expect(booking).toContainText("Arrived");
+    await booking.getByRole("link", { name: patient.name }).click();
+  });
+
+  await test.step("invoice with a discount on an item and one on the whole", async () => {
+    await page.getByRole("link", { name: "Invoice & payment" }).click();
+    await page.getByRole("main").getByRole("link", { name: "Create invoice" }).first().click();
+    await page.getByRole("button", { name: "Add item" }).click();
+    await fillIn(page, { Description: "Night guard", Qty: "2", "Price (PKR)": "4500" });
+    await field(page, "Discount").selectOption("percent");
+    await page.getByLabel("Discount amount", { exact: true }).fill("10");
+    await page.getByRole("button", { name: "Add item" }).click();
+    await field(page, "Description").nth(1).fill("Mouthwash");
+    await field(page, "Price (PKR)").nth(1).fill("1999.50");
+    await field(page, "Invoice discount").selectOption("fixed");
+    await page.getByLabel("Invoice discount amount").fill("100");
+    await field(page, "Discount reason").fill("Returning family");
+    await field(page, "Received now").fill("5000");
+    await expect(figure(page, "Balance due")).toHaveText("PKR 4,999.50");
+    await page.getByRole("button", { name: "Create invoice & receipt" }).click();
+    // Somebody has to answer for a discount.
+    await expect(field(page, "Authorised by")).toHaveAccessibleDescription("Select who authorised the discount.");
+    await expect(field(page, "Authorised by")).toHaveAttribute("aria-invalid", "true");
+    await field(page, "Authorised by").selectOption({ label: "Dr. Abdullah Arfeen" });
+    await page.getByRole("button", { name: "Create invoice & receipt" }).click();
+  });
+
+  await test.step("the invoice adds up, and prints with its receipt", async () => {
+    await expect(page.getByText("Partially paid")).toBeVisible();
+    await expect(figure(page, "Subtotal")).toHaveText("PKR 10,999.50");
+    await expect(figure(page, "Discounts")).toHaveText("PKR 1,000");
+    await expect(figure(page, "Total")).toHaveText("PKR 9,999.50");
+    await expect(figure(page, "Paid")).toHaveText("PKR 5,000");
+    await expect(figure(page, "Balance due")).toHaveText("PKR 4,999.50");
+    await expectPdf(page, page.getByRole("link", { name: "PDF", exact: true }));
+    await expectPdf(page, page.getByRole("link", { name: /Receipt RCP-\d{6} PDF/ }));
+  });
+
+  await test.step("collect the rest later", async () => {
+    await page.getByRole("link", { name: patient.name }).click();
+    await expect(figure(page, "Outstanding")).toHaveText("PKR 4,999.50");
+    await page.getByRole("link", { name: "Collect payment" }).click();
+    await page.getByRole("button", { name: "Everything due (PKR 4,999.50)" }).click();
+    await field(page, "Method").selectOption({ label: "Easypaisa" });
+    await page.getByRole("button", { name: "Record PKR 4,999.50" }).click();
+    await expect(page.getByText(/Payment received — receipt RCP-\d{6}/)).toBeVisible();
+    await expect(page.getByText("The invoice is now fully paid.")).toBeVisible();
+    await page.goto("/patients");
+    await page.getByPlaceholder(/^Name, ID, phone/).fill(patient.phone);
+    await page.getByRole("link", { name: patient.name }).first().click();
+    await expect(figure(page, "Outstanding")).toHaveText("PKR 0");
+    await expect(figure(page, "Paid")).toHaveText("PKR 9,999.50");
+  });
+});
+
+test("a time that is taken cannot be booked again, and a booking can be moved and cancelled", async ({ page }) => {
+  const [first, second] = [someone("Imrana"), someone("Tahir")];
+  await register(page, first);
+  await register(page, second);
+  const date = inDays(41);
+  const slot = page.getByRole("button", { name: "2:00 PM", exact: true });
+
+  await page.goto("/appointments/new");
+  await pickPatient(page, first.name);
+  await field(page, "Date").fill(date);
+  await slot.click();
+  await page.getByRole("button", { name: "Book appointment" }).click();
+  await expect(page.getByText("Appointment booked")).toBeVisible();
+  const booking = page.url();
+
+  await page.goto("/appointments/new");
+  await pickPatient(page, second.name);
+  await field(page, "Date").fill(date);
+  await expect(slot).toBeDisabled();
+  await field(page, "Time").fill("14:10");
+  await expect(page.getByText(`is booked for ${first.name}`)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Book appointment" })).toBeDisabled();
+
+  await page.goto(booking);
+  await page.getByRole("button", { name: "Reschedule" }).click();
+  await field(page.getByRole("dialog"), "Time").fill("16:00");
+  await page.getByRole("button", { name: "Save new time" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(page.getByText(/4:00 PM – /).first()).toBeVisible();
+
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await page.getByRole("dialog").getByRole("textbox").fill("Travelling that week");
+  await page.getByRole("dialog").getByRole("button", { name: "Cancel appointment" }).click();
+  await expect(page.getByRole("button", { name: "Reinstate" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("Travelling that week").first()).toBeVisible();
+});
+
+test("registering someone twice shows the patient who is already there", async ({ page }) => {
+  const patient = someone("Nasreen");
+  await register(page, patient);
+  await page.goto("/patients/new");
+  await fillIn(page, { "Full name": patient.name, Phone: `+92 ${patient.phone.slice(1).replace("-", " ")}` });
+  await page.getByRole("button", { name: "Register patient" }).click();
+  await expect(page.getByText("Possible duplicate")).toBeVisible();
+  await expect(page.getByText("Same phone number, Same name")).toBeVisible();
+  await expect(page).toHaveURL("/patients/new");
+});

@@ -1,5 +1,6 @@
 export const SEARCH_GROUPS = [
   "Patients",
+  "Price list",
   "Appointments",
   "Visits",
   "Treatments",

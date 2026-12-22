@@ -1,5 +1,8 @@
+import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import { addDays, addMonths } from "@/lib/dates";
+import { db } from "@/lib/db";
+import { treatments } from "@/lib/db/schema";
 import type { Role } from "@/lib/permissions";
 import { createExpense, expenseSchema } from "@/server/services/expenses";
 import { createItem, newItemSchema } from "@/server/services/inventory";
@@ -155,6 +158,13 @@ describe("the search box in the header", () => {
     expect(await groups("smile lab", "receptionist")).toEqual([]);
     expect((await everything("March 2024")).map((r) => r.title)).toEqual(expect.arrayContaining(["Appointments · March 2024", "Registered · March 2024", "Treatments · March 2024", "Invoices · March 2024"]));
     expect((await everything("Ayesha", "accountant")).map((r) => r.group)).not.toContain("Treatments");
+  });
+
+  it("tells the front desk what a treatment costs", async () => {
+    await db.update(treatments).set({ standardPrice: "15000" }).where(eq(treatments.name, "Root Canal Treatment"));
+    const prices = async (q: string, role?: Role) => (await everything(q, role)).filter((r) => r.group === "Price list");
+    expect(await prices("canal root", "receptionist")).toMatchObject([{ title: "Root Canal Treatment", subtitle: "PKR 15,000", href: "/treatments/catalogue" }]);
+    expect(await prices("dentures")).toMatchObject([{ subtitle: "No standard price set" }]);
   });
 
   it("asks for at least two characters", async () => {

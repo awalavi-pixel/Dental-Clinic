@@ -1,10 +1,15 @@
+"use client";
+import { createContext, useContext } from "react";
 import { cn } from "@/lib/utils";
+
+/** What a Field tells the input inside it: whether its value was refused, and which text explains it. */
+export const FieldContext = createContext<Pick<React.AriaAttributes, "aria-invalid" | "aria-describedby">>({});
 
 export const fieldBase =
   "w-full min-w-0 rounded-lg border border-input bg-card px-3 text-sm text-foreground shadow-xs transition-[border-color,box-shadow] placeholder:text-muted-foreground/70 focus-visible:border-brand focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-brand/20 disabled:cursor-not-allowed disabled:opacity-60 aria-invalid:border-danger aria-invalid:ring-danger/15";
 
 export function Input({ className, type = "text", ...props }: React.ComponentProps<"input">) {
-  return <input type={type} data-slot="input" className={cn(fieldBase, "h-9 py-1", className)} {...props} />;
+  return <input type={type} data-slot="input" className={cn(fieldBase, "h-9 py-1", className)} {...useContext(FieldContext)} {...props} />;
 }
 
 export function FileInput({ className, ...props }: Omit<React.ComponentProps<"input">, "type">) {
@@ -17,13 +22,14 @@ export function FileInput({ className, ...props }: Omit<React.ComponentProps<"in
         "h-9 cursor-pointer py-1 pl-1 text-[13px] text-muted-foreground file:mr-3 file:h-7 file:cursor-pointer file:rounded-md file:border-0 file:bg-accent file:px-3 file:text-[13px] file:font-medium file:text-foreground",
         className,
       )}
+      {...useContext(FieldContext)}
       {...props}
     />
   );
 }
 
 export function Textarea({ className, rows = 3, ...props }: React.ComponentProps<"textarea">) {
-  return <textarea rows={rows} data-slot="textarea" className={cn(fieldBase, "min-h-16 py-2 leading-relaxed", className)} {...props} />;
+  return <textarea rows={rows} data-slot="textarea" className={cn(fieldBase, "min-h-16 py-2 leading-relaxed", className)} {...useContext(FieldContext)} {...props} />;
 }
 
 export function Select({ className, children, ...props }: React.ComponentProps<"select">) {
@@ -32,6 +38,7 @@ export function Select({ className, children, ...props }: React.ComponentProps<"
       <select
         data-slot="select"
         className={cn(fieldBase, "h-9 cursor-pointer appearance-none py-1 pr-8", className)}
+        {...useContext(FieldContext)}
         {...props}
       >
         {children}

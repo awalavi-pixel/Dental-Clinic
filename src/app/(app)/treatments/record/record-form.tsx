@@ -241,7 +241,7 @@ export function RecordForm(props: Props) {
           </CardHeader>
           <CardContent className="grid gap-4 sm:grid-cols-2">
             <Field label="Dentist" htmlFor="dentist" required error={form.error("dentistId")}>
-              <Select id="dentist" value={dentistId} onChange={(e) => setDentistId(e.target.value)} aria-invalid={!!form.error("dentistId") || undefined}>
+              <Select id="dentist" value={dentistId} onChange={(e) => setDentistId(e.target.value)}>
                 <option value="">Select dentist…</option>
                 {props.dentists.map((d) => (
                   <option key={d.id} value={d.id}>
@@ -304,7 +304,7 @@ export function RecordForm(props: Props) {
                 )}
                 <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_200px]">
                   <Field label="Treatment" htmlFor={`t-${index}`} required error={err("treatmentId")}>
-                    <TreatmentSelect id={`t-${index}`} treatments={treatments} value={p.treatmentId} invalid={!!err("treatmentId")} onChange={(id) => update(p.key, { treatmentId: id })} />
+                    <TreatmentSelect id={`t-${index}`} treatments={treatments} value={p.treatmentId} onChange={(id) => update(p.key, { treatmentId: id })} />
                   </Field>
                   <Field label="Status" htmlFor={`s-${index}`}>
                     <Select id={`s-${index}`} value={p.status} onChange={(e) => update(p.key, { status: e.target.value as Procedure["status"] })}>
@@ -351,7 +351,7 @@ export function RecordForm(props: Props) {
                     <Input id={`q-${index}`} inputMode="numeric" value={p.quantity} onChange={(e) => update(p.key, { quantity: e.target.value, quantityTouched: true })} />
                   </Field>
                   <Field label={`Price (${currency})`} htmlFor={`p-${index}`} required error={err("unitPrice")} hint={treatment && !treatment.standardPrice ? "No catalogue price set" : undefined}>
-                    <Input id={`p-${index}`} inputMode="decimal" value={p.unitPrice} aria-invalid={!!err("unitPrice") || undefined} onChange={(e) => update(p.key, { unitPrice: e.target.value, priceTouched: true })} />
+                    <Input id={`p-${index}`} inputMode="decimal" value={p.unitPrice} onChange={(e) => update(p.key, { unitPrice: e.target.value, priceTouched: true })} />
                   </Field>
                   <Field label="Discount" htmlFor={`dk-${index}`} error={err("discountValue")}>
                     <div className="flex gap-2">
@@ -465,10 +465,10 @@ export function RecordForm(props: Props) {
                 </Field>
                 {hasDiscount && (
                   <div className="space-y-3 rounded-lg border border-amber-200 bg-amber-50/60 p-3 dark:border-amber-500/25 dark:bg-amber-500/10">
-                    <Field label="Discount reason" htmlFor="d-reason" required error={form.error("billing.discountReason")}>
+                    <Field label="Discount reason" htmlFor="d-reason" required error={form.error("billing.discountReason") ?? form.error("discountReason")}>
                       <Input id="d-reason" value={discountReason} onChange={(e) => setDiscountReason(e.target.value)} placeholder="e.g. Staff family, follow-up courtesy" />
                     </Field>
-                    <Field label="Authorised by" htmlFor="d-auth" required error={form.error("billing.discountAuthorizedById")}>
+                    <Field label="Authorised by" htmlFor="d-auth" required error={form.error("billing.discountAuthorizedById") ?? form.error("discountAuthorizedById")}>
                       <Select id="d-auth" value={authorizerId} onChange={(e) => setAuthorizerId(e.target.value)}>
                         <option value="">Select…</option>
                         {billing.authorizers.map((a) => (

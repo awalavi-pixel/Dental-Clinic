@@ -69,8 +69,8 @@ async function activeDentist(tx: Transaction, dentistId: string) {
     .from(staff)
     .innerJoin(doctors, eq(doctors.staffId, staff.id))
     .where(and(eq(staff.id, dentistId), isNull(staff.deletedAt), ne(staff.employmentStatus, "inactive")));
-  if (!dentist) throw new UserError("Select an active dentist.");
-  if (!dentist.accepting) throw new UserError(`${dentist.name} is not accepting appointments at the moment.`);
+  if (!dentist) throw new UserError("Select an active dentist.", "dentistId");
+  if (!dentist.accepting) throw new UserError(`${dentist.name} is not accepting appointments at the moment.`, "dentistId");
   return dentist;
 }
 
@@ -84,13 +84,13 @@ export async function insertAppointment(
   input: BookingInput,
   settings: ClinicSettings,
 ): Promise<{ id: string }> {
-  if (input.date < todayIn(settings.timezone)) throw new UserError("Choose today or a future date.");
+  if (input.date < todayIn(settings.timezone)) throw new UserError("Choose today or a future date.", "date");
   if (!input.allowOutsideHours) assertWithinHours(settings, input.date, input.time, input.durationMinutes);
   const patient = await requireActivePatient(tx, patientId);
   const dentist = await activeDentist(tx, input.dentistId);
   if (input.treatmentId) {
     const [t] = await tx.select({ id: treatments.id }).from(treatments).where(eq(treatments.id, input.treatmentId));
-    if (!t) throw new UserError("The selected treatment no longer exists.");
+    if (!t) throw new UserError("The selected treatment no longer exists.", "treatmentId");
   }
   const { startsAt, endsAt } = slotInstants(settings, input);
   const [created] = await tx
@@ -129,7 +129,7 @@ export async function rescheduleAppointment(actor: Actor, id: string, input: Res
     const [appt] = await tx.select().from(appointments).where(eq(appointments.id, id)).for("update");
     if (!appt) throw new UserError("Appointment not found.");
     if (appt.status !== "scheduled" && appt.status !== "confirmed") throw new UserError("Only scheduled or confirmed appointments can be rescheduled.");
-    if (input.date < todayIn(settings.timezone)) throw new UserError("Choose today or a future date.");
+    if (input.date < todayIn(settings.timezone)) throw new UserError("Choose today or a future date.", "date");
     if (!input.allowOutsideHours) assertWithinHours(settings, input.date, input.time, input.durationMinutes);
     const dentist = await activeDentist(tx, input.dentistId);
     const { startsAt, endsAt } = slotInstants(settings, input);

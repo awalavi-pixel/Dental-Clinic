@@ -262,7 +262,7 @@ export function InvoiceForm(props: Props) {
                         </Field>
                       )}
                       <Field label="Description" htmlFor={`d-${index}`} required error={err("description")}>
-                        <Input id={`d-${index}`} value={l.description} aria-invalid={!!err("description") || undefined} onChange={(e) => update(l.key, { description: e.target.value, descriptionTouched: true })} />
+                        <Input id={`d-${index}`} value={l.description} onChange={(e) => update(l.key, { description: e.target.value, descriptionTouched: true })} />
                       </Field>
                     </div>
                     <Button
@@ -286,7 +286,7 @@ export function InvoiceForm(props: Props) {
                       <Input id={`q-${index}`} inputMode="numeric" value={l.quantity} onChange={(e) => update(l.key, { quantity: e.target.value })} />
                     </Field>
                     <Field label={`Price (${currency})`} htmlFor={`p-${index}`} required error={err("unitPrice")}>
-                      <Input id={`p-${index}`} inputMode="decimal" value={l.unitPrice} aria-invalid={!!err("unitPrice") || undefined} onChange={(e) => update(l.key, { unitPrice: e.target.value, priceTouched: true })} />
+                      <Input id={`p-${index}`} inputMode="decimal" value={l.unitPrice} onChange={(e) => update(l.key, { unitPrice: e.target.value, priceTouched: true })} />
                     </Field>
                     <Field label="Discount" htmlFor={`dk-${index}`} error={err("discountValue")}>
                       <DiscountControl

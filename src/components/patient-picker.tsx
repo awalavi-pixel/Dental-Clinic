@@ -1,7 +1,8 @@
 "use client";
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { Command } from "cmdk";
 import { LoaderCircle, Search, X } from "lucide-react";
+import { FieldContext } from "./ui/input";
 import { Popover, PopoverAnchor, PopoverContent } from "./ui/popover";
 import { Avatar } from "./avatar";
 import { useLiveSearch } from "./use-live-search";
@@ -15,7 +16,6 @@ export function PatientPicker({
   value,
   onChange,
   placeholder = "Search by name, patient ID or phone",
-  invalid,
   autoFocus,
   disabled,
 }: {
@@ -23,11 +23,11 @@ export function PatientPicker({
   value: PickedPatient | null;
   onChange: (patient: PickedPatient | null) => void;
   placeholder?: string;
-  invalid?: boolean;
   autoFocus?: boolean;
   disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const field = useContext(FieldContext);
   const choose = ({ id, fullName, patientCode, phone }: PickedPatient) => {
     onChange({ id, fullName, patientCode, phone });
     type("");
@@ -80,7 +80,7 @@ export function PatientPicker({
               autoFocus={autoFocus}
               disabled={disabled}
               placeholder={placeholder}
-              aria-invalid={invalid || undefined}
+              {...field}
               onFocus={() => isLongEnough && setOpen(true)}
               className="h-11 w-full rounded-lg border border-input bg-card pl-9 pr-9 text-sm shadow-xs outline-none transition placeholder:text-muted-foreground/70 focus:border-brand focus:ring-3 focus:ring-brand/20 aria-invalid:border-danger"
             />
