@@ -22,6 +22,7 @@ import {
   financialSummary,
   outstandingOn,
   receivables,
+  topPatients,
   revenueByDentist,
   revenueByTreatment,
   type FinancePeriod,
@@ -146,7 +147,7 @@ export async function financialReport(range: DateRange, granularity: Granularity
   const today = todayIn(tz);
   const previous = previousRange(range);
   const periodEnd = range.to < today ? range.to : today;
-  const [current, before, owedAtEnd, owedBefore, periods, byTreatment, byDentist, byMethod, byExpense, owed] = await Promise.all([
+  const [current, before, owedAtEnd, owedBefore, periods, byTreatment, byDentist, byMethod, byExpense, owed, bestPatients] = await Promise.all([
     financialSummary(range, tz),
     financialSummary(previous, tz),
     outstandingOn(periodEnd, tz),
@@ -157,6 +158,7 @@ export async function financialReport(range: DateRange, granularity: Granularity
     collectionsByMethod(range, tz),
     expensesByCategory(range),
     receivables(today),
+    topPatients(10),
   ]);
   const dates = `from=${range.from}&to=${range.to}`;
 
@@ -214,6 +216,18 @@ export async function financialReport(range: DateRange, granularity: Granularity
     total: ["Total", owed.invoices, owed.amount, owed.invoices ? 1 : null],
   };
 
+  const lifetimeValue: ReportTable = {
+    title: "Patient lifetime value",
+    note: "The 10 patients who have paid the most since they first came, whatever the period above.",
+    columns: [
+      { label: "Patient", kind: "text" },
+      { label: "Patient ID", kind: "text" },
+      { label: "Billed", kind: "money" },
+      { label: "Paid", kind: "money" },
+    ],
+    rows: bestPatients.map((p) => ({ cells: [p.name, p.patientCode, p.billed, p.paid], href: `/patients/${p.patientId}?tab=billing` })),
+  };
+
   return {
     previous,
     measures,
@@ -226,6 +240,7 @@ export async function financialReport(range: DateRange, granularity: Granularity
       methodCollections: methodTable(byMethod, range),
       expenseBreakdown: expenseTable(byExpense, range),
       outstanding,
+      lifetimeValue,
     },
   };
 }

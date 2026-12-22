@@ -1,6 +1,6 @@
 import { and, desc, eq, gte, isNull, lt, lte, ne, sql, type SQL } from "drizzle-orm";
 import { db, type DbOrTx } from "@/lib/db";
-import { expenses, invoiceItems, invoices, payments, staff, treatmentCategory, treatments } from "@/lib/db/schema";
+import { expenses, invoiceItems, invoices, patients, payments, staff, treatmentCategory, treatments } from "@/lib/db/schema";
 import type { PaymentMethod } from "@/lib/billing";
 import { addDays, rangeToUtc, type DateRange, type DateString } from "@/lib/dates";
 import type { ExpenseCategory } from "@/lib/expenses";
@@ -168,6 +168,20 @@ export async function revenueByDentist(range: DateRange, timeZone: string) {
   for (const b of billing) rows.set(b.dentistId, { ...b, collected: "0.00" });
   for (const c of collections) rows.set(c.dentistId, { ...(rows.get(c.dentistId) ?? { invoices: 0, patients: 0, billed: "0.00" }), ...c });
   return [...rows.values()].sort((a, b) => money(b.billed).comparedTo(a.billed) || money(b.collected).comparedTo(a.collected));
+}
+
+/** Lifetime value: the patients who have paid the most since they first came, with all they were billed. */
+export async function topPatients(limit: number) {
+  const paid = sql<string>`coalesce(sum(${invoices.amountPaid}), 0)`;
+  return db
+    .select({ patientId: patients.id, name: patients.fullName, patientCode: patients.patientCode, billed: billedSql, paid })
+    .from(invoices)
+    .innerJoin(patients, eq(patients.id, invoices.patientId))
+    .where(and(ne(invoices.status, "void"), isNull(patients.deletedAt)))
+    .groupBy(patients.id)
+    .having(sql`sum(${invoices.amountPaid}) > 0`)
+    .orderBy(desc(paid), desc(billedSql), patients.patientCode)
+    .limit(limit);
 }
 
 export async function collectionsByMethod(range: DateRange, timeZone: string): Promise<{ method: PaymentMethod; amount: string; payments: number }[]> {

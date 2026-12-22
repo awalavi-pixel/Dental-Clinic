@@ -57,6 +57,7 @@ export async function FinancialView({ range, granularity, settings, user }: View
           <ReportTableCard table={tables.dentistRevenue} currency={currency} bars={2} emptyText="Nothing was billed in this period." />
           <ReportTableCard table={tables.methodCollections} currency={currency} bars={2} emptyText="No payments were received in this period." />
           <ReportTableCard table={tables.outstanding} currency={currency} bars={2} emptyText="Every invoice is paid." />
+          <ReportTableCard table={tables.lifetimeValue} currency={currency} emptyText="No patient has paid anything yet." />
         </div>
       </div>
     </div>

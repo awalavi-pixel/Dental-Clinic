@@ -12,11 +12,12 @@ import { voidInvoice, voidPayment } from "@/server/services/billing";
 import { closeDay, closingSchema } from "@/server/services/closing";
 import { dayOffSchema, saveDayOff } from "@/server/services/days-off";
 import { createExpense, expenseSchema, removeExpense } from "@/server/services/expenses";
-import { financeByPeriod, financialSummary, outstandingByPeriod, outstandingOn, receivables, revenueByDentist, revenueByTreatment } from "@/server/services/finance-analytics";
+import { financeByPeriod, financialSummary, outstandingByPeriod, outstandingOn, receivables, revenueByDentist, revenueByTreatment, topPatients } from "@/server/services/finance-analytics";
 import { createFollowUp, newFollowUpSchema } from "@/server/services/followups";
 import { createItem, newItemSchema, saveSupplier, supplierSchema } from "@/server/services/inventory";
 import { createLabOrder, newLabOrderSchema } from "@/server/services/lab";
 import { patientsByPeriod, patientSummary } from "@/server/services/patient-analytics";
+import { getPatientStats } from "@/server/services/patients";
 import { createPrescription, newPrescriptionSchema } from "@/server/services/prescriptions";
 import { buildExport } from "@/server/services/reports";
 import { createPlan, planSchema } from "@/server/services/treatment-plans";
@@ -108,6 +109,15 @@ describe("the financial report", () => {
     expect(await outstandingOn(middle, tz())).toBe(
       await text(sql`select (select sum(total) from invoices where status <> 'void' and issue_date <= ${middle}) - (select sum(amount) from payments where status = 'completed' and (paid_at at time zone ${tz()})::date <= ${middle}::date)`),
     );
+  });
+
+  it("ranks patients by what they have paid since they first came, as their own pages show it", async () => {
+    const best = await topPatients(5);
+    expect(best).toHaveLength(5);
+    const stats = await Promise.all(best.map((p) => getPatientStats(p.patientId)));
+    expect(best.map(({ billed, paid }) => ({ billed, paid }))).toEqual(stats.map(({ billed, paid }) => ({ billed, paid })));
+    expect(best[0].paid).toBe(await text(sql`select max(paid) from (select sum(amount) as paid from payments where status = 'completed' group by patient_id) p`));
+    expect(best.map((p) => Number(p.paid))).toEqual(best.map((p) => Number(p.paid)).sort((a, b) => b - a));
   });
 
   it.each(GRANULARITIES)("follows what was owed %s to today's total", async (granularity) => {
