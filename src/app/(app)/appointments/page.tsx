@@ -13,7 +13,7 @@ import { EmptyState } from "@/components/empty-state";
 import { LinkTabs } from "@/components/link-tabs";
 import { Pagination } from "@/components/pagination";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/table";
-import { ClearFilters, DateParam, SearchParamInput, SelectParam } from "@/components/url-filters";
+import { DateRangeParam, Filters, SearchParamInput, SelectParam } from "@/components/url-filters";
 import { actionable, APPOINTMENT_FILTERS, APPOINTMENT_STATUSES } from "@/lib/appointments";
 import { appointmentSourceLabels, appointmentStatusMeta } from "@/lib/labels";
 import { addDays, formatClock, formatDate, startOfWeek, toZoned } from "@/lib/dates";
@@ -100,15 +100,13 @@ export default async function AppointmentsPage({ searchParams }: PageProps<"/app
           />
         </div>
         <div className="flex flex-col gap-3 border-b border-border p-4">
-          <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
-            <SearchParamInput placeholder="Patient name, ID or phone" className="lg:max-w-sm" />
-            <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-col gap-2 2xl:flex-row 2xl:items-center">
+            <SearchParamInput placeholder="Patient name, ID or phone" className="2xl:max-w-sm" />
+            <Filters keys={["q", "dentist", "status", "from", "to"]}>
               <SelectParam name="dentist" placeholder="All dentists" options={dentists.map((d) => ({ value: d.id, label: d.fullName }))} />
               <SelectParam name="status" placeholder="All statuses" options={[{ value: "open", label: "Still open" }, { value: "not_reminded", label: "Reminder did not arrive" }, ...APPOINTMENT_STATUSES.map((s) => ({ value: s, label: appointmentStatusMeta[s].label }))]} />
-              <DateParam name="from" label="From" />
-              <DateParam name="to" label="to" />
-              <ClearFilters keys={["q", "dentist", "status", "from", "to"]} />
-            </div>
+              <DateRangeParam />
+            </Filters>
           </div>
         </div>
         {rows.length === 0 ? (

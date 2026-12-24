@@ -9,7 +9,7 @@ import { NoAccess } from "@/components/no-access";
 import { Pagination } from "@/components/pagination";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/table";
 import { Card } from "@/components/ui/card";
-import { ClearFilters, DateParam, SearchParamInput, SelectParam } from "@/components/url-filters";
+import { DateRangeParam, Filters, SearchParamInput, SelectParam } from "@/components/url-filters";
 import { AUDIT_AREA_KEYS, AUDIT_AREAS, AUDIT_KIND_KEYS, AUDIT_KINDS, auditHref, entityLabel, fieldName, formatChange, listChanges } from "@/lib/audit";
 import { formatDateTime } from "@/lib/dates";
 import { flatParams, readDate, readEnum, readPage, readParam, readUuid } from "@/lib/search-params";
@@ -49,14 +49,14 @@ export default async function AuditPage({ searchParams }: PageProps<"/settings/a
   return (
     <>
       <SettingsHeader title="Audit log" description="Who changed what, who opened patient files, and who signed in. Entries cannot be edited or deleted." />
-      <div className="mb-4 flex flex-wrap items-center gap-2">
+      <div className="mb-4 flex flex-col gap-2">
         <SearchParamInput placeholder="Search names, numbers, amounts…" />
-        <SelectParam name="staff" placeholder="Everyone" options={people.map((p) => ({ value: p.id, label: p.fullName }))} />
-        <SelectParam name="area" placeholder="All records" options={AUDIT_AREA_KEYS.map((a) => ({ value: a, label: AUDIT_AREAS[a] }))} className="sm:w-52" />
-        <SelectParam name="kind" placeholder="Everything" options={AUDIT_KIND_KEYS.map((k) => ({ value: k, label: AUDIT_KINDS[k] }))} className="sm:w-52" />
-        <DateParam name="from" label="From" />
-        <DateParam name="to" label="To" />
-        <ClearFilters keys={["q", "staff", "area", "kind", "from", "to", "patient"]} />
+        <Filters keys={["q", "staff", "area", "kind", "from", "to", "patient"]}>
+          <SelectParam name="staff" placeholder="Everyone" options={people.map((p) => ({ value: p.id, label: p.fullName }))} />
+          <SelectParam name="area" placeholder="All records" options={AUDIT_AREA_KEYS.map((a) => ({ value: a, label: AUDIT_AREAS[a] }))} className="sm:w-52" />
+          <SelectParam name="kind" placeholder="Everything" options={AUDIT_KIND_KEYS.map((k) => ({ value: k, label: AUDIT_KINDS[k] }))} className="sm:w-52" />
+          <DateRangeParam />
+        </Filters>
       </div>
       {patient && (
         <p className="mb-4 inline-flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-1.5 text-[13px]">

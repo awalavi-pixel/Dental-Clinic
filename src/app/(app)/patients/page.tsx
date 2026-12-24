@@ -13,7 +13,7 @@ import { Avatar } from "@/components/avatar";
 import { EmptyState } from "@/components/empty-state";
 import { Pagination } from "@/components/pagination";
 import { SortableTH, Table, TBody, TD, TH, THead, TR } from "@/components/table";
-import { ClearFilters, DateParam, SearchParamInput, SelectParam } from "@/components/url-filters";
+import { DateRangeParam, Filters, SearchParamInput, SelectParam } from "@/components/url-filters";
 import { addMonths, formatDate, formatTime, today, toZoned } from "@/lib/dates";
 import { formatMoney, money } from "@/lib/money";
 import { genderLabels, patientCategoryLabels } from "@/lib/labels";
@@ -82,7 +82,7 @@ export default async function PatientsPage({ searchParams }: PageProps<"/patient
       <Card className="overflow-hidden">
         <div className="flex flex-col gap-3 border-b border-border p-4">
           <SearchParamInput placeholder="Name, ID, phone, CNIC, invoice no., treatment, “age 35”, “December 2026”…" className="sm:max-w-2xl" />
-          <div className="flex flex-wrap items-center gap-2">
+          <Filters keys={FILTER_KEYS}>
             <SelectParam
               name="status"
               placeholder="Active & inactive"
@@ -112,18 +112,9 @@ export default async function PatientsPage({ searchParams }: PageProps<"/patient
               options={Object.entries(patientCategoryLabels).map(([value, label]) => ({ value, label }))}
               className="sm:w-40"
             />
-          </div>
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <DateParam name="regFrom" label="Registered from" />
-              <DateParam name="regTo" label="to" />
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <DateParam name="lastFrom" label="Last visit from" />
-              <DateParam name="lastTo" label="to" />
-            </div>
-            <ClearFilters keys={FILTER_KEYS} />
-          </div>
+            <DateRangeParam names={["regFrom", "regTo"]} label="Registered from" />
+            <DateRangeParam names={["lastFrom", "lastTo"]} label="Last visit from" />
+          </Filters>
         </div>
 
         {rows.length === 0 ? (

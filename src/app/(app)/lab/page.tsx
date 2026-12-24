@@ -13,7 +13,7 @@ import { PageHeader } from "@/components/page-header";
 import { Pagination } from "@/components/pagination";
 import { StatCard } from "@/components/stat-card";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/table";
-import { ClearFilters, SearchParamInput, SelectParam } from "@/components/url-filters";
+import { Filters, SearchParamInput, SelectParam } from "@/components/url-filters";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { formatClock, formatDate, today as todayIn, toZoned } from "@/lib/dates";
@@ -82,11 +82,10 @@ export default async function LabWorkPage({ searchParams }: PageProps<"/lab">) {
       <Card className="overflow-hidden">
         <div className="flex flex-col gap-2 border-b border-border p-4 lg:flex-row lg:items-center">
           <SearchParamInput placeholder="Patient, phone or work" className="lg:max-w-xs" />
-          <div className="flex flex-wrap items-center gap-2">
+          <Filters keys={["q", "laboratory", "dentist"]}>
             <SelectParam name="laboratory" placeholder="All laboratories" options={laboratories.map((l) => ({ value: l.id, label: l.name }))} />
             <SelectParam name="dentist" placeholder="All dentists" options={dentists.map((d) => ({ value: d.id, label: d.fullName }))} />
-            <ClearFilters keys={["q", "laboratory", "dentist"]} />
-          </div>
+          </Filters>
         </div>
         {rows.length === 0 ? (
           <EmptyState icon={FlaskConical} {...(q || laboratory || dentist ? { title: "No lab work matches here", description: "Look under the other tabs, try another search or clear the filters." } : EMPTY[view])} />

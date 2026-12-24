@@ -11,7 +11,7 @@ import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Avatar } from "@/components/avatar";
 import { EmptyState } from "@/components/empty-state";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/table";
-import { ClearFilters, SearchParamInput, SelectParam } from "@/components/url-filters";
+import { Filters, SearchParamInput, SelectParam } from "@/components/url-filters";
 import { formatDate, formatRelative } from "@/lib/dates";
 import { employmentStatusMeta } from "@/lib/labels";
 import { ROLE_LABELS, ROLES } from "@/lib/permissions";
@@ -53,9 +53,10 @@ export default async function StaffPage({ searchParams }: PageProps<"/staff">) {
       <Card className="overflow-hidden">
         <div className="flex flex-col gap-3 border-b border-border p-4 sm:flex-row sm:flex-wrap sm:items-center">
           <SearchParamInput placeholder="Name, designation, phone or email" />
-          <SelectParam name="role" placeholder="Any role" options={ROLES.map((r) => ({ value: r, label: ROLE_LABELS[r] }))} className="sm:w-44" />
-          <SelectParam name="status" placeholder="Any status" options={EMPLOYMENT_STATUSES.map((s) => ({ value: s, label: employmentStatusMeta[s].label }))} className="sm:w-40" />
-          <ClearFilters keys={FILTER_KEYS} />
+          <Filters keys={FILTER_KEYS}>
+            <SelectParam name="role" placeholder="Any role" options={ROLES.map((r) => ({ value: r, label: ROLE_LABELS[r] }))} className="sm:w-44" />
+            <SelectParam name="status" placeholder="Any status" options={EMPLOYMENT_STATUSES.map((s) => ({ value: s, label: employmentStatusMeta[s].label }))} className="sm:w-40" />
+          </Filters>
         </div>
 
         {rows.length === 0 ? (

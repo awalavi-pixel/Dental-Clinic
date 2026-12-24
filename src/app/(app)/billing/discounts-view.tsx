@@ -8,7 +8,7 @@ import { EmptyState } from "@/components/empty-state";
 import { Pagination } from "@/components/pagination";
 import { StatCard } from "@/components/stat-card";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/table";
-import { ClearFilters, DateParam, SelectParam } from "@/components/url-filters";
+import { DateRangeParam, Filters, SelectParam } from "@/components/url-filters";
 import { formatDateTime, formatPeriod, today as todayIn } from "@/lib/dates";
 import { formatMoney, money } from "@/lib/money";
 import { flatParams, readPage, readPeriod, readUuid, type SearchParams } from "@/lib/search-params";
@@ -52,11 +52,11 @@ export async function DiscountsView({ sp, settings }: { sp: SearchParams; settin
       </div>
 
       <Card className="overflow-hidden">
-        <div className="flex flex-wrap items-center gap-2 border-b border-border p-4">
-          <SelectParam name="authorizer" placeholder="Anyone authorising" options={authorizers.map((a) => ({ value: a.id, label: a.fullName }))} />
-          <DateParam name="from" label="From" applied={period.from} />
-          <DateParam name="to" label="to" applied={period.to} />
-          <ClearFilters keys={["authorizer", "from", "to"]} />
+        <div className="flex flex-col border-b border-border p-4">
+          <Filters keys={["authorizer", "from", "to"]}>
+            <SelectParam name="authorizer" placeholder="Anyone authorising" options={authorizers.map((a) => ({ value: a.id, label: a.fullName }))} />
+            <DateRangeParam applied={period} />
+          </Filters>
         </div>
         {rows.length === 0 ? (
           <EmptyState icon={BadgePercent} title="No discounts found" description="No discount was given in this period with the current filters." />

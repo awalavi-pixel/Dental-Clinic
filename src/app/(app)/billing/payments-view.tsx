@@ -8,7 +8,7 @@ import { EmptyState } from "@/components/empty-state";
 import { Pagination } from "@/components/pagination";
 import { StatCard } from "@/components/stat-card";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/table";
-import { ClearFilters, DateParam, SearchParamInput, SelectParam } from "@/components/url-filters";
+import { DateRangeParam, Filters, SearchParamInput, SelectParam } from "@/components/url-filters";
 import { PAYMENT_METHODS } from "@/lib/billing";
 import { formatDateTime, formatPeriod, today as todayIn } from "@/lib/dates";
 import { formatMoney, money } from "@/lib/money";
@@ -70,7 +70,7 @@ export async function PaymentsView({ sp, settings, canVoid }: { sp: SearchParams
       <Card className="overflow-hidden">
         <div className="flex flex-col gap-2 border-b border-border p-4 2xl:flex-row 2xl:items-center">
           <SearchParamInput placeholder="Receipt, reference, invoice or patient" className="2xl:max-w-xs" />
-          <div className="flex flex-wrap items-center gap-2">
+          <Filters keys={["q", "method", "status", "from", "to"]}>
             <SelectParam name="method" placeholder="All methods" options={PAYMENT_METHODS.map((m) => ({ value: m, label: paymentMethodLabels[m] }))} />
             <SelectParam
               name="status"
@@ -80,10 +80,8 @@ export async function PaymentsView({ sp, settings, canVoid }: { sp: SearchParams
                 { value: "void", label: "Void" },
               ]}
             />
-            <DateParam name="from" label="From" applied={period.from} />
-            <DateParam name="to" label="to" applied={period.to} />
-            <ClearFilters keys={["q", "method", "status", "from", "to"]} />
-          </div>
+            <DateRangeParam applied={period} />
+          </Filters>
         </div>
         {rows.length === 0 ? (
           <EmptyState icon={Receipt} title="No payments found" description="No payment matches the current filters." />

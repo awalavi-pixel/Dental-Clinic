@@ -296,3 +296,15 @@ test("registering someone twice shows the patient who is already there", async (
   await expect(page.getByText("Same phone number, Same name")).toBeVisible();
   await expect(page).toHaveURL("/patients/new");
 });
+
+test("on a phone the filters of a list stay behind a button", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/patients");
+  const dentist = page.getByLabel("Any dentist");
+  await expect(dentist).toBeHidden();
+  await page.getByRole("button", { name: "Filters", exact: true }).click();
+  await dentist.selectOption({ label: "Dr. Maryam Khan" });
+  await expect(page).toHaveURL(/dentist=/);
+  await page.getByRole("button", { name: "Filters (1)" }).click();
+  await expect(dentist).toBeHidden();
+});

@@ -6,7 +6,7 @@ import { Pagination } from "@/components/pagination";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/table";
 import { StatusBadge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import { ClearFilters, SearchParamInput, SelectParam } from "@/components/url-filters";
+import { Filters, SearchParamInput, SelectParam } from "@/components/url-filters";
 import { PRIORITIES } from "@/lib/billing";
 import { formatDate, formatDateTime, formatRelative } from "@/lib/dates";
 import { followUpDisplayMeta, followUpDisplayStatus, priorityMeta } from "@/lib/labels";
@@ -36,11 +36,10 @@ export async function FollowUpList({ view, sp, settings, context, canBook }: { v
     <Card className="overflow-hidden">
       <div className="flex flex-col gap-2 border-b border-border p-4 lg:flex-row lg:items-center">
         <SearchParamInput placeholder="Patient, phone or reason" className="lg:max-w-xs" />
-        <div className="flex flex-wrap items-center gap-2">
+        <Filters keys={["q", "priority", "dentist"]}>
           <SelectParam name="priority" placeholder="Any priority" options={PRIORITIES.map((p) => ({ value: p, label: priorityMeta[p].label }))} />
           <SelectParam name="dentist" placeholder="All dentists" options={dentists.map((d) => ({ value: d.id, label: d.fullName }))} />
-          <ClearFilters keys={["q", "priority", "dentist"]} />
-        </div>
+        </Filters>
       </div>
       {rows.length === 0 ? (
         <EmptyState icon={BellRing} {...(filtered ? { title: "No follow-ups match here", description: "Look under the other tabs, try another search or clear the filters." } : EMPTY[view])} />

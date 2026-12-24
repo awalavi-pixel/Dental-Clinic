@@ -6,7 +6,7 @@ import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/empty-state";
 import { Pagination } from "@/components/pagination";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/table";
-import { ClearFilters, DateParam, SearchParamInput, SelectParam } from "@/components/url-filters";
+import { DateRangeParam, Filters, SearchParamInput, SelectParam } from "@/components/url-filters";
 import { PAYMENT_METHODS } from "@/lib/billing";
 import { formatDate, formatDateTime } from "@/lib/dates";
 import { EXPENSE_CATEGORIES } from "@/lib/expenses";
@@ -52,14 +52,12 @@ export async function ExpenseList({
     <Card className="overflow-hidden">
       <div className="flex flex-col gap-2 border-b border-border p-4 2xl:flex-row 2xl:items-center">
         <SearchParamInput placeholder="Description, paid to or reference" className="2xl:max-w-xs" />
-        <div className="flex flex-wrap items-center gap-2">
+        <Filters keys={EXPENSE_FILTER_KEYS}>
           <SelectParam name="category" placeholder="All categories" options={EXPENSE_CATEGORIES.map((c) => ({ value: c, label: expenseCategoryLabels[c] }))} />
           <SelectParam name="method" placeholder="Any method" options={PAYMENT_METHODS.map((m) => ({ value: m, label: paymentMethodLabels[m] }))} />
-          <DateParam name="from" label="From" />
-          <DateParam name="to" label="to" />
+          <DateRangeParam />
           <SelectParam name="view" placeholder="Current expenses" options={[{ value: "removed", label: "Removed expenses" }]} />
-          <ClearFilters keys={EXPENSE_FILTER_KEYS} />
-        </div>
+        </Filters>
       </div>
       {rows.length === 0 ? (
         filtered ? (

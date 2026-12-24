@@ -1,7 +1,7 @@
 "use client";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
-import { ChevronLeft, ChevronRight, LoaderCircle, Search, X } from "lucide-react";
+import { useEffect, useId, useState, useTransition } from "react";
+import { ChevronDown, ChevronLeft, ChevronRight, LoaderCircle, Search, X } from "lucide-react";
 import { Button } from "./ui/button";
 import { Input, Select } from "./ui/input";
 import { addDays, type DateRange, type DateString } from "@/lib/dates";
@@ -143,13 +143,23 @@ function DateInput({ value, onCommit, className, ...props }: { value: string; on
 }
 
 /** `applied` is the date the list goes by while none is chosen. */
-export function DateParam({ name, label, applied = "", className }: { name: string; label: string; applied?: string; className?: string }) {
+function DateParam({ name, label, applied = "", className }: { name: string; label: string; applied?: string; className?: string }) {
   const { params, update } = useUpdateParams();
   return (
     <label className={cn("flex items-center gap-2 text-[13px] text-muted-foreground", className)}>
       <span className="shrink-0">{label}</span>
       <DateInput value={params.get(name) ?? applied} onCommit={(v) => update({ [name]: v || null })} />
     </label>
+  );
+}
+
+/** The two dates of a period, which stay next to each other where the screen is wide enough for both. */
+export function DateRangeParam({ names = ["from", "to"], label = "From", applied }: { names?: [string, string]; label?: string; applied?: Partial<DateRange> }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <DateParam name={names[0]} label={label} applied={applied?.from} />
+      <DateParam name={names[1]} label="to" applied={applied?.to} />
+    </div>
   );
 }
 
@@ -232,7 +242,7 @@ export function DayPicker({ value, max }: { value: DateString; max: DateString }
   );
 }
 
-export function ClearFilters({ keys }: { keys: string[] }) {
+function ClearFilters({ keys }: { keys: string[] }) {
   const { params, update } = useUpdateParams();
   if (!keys.some((k) => params.get(k))) return null;
   return (
@@ -243,5 +253,28 @@ export function ClearFilters({ keys }: { keys: string[] }) {
     >
       <X className="size-3.5" /> Clear filters
     </button>
+  );
+}
+
+/**
+ * The filters of a list and a way to clear them. `keys` are their names in the URL, with that of the search box.
+ * On a phone they stay behind a button, so that the list itself is in sight.
+ */
+export function Filters({ keys, children }: { keys: string[]; children: React.ReactNode }) {
+  const { params } = useUpdateParams();
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const inUse = keys.filter((key) => key !== "q" && params.get(key)).length;
+  return (
+    <>
+      <Button type="button" variant="outline" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)} className="justify-between sm:hidden">
+        Filters{inUse > 0 && ` (${inUse})`}
+        <ChevronDown className={cn("transition-transform", open && "rotate-180")} />
+      </Button>
+      <div id={id} className={cn("flex-wrap items-center gap-2 sm:flex", open ? "flex" : "hidden")}>
+        {children}
+        <ClearFilters keys={keys} />
+      </div>
+    </>
   );
 }

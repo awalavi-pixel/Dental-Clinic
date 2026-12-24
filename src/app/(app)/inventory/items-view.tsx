@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/empty-state";
 import { Pagination } from "@/components/pagination";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/table";
-import { ClearFilters, SearchParamInput, SelectParam } from "@/components/url-filters";
+import { Filters, SearchParamInput, SelectParam } from "@/components/url-filters";
 import { formatDate } from "@/lib/dates";
 import { expiryAlert, formatStock, stockAlert } from "@/lib/inventory";
 import { formatMoney, formatQuantity, money } from "@/lib/money";
@@ -44,12 +44,11 @@ export async function ItemsView({
     <Card className="overflow-hidden">
       <div className="flex flex-col gap-2 border-b border-border p-4 2xl:flex-row 2xl:items-center">
         <SearchParamInput placeholder="Item, SKU or category" className="2xl:max-w-xs" />
-        <div className="flex flex-wrap items-center gap-2">
+        <Filters keys={FILTER_KEYS}>
           <SelectParam name="view" placeholder="All active items" options={ITEM_VIEWS.map((v) => ({ value: v, label: VIEW_LABELS[v] }))} />
           <SelectParam name="category" placeholder="All categories" options={categories.map((c) => ({ value: c, label: c }))} />
           <SelectParam name="supplier" placeholder="All suppliers" options={suppliers.map((s) => ({ value: s.id, label: s.name }))} />
-          <ClearFilters keys={FILTER_KEYS} />
-        </div>
+        </Filters>
       </div>
       {rows.length === 0 ? (
         filtered ? (

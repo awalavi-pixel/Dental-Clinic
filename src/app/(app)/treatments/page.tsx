@@ -14,7 +14,7 @@ import { Badge, StatusBadge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/empty-state";
 import { Pagination } from "@/components/pagination";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/table";
-import { ClearFilters, DateParam, SearchParamInput, SelectParam } from "@/components/url-filters";
+import { DateRangeParam, Filters, SearchParamInput, SelectParam } from "@/components/url-filters";
 import { formatDate, formatPeriod, today as todayIn } from "@/lib/dates";
 import { formatMoney, money } from "@/lib/money";
 import { treatmentRecordStatusMeta } from "@/lib/labels";
@@ -75,12 +75,8 @@ export default async function TreatmentsPage({ searchParams }: PageProps<"/treat
 
       <Card className="overflow-hidden">
         <div className="flex flex-col gap-2 border-b border-border p-4">
-          <div className="flex flex-wrap items-center gap-2">
-            <SearchParamInput placeholder="Patient or treatment" />
-            <DateParam name="from" label="From" applied={period.from} />
-            <DateParam name="to" label="to" applied={period.to} />
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <SearchParamInput placeholder="Patient or treatment" />
+          <Filters keys={["q", "treatment", "dentist", "status", "invoice", "from", "to"]}>
             <SelectParam name="treatment" placeholder="All treatments" options={treatments.map((t) => ({ value: t.id, label: t.name }))} />
             <SelectParam name="dentist" placeholder="All dentists" options={dentists.map((d) => ({ value: d.id, label: d.fullName }))} />
             <SelectParam
@@ -92,8 +88,8 @@ export default async function TreatmentsPage({ searchParams }: PageProps<"/treat
               ]}
             />
             {billing && <SelectParam name="invoice" placeholder="Invoiced or not" options={[{ value: "none", label: "Not invoiced yet" }]} />}
-            <ClearFilters keys={["q", "treatment", "dentist", "status", "invoice", "from", "to"]} />
-          </div>
+            <DateRangeParam applied={period} />
+          </Filters>
         </div>
         {rows.length === 0 ? (
           <EmptyState icon={Stethoscope} title="No treatments found" description="Nothing was recorded for this period with the current filters." />

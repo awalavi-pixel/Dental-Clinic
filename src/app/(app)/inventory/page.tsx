@@ -13,7 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/empty-state";
 import { Pagination } from "@/components/pagination";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/table";
-import { ClearFilters, DateParam, SearchParamInput, SelectParam } from "@/components/url-filters";
+import { DateRangeParam, Filters, SearchParamInput, SelectParam } from "@/components/url-filters";
 import { today as todayIn } from "@/lib/dates";
 import { EXPIRY_WARNING_DAYS, MOVEMENT_TYPES } from "@/lib/inventory";
 import { movementTypeLabels } from "@/lib/labels";
@@ -78,12 +78,10 @@ async function MovementsView({ sp, settings }: { sp: SearchParams; settings: Cli
     <Card className="overflow-hidden">
       <div className="flex flex-col gap-2 border-b border-border p-4 2xl:flex-row 2xl:items-center">
         <SearchParamInput placeholder="Item name" className="2xl:max-w-xs" />
-        <div className="flex flex-wrap items-center gap-2">
+        <Filters keys={["q", "type", "from", "to"]}>
           <SelectParam name="type" placeholder="All movements" options={MOVEMENT_TYPES.map((t) => ({ value: t, label: movementTypeLabels[t] }))} />
-          <DateParam name="from" label="From" />
-          <DateParam name="to" label="to" />
-          <ClearFilters keys={["q", "type", "from", "to"]} />
-        </div>
+          <DateRangeParam />
+        </Filters>
       </div>
       {rows.length === 0 ? (
         <EmptyState

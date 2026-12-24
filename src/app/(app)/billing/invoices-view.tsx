@@ -9,7 +9,7 @@ import { EmptyState } from "@/components/empty-state";
 import { Pagination } from "@/components/pagination";
 import { StatCard } from "@/components/stat-card";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/table";
-import { ClearFilters, DateParam, SearchParamInput, SelectParam } from "@/components/url-filters";
+import { DateRangeParam, Filters, SearchParamInput, SelectParam } from "@/components/url-filters";
 import { INVOICE_FILTERS } from "@/lib/billing";
 import { formatDate, formatPeriod, today as todayIn } from "@/lib/dates";
 import { formatMoney, money } from "@/lib/money";
@@ -51,13 +51,11 @@ export async function InvoicesView({ sp, settings }: { sp: SearchParams; setting
       <Card className="overflow-hidden">
         <div className="flex flex-col gap-2 border-b border-border p-4 2xl:flex-row 2xl:items-center">
           <SearchParamInput placeholder="Invoice no., receipt, patient or phone" className="2xl:max-w-xs" />
-          <div className="flex flex-wrap items-center gap-2">
+          <Filters keys={["q", "status", "dentist", "from", "to"]}>
             <SelectParam name="status" placeholder="Any status" options={STATUS_OPTIONS} />
             <SelectParam name="dentist" placeholder="All dentists" options={dentists.map((d) => ({ value: d.id, label: d.fullName }))} />
-            <DateParam name="from" label="From" applied={period.from} />
-            <DateParam name="to" label="to" applied={period.to} />
-            <ClearFilters keys={["q", "status", "dentist", "from", "to"]} />
-          </div>
+            <DateRangeParam applied={period} />
+          </Filters>
         </div>
         {rows.length === 0 ? (
           <EmptyState icon={FileText} title="No invoices found" description="No invoice matches the current filters." />

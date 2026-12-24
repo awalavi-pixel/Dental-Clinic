@@ -9,7 +9,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/empty-state";
 import { Pagination } from "@/components/pagination";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/table";
-import { ClearFilters, DateParam, SearchParamInput, SelectParam } from "@/components/url-filters";
+import { DateRangeParam, Filters, SearchParamInput, SelectParam } from "@/components/url-filters";
 import { formatDateTime } from "@/lib/dates";
 import { toothConditionMeta } from "@/lib/labels";
 import { flatParams, readDate, readEnum, readPage, readParam } from "@/lib/search-params";
@@ -50,14 +50,12 @@ export default async function DentalRecordsPage({ searchParams }: PageProps<"/de
         </CardContent>
       </Card>
       <Card className="overflow-hidden">
-        <div className="flex flex-col gap-2 border-b border-border p-4 lg:flex-row lg:items-center">
-          <SearchParamInput placeholder="Patient name, ID or phone" className="lg:max-w-xs" />
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-col gap-2 border-b border-border p-4 xl:flex-row xl:items-center">
+          <SearchParamInput placeholder="Patient name, ID or phone" className="xl:max-w-xs" />
+          <Filters keys={["q", "condition", "from", "to"]}>
             <SelectParam name="condition" placeholder="Any condition" options={TOOTH_CONDITIONS.map((c) => ({ value: c, label: toothConditionMeta[c].label }))} />
-            <DateParam name="from" label="From" />
-            <DateParam name="to" label="to" />
-            <ClearFilters keys={["q", "condition", "from", "to"]} />
-          </div>
+            <DateRangeParam />
+          </Filters>
         </div>
         {rows.length === 0 ? (
           <EmptyState

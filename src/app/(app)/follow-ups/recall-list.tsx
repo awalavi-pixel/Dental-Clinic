@@ -5,7 +5,7 @@ import { Pagination } from "@/components/pagination";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/table";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import { ClearFilters, SearchParamInput, SelectParam } from "@/components/url-filters";
+import { Filters, SearchParamInput, SelectParam } from "@/components/url-filters";
 import { formatDate, formatRelative, monthsBetween } from "@/lib/dates";
 import { commChannelLabels } from "@/lib/labels";
 import { filteredHref, flatParams, readEnum, readPage, readParam, readUuid, type SearchParams } from "@/lib/search-params";
@@ -46,7 +46,7 @@ export async function RecallList({
       </p>
       <div className="flex flex-col gap-2 border-b border-border p-4 lg:flex-row lg:items-center">
         <SearchParamInput placeholder="Patient or phone" className="lg:max-w-xs" />
-        <div className="flex flex-wrap items-center gap-2">
+        <Filters keys={["q", "why", "contact", "dentist"]}>
           <SelectParam
             name="why"
             placeholder="Any reason"
@@ -64,8 +64,7 @@ export async function RecallList({
             ]}
           />
           <SelectParam name="dentist" placeholder="All dentists" options={dentists.map((d) => ({ value: d.id, label: d.fullName }))} />
-          <ClearFilters keys={["q", "why", "contact", "dentist"]} />
-        </div>
+        </Filters>
       </div>
       {rows.length === 0 ? (
         <EmptyState

@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/empty-state";
 import { Pagination } from "@/components/pagination";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/table";
-import { ClearFilters, DateParam, SearchParamInput, SelectParam } from "@/components/url-filters";
+import { DateRangeParam, Filters, SearchParamInput, SelectParam } from "@/components/url-filters";
 import { formatDate } from "@/lib/dates";
 import { flatParams, readDate, readPage, readParam, readUuid, type SearchParams } from "@/lib/search-params";
 import { pluralize } from "@/lib/utils";
@@ -68,12 +68,10 @@ async function IssuedList({ sp, user }: { sp: SearchParams; user: CurrentUser })
     <Card className="overflow-hidden">
       <div className="flex flex-col gap-2 border-b border-border p-4 2xl:flex-row 2xl:items-center">
         <SearchParamInput placeholder="Patient, phone, Rx number or medicine" className="2xl:max-w-xs" />
-        <div className="flex flex-wrap items-center gap-2">
+        <Filters keys={["q", "dentist", "from", "to"]}>
           <SelectParam name="dentist" placeholder="All dentists" options={dentists.map((d) => ({ value: d.id, label: d.fullName }))} />
-          <DateParam name="from" label="From" />
-          <DateParam name="to" label="to" />
-          <ClearFilters keys={["q", "dentist", "from", "to"]} />
-        </div>
+          <DateRangeParam />
+        </Filters>
       </div>
       {rows.length === 0 ? (
         <EmptyState
