@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { ArrowRight } from "lucide-react";
 import { collectionsByMethod, financeByPeriod, financialSummary, revenueByTreatment, type FinancialSummary } from "@/server/services/finance-analytics";
 import { collectionProgress, financeTable } from "@/server/services/reports";

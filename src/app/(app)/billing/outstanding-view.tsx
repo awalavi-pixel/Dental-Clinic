@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { CircleCheck, CreditCard } from "lucide-react";
 import { listOutstanding, OUTSTANDING_PAGE_SIZE } from "@/server/services/billing-reads";
 import type { ClinicSettings } from "@/server/services/settings";

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import type { Metadata } from "next";
 import { BookmarkPlus, Pencil, Pill, Plus } from "lucide-react";
 import { can, requireUser, type CurrentUser } from "@/server/auth";

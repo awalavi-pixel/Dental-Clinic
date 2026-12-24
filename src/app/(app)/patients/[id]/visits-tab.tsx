@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { CalendarCheck2, FilePlus2, Pill, Stethoscope } from "lucide-react";
 import { can, type CurrentUser } from "@/server/auth";
 import { listPatientVisits, type PatientVisit } from "@/server/services/clinical";

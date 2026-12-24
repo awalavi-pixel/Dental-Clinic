@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { BellRing } from "lucide-react";
 import { DueText } from "@/components/due-text";
 import { EmptyState } from "@/components/empty-state";

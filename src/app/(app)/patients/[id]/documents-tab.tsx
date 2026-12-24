@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { FileText, FolderOpen } from "lucide-react";
 import { can, type CurrentUser } from "@/server/auth";
 import { listPatientConsents, listPatientDocuments, listPatientProcedures, type PatientConsent, type PatientDocument, type PatientProcedure } from "@/server/services/documents";

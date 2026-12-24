@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { can, requireUser } from "@/server/auth";
 import { getMergeSummary } from "@/server/services/patients";
 import { PageHeader } from "@/components/page-header";

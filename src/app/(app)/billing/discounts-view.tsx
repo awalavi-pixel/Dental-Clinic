@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { BadgePercent } from "lucide-react";
 import { DISCOUNTS_PAGE_SIZE, listDiscountRegister } from "@/server/services/billing-reads";
 import { listDiscountAuthorizers } from "@/server/services/billing";

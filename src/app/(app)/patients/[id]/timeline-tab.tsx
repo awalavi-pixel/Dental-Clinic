@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { History } from "lucide-react";
 import { can, type CurrentUser } from "@/server/auth";
 import { listPatientTimeline } from "@/server/services/audit";

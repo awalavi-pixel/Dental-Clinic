@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { ArrowRight, BellRing, CalendarPlus, CalendarX2, CircleCheck, ListChecks, Stethoscope, TriangleAlert, UserRound, Wallet } from "lucide-react";
 import { can, type CurrentUser } from "@/server/auth";
 import type { AppointmentRow } from "@/server/services/appointments";

@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import Link from "next/link";
+import Link from "@/components/link";
 import { Alert } from "@/components/alert";
 import { FileField, NO_STORAGE_NEEDED } from "@/components/file-field";
 import { Field, Form, SubmitButton, useSubmit } from "@/components/form";

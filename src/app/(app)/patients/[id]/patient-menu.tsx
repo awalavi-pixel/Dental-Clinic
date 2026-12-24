@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/link";
 import { useState } from "react";
 import { Archive, ArchiveRestore, Ellipsis, FlaskConical, GitMerge, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -46,7 +46,7 @@ export function PatientMenu({
             </DropdownMenuItem>
           )}
           <DropdownMenuItem asChild>
-            <Link href={`/patients/${patientId}/print`} target="_blank" prefetch={false}>
+            <Link href={`/patients/${patientId}/print`} target="_blank">
               <Printer /> Print patient file
             </Link>
           </DropdownMenuItem>

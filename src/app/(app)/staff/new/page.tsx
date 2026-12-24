@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { can, getSettings, requireUser } from "@/server/auth";
 import { PageHeader } from "@/components/page-header";
 import { NoAccess } from "@/components/no-access";

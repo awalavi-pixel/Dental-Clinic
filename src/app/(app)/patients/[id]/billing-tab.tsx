@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { CreditCard, FilePlus2, FileText } from "lucide-react";
 import { can, type CurrentUser } from "@/server/auth";
 import { listBillableRecords, listPatientInvoices, listPatientPayments } from "@/server/services/billing-reads";

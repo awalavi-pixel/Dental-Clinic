@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/link";
 import { useState } from "react";
 import { Bell, BellOff } from "lucide-react";
 import { MarkAllReadButton, NotificationList } from "../notification-list";

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { Package } from "lucide-react";
 import { INVENTORY_PAGE_SIZE, ITEM_VIEWS, listItems, type InventoryRow } from "@/server/services/inventory";
 import type { ClinicSettings } from "@/server/services/settings";

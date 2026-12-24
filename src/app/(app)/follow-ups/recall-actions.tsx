@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/link";
 import { useState } from "react";
 import { BellPlus, CalendarPlus, Ellipsis, MessageCircle, Phone, UserRoundX } from "lucide-react";
 import { useAction } from "@/components/form";

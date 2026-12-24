@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { Alert } from "@/components/alert";
 import { Button } from "@/components/ui/button";
 import { formatDate } from "@/lib/dates";

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import { filteredHref } from "@/lib/search-params";
 import { cn } from "@/lib/utils";

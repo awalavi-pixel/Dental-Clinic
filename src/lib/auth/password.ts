@@ -1,10 +1,11 @@
 import { randomBytes, randomInt, scrypt as scryptCb, timingSafeEqual, type ScryptOptions } from "node:crypto";
 export { PASSWORD_MIN_LENGTH, passwordProblem } from "./password-policy";
 
-// scrypt parameters per OWASP Password Storage Cheat Sheet: N=2^17, r=8, p=1 (≈128 MiB, ~0.3 s).
-const N = 2 ** 17;
+// One of the scrypt settings the OWASP Password Storage Cheat Sheet lists as equally strong. This one needs 32 MB
+// (N=2^17, p=1 needs 128 MB), so several people can sign in at once on a server with 512 MB.
+const N = 2 ** 15;
 const R = 8;
-const P = 1;
+const P = 3;
 const KEY_LENGTH = 64;
 const MAX_MEMORY = 256 * 1024 * 1024;
 

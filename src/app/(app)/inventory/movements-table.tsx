@@ -1,5 +1,5 @@
 import { Fragment } from "react";
-import Link from "next/link";
+import Link from "@/components/link";
 import type { MovementRow } from "@/server/services/inventory";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/table";
 import { formatDate, formatDateTime } from "@/lib/dates";

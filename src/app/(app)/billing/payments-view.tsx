@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { Receipt } from "lucide-react";
 import { listPayments, PAYMENTS_PAGE_SIZE } from "@/server/services/billing-reads";
 import type { ClinicSettings } from "@/server/services/settings";

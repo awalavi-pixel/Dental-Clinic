@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { ClipboardList } from "lucide-react";
 import { can, type CurrentUser } from "@/server/auth";
 import { listPatientPlans, type PatientPlan } from "@/server/services/treatment-plans";

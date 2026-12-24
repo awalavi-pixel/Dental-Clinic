@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { ArrowRight, ScrollText, X } from "lucide-react";
 import { can, getSettings, requireUser } from "@/server/auth";
 import { auditNames, listAuditLog, listAuditStaff } from "@/server/services/audit";

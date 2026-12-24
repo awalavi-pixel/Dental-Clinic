@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/link";
 import { Field, FormSection, useActionForm } from "@/components/form";
 import { Input, Select } from "@/components/ui/input";
 import { formatDuration, WEEK_FROM_MONDAY, WEEKDAYS } from "@/lib/dates";

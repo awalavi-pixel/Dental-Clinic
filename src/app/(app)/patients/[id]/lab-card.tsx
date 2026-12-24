@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { FlaskConical, Plus } from "lucide-react";
 import type { PatientLabOrder } from "@/server/services/lab";
 import type { ClinicSettings } from "@/server/services/settings";

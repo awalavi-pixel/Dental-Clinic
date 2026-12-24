@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { notFound } from "next/navigation";
 import { can, getSettings, requireUser } from "@/server/auth";
 import { listOpenInvoices } from "@/server/services/billing-reads";

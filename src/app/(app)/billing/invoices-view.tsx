@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { FileText } from "lucide-react";
 import { INVOICES_PAGE_SIZE, listInvoices } from "@/server/services/billing-reads";
 import { listDentists } from "@/server/services/patients";

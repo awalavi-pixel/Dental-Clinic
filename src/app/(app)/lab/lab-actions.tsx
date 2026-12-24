@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/link";
 import { useState } from "react";
 import { Ban, CalendarPlus, Check, Ellipsis, FileDown, MessageCircle, PackageCheck, Pencil, Undo2 } from "lucide-react";
 import { Field, Form, SubmitButton, useAction, useSubmit } from "@/components/form";

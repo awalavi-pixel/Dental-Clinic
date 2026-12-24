@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/link";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { ExternalLink, TriangleAlert, UserPlus, Users } from "lucide-react";
 import { Field, Form, SubmitButton, useActionForm } from "@/components/form";

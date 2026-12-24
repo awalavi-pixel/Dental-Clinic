@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { Stethoscope } from "lucide-react";
 import { can, getSettings, requireUser } from "@/server/auth";
 import { getDentistDay, listBookableDentists } from "@/server/services/appointments";

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { ChevronLeft, ChevronRight, ReceiptText } from "lucide-react";
 import { expenseReport, expenseYears } from "@/server/services/expenses";
 import { Button } from "@/components/ui/button";
