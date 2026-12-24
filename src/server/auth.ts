@@ -61,9 +61,10 @@ export async function requirePermission(...required: Permission[]): Promise<Curr
   return user;
 }
 
+/** The visitor's address, as the proxy in front of the app reports it. */
 export async function clientIp(): Promise<string | null> {
-  const h = await headers();
-  return h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || null;
+  const reported = (await headers()).get(process.env.CLIENT_IP_HEADER || "x-forwarded-for");
+  return reported?.split(",")[0].trim() || null;
 }
 
 export async function actorFor(user: CurrentUser): Promise<RecordActor> {

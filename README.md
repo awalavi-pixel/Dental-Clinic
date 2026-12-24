@@ -1,6 +1,6 @@
 # ARFEEN DENTAL CARE
 
-The clinic's management system: patients, appointments, treatment records, billing, stock and reports in one place. It runs in the browser, on computers, tablets and phones.
+The clinic's management system: patients, appointments, treatment records, billing, stock and reports in one place. It runs in the browser on computers, tablets and phones, and can be [installed](#on-a-laptop-or-phone) there like any other program.
 
 ![The dashboard](docs/dashboard.webp)
 
@@ -9,7 +9,9 @@ The clinic's management system: patients, appointments, treatment records, billi
 - [What it does](#what-it-does)
 - [Who sees what](#who-sees-what)
 - [Try it on your own computer](#try-it-on-your-own-computer)
-- [Set it up for the clinic](#set-it-up-for-the-clinic): [Database](#database), [File storage](#file-storage), [Deployment](#deployment), [First days](#first-days), [Reminders](#reminders), [Backups](#backups)
+- [Put it online for free](#put-it-online-for-free): [What free means](#what-free-means), [On a laptop or phone](#on-a-laptop-or-phone), [When the clinic wants a change](#when-the-clinic-wants-a-change)
+- [Run it on a server of your own](#run-it-on-a-server-of-your-own): [Database](#database), [File storage](#file-storage), [Deployment](#deployment)
+- [Set it up for the clinic](#set-it-up-for-the-clinic): [First days](#first-days), [Reminders](#reminders), [Backups](#backups)
 - [Security and privacy](#security-and-privacy)
 - [For developers](#for-developers): [Where things are](#where-things-are), [Decisions](#decisions), [Tests](#tests)
 - [Known limits](#known-limits)
@@ -61,15 +63,7 @@ createdb clinic
 cp .env.example .env
 ```
 
-In `.env`, fill in `DATABASE_URL` and `SETUP_TOKEN`. Everything else can stay empty for now. Then create the tables, enter the clinic's profile and list of services, and start the app:
-
-```bash
-npm run db:migrate
-```
-
-```bash
-npm run db:seed
-```
+In `.env`, fill in `DATABASE_URL` and `SETUP_TOKEN`. Everything else can stay empty for now. Then start the app. It prepares its database by itself:
 
 ```bash
 npm run dev
@@ -85,7 +79,59 @@ npm run db:seed-demo
 
 Use a separate database for this, never the clinic's own. The command refuses to run once a patient exists.
 
-## Set it up for the clinic
+## Put it online for free
+
+The app can be online without paying anybody: [Supabase](https://supabase.com) keeps the records and files, [Render](https://render.com) runs the app. Both sign you in with your GitHub account. Use accounts that belong to the clinic and turn on two-step sign-in, because whoever has them has the patients' records.
+
+1. **GitHub.** Make this repository private: *Settings → General → Danger Zone → Change repository visibility*.
+2. **Supabase, the database.** Create a project on the free plan. Choose the region **Southeast Asia (Singapore)**, which cannot be changed later, and let Supabase generate the password. Keep it.
+3. **Supabase, the files.** Under *Storage*, create a bucket with the name `clinic-files` that is **not** public. Then open the *S3* settings of the storage, copy the **endpoint**, and create an **access key**. Copy both of its parts at once, because the second is never shown again.
+4. **Supabase, the address.** Press *Connect*, choose **Session pooler** and copy the address. Put the password from step 2 in place of `[YOUR-PASSWORD]`.
+5. **Render.** Press *New → Blueprint* and choose this repository. Render reads [`render.yaml`](render.yaml) and asks for four values: `DATABASE_URL` is the address from step 4, and the three `STORAGE_` values are from step 3. It then builds the app, which takes a few minutes, and shows its address, such as `https://dental-clinic.onrender.com`.
+6. **The owner.** Open that address. It asks for a setup token, which Render has made up: it is under *Environment* as `SETUP_TOKEN`. Create the owner's account. The [first days](#first-days) come next.
+7. **Keep it awake.** Without a visitor for 15 minutes the app falls asleep, and waking up takes about a minute. Let Supabase call it every ten minutes from 10 AM to midnight. These calls also collect the day's alerts for the staff, and stop Supabase from pausing the project, which it does after a week without use. Put your address and the `CRON_SECRET` from Render's *Environment* page into this text, and run it once in Supabase's *SQL Editor*:
+
+   ```sql
+   create extension if not exists pg_cron;
+   create extension if not exists pg_net;
+
+   select cron.schedule('dental-clinic', '*/10 5-18 * * *', $$
+     select net.http_get(
+       url := 'https://YOUR-ADDRESS.onrender.com/api/cron/reminders',
+       headers := '{"Authorization": "Bearer YOUR-CRON-SECRET"}',
+       timeout_milliseconds := 60000
+     )
+   $$);
+   ```
+
+   The hours are in UTC, five behind Karachi. *Settings → Security & system* in the app shows after ten minutes whether the calls arrive.
+
+Another clinic gets the same with accounts of its own. A new installation starts with the profile in [`clinic-profile.ts`](src/server/clinic-profile.ts), and everything in it can be changed in the app.
+
+### What free means
+
+- **It is slower.** Measured with the limits of Render's free plan, a click takes about half a second for one person and a second when three people work at once. Signing in takes five to ten seconds.
+- **Nobody makes backups.** Do it yourself in the app, at the end of every working day: [Backups](#backups).
+- **There is room for 1 GB of X-rays, photos and documents,** and for 500 MB of records. The records last for many years: 17,000 patients with seven years of visits took 220 MB. The files are what fills up first.
+- **Nothing is guaranteed.** Render advises against running a business on its free plan, and both companies can change their plans at any time. With a backup, the clinic can move elsewhere.
+
+When the clinic outgrows it, nothing has to be moved. Render's plan for $7 a month is five times as fast and never sleeps. Supabase's plan for $25 a month makes daily backups of the records and has room for 100 GB of files. Both are switched on in their dashboards.
+
+### On a laptop or phone
+
+Open the app's address in Microsoft Edge or Google Chrome, sign in, and choose **Install on this device** in the menu under your name. The app then has its own icon and window, like any other program. On an iPhone or iPad, open the address in Safari and choose *Share → Add to Home Screen*.
+
+It is the same app with the same records everywhere: what is entered on the laptop is on the phone at once. It therefore needs the internet. When the clinic's connection fails, a phone's hotspot is enough to go on.
+
+### When the clinic wants a change
+
+1. Make the change, run the [tests](#tests), and push it to GitHub. Nothing changes for the clinic yet.
+2. Make a [backup](#backups).
+3. In Render, open the app and choose *Manual Deploy → Deploy latest commit*, best while the clinic is closed.
+
+A few minutes later everybody has the new version, on the laptop too. Nothing has to be installed again, and the records stay: the app brings its database up to date when it starts. If the new version does not start, Render keeps the old one running.
+
+## Run it on a server of your own
 
 The app needs three things: a PostgreSQL database, a private storage for files, and a server that runs it. [`.env.example`](.env.example) explains every setting. Copy it to `.env` and fill it in as you go through the next sections. `.env` holds secrets: never commit it or send it to anyone.
 
@@ -95,16 +141,13 @@ Any PostgreSQL 16 or later will do. The app creates its own tables. Its user mus
 
 The connection has to be encrypted, and the app has to know that it is talking to the right server. The address therefore ends with `sslmode=verify-full`; the app refuses an address of another computer that says nothing about encryption.
 
-With [Supabase](https://supabase.com):
+With [Supabase](https://supabase.com), create a project. Its region decides in which country the patients' records are stored. Then press *Connect*, choose **Session pooler**, and copy the address with the password filled in. It needs nothing added: the app brings Supabase's certificate along (`certs/supabase-ca.crt`). The "transaction pooler" on port 6543 is not suitable.
 
-1. Create a project. Its region decides in which country the patients' records are stored.
-2. Choose **Connect → Session pooler** and copy the address (port 5432). The "transaction pooler" on port 6543 is not suitable.
-3. In the database settings, download the SSL certificate and save it as `certs/database-ca.crt` in this folder. It is not a secret.
-4. Put the address into `.env` and add the certificate to its end:
+For another host, save the certificate of its authority as a file in `certs/` and name it at the end of the address:
 
-   ```
-   DATABASE_URL=postgresql://postgres.abcdefgh:PASSWORD@aws-0-REGION.pooler.supabase.com:5432/postgres?sslmode=verify-full&sslrootcert=certs/database-ca.crt
-   ```
+```
+DATABASE_URL=postgresql://USER:PASSWORD@db.example.com:5432/clinic?sslmode=verify-full&sslrootcert=certs/database-ca.crt
+```
 
 Nothing has to be switched on in Supabase. The app closes its tables to Supabase's public interface by itself (see [Decisions](#decisions)).
 
@@ -120,37 +163,27 @@ Settings → Security & system shows whether the app can reach the bucket.
 
 The tested way is one Linux server with [Docker](https://docs.docker.com/engine/install/). 2 GB of memory is enough. Choose a server in the same region as the database, let a name such as `clinic.example.com` point to it, and open the ports 80 and 443.
 
-Put this folder on the server, with `.env` filled in, including `DOMAIN` and `CRON_SECRET`, and the database's certificate in `certs/`. Then:
+Put this folder on the server, with `.env` filled in, including `DOMAIN` and `CRON_SECRET`. Then:
 
 ```bash
-docker compose build
-```
-
-```bash
-docker compose run --rm app npm run db:migrate
-```
-
-```bash
-docker compose run --rm app npm run db:seed
-```
-
-```bash
-docker compose up -d
+docker compose up -d --build
 ```
 
 Open `https://<DOMAIN>/setup`, enter the `SETUP_TOKEN` and create the owner's account. Afterwards remove the token from `.env` and run `docker compose up -d` once more.
 
-This starts three containers: the app, a web server that gets and renews the HTTPS certificate, and a scheduler that calls the app every five minutes.
+This starts three containers: the app, which prepares its database first, a web server that gets and renews the HTTPS certificate, and a scheduler that calls the app every five minutes.
 
-**Updates.** Make a [backup](#backups), get the new version of this folder, and repeat the first, second and last command. Changes to the tables are applied to the existing records.
+**Updates.** Make a [backup](#backups), get the new version of this folder, and run the same command again. Changes to the tables are applied to the existing records.
 
 **Another host.** The app runs wherever Node.js 22.13 or later or a container runs: `npm ci`, `npm run build`, `npm start`. Take care of the following:
 
 - People must reach it over HTTPS. Sign-in does not work without.
-- The proxy in front must set the `X-Forwarded-For` header itself. The audit log takes the visitor's address from it.
+- The audit log takes the visitor's address from the header `X-Forwarded-For`, which the proxy in front has to set itself. If your host uses another one, name it in `CLIENT_IP_HEADER`.
 - Something has to call `https://<DOMAIN>/api/cron/reminders` every five to ten minutes, with the header `Authorization: Bearer <CRON_SECRET>`.
 - With `NODE_ENV=production` set, `npm ci` leaves out packages that the build needs. Set it for running the app only.
 - Files can be up to 10 MB. Some hosts allow less: [Vercel's functions](https://vercel.com/docs/errors/FUNCTION_PAYLOAD_TOO_LARGE) take 4.5 MB.
+
+## Set it up for the clinic
 
 ### First days
 
@@ -187,31 +220,33 @@ Then switch the reminders on under Settings → Messages & reminders and book an
 
 ### Backups
 
-A backup has two parts, the database and the uploaded files. One command copies both:
+**In the app.** *Settings → Backup* gives the owner one file with everything the clinic has recorded. A second button adds the uploaded files; they never change, so once a month is enough for them. The dashboard reminds the owner after a week without a backup.
+
+The file holds every patient's records and has no password. Keep it on an encrypted disk that only the owner can open (on Windows, BitLocker does this), and keep a second one away from the clinic.
+
+**By itself.** Another computer can fetch a copy every night. It needs [Node.js](https://nodejs.org), this folder with `npm ci`, and a `.env` with `DATABASE_URL` and the `STORAGE_` settings only:
 
 ```bash
 npm run backup -- "/media/clinic-backups"
 ```
 
-Run it on **another computer than the server**, best on an encrypted disk that only the owner can open: the copy contains every patient's records. That computer needs this folder with `npm ci`, the PostgreSQL client tools (`pg_dump`) at least as new as the database, the database's certificate, and a `.env` with `DATABASE_URL` and the `STORAGE_` settings only.
-
-Every run adds a folder such as `2026-12-22 23-00-05` with the whole database, and fetches the files that are new. It ends with "Backup complete" or says what went wrong. To run it every night at 23:00 on Linux, add this line with `crontab -e`:
+Every run adds a file such as `2026-12-22 23-00-05.zip` with all records, and fetches the uploaded files that are new into the folder `files`. It ends with "Backup complete" or says what went wrong. To run it every night at 23:00 on Linux, add this line with `crontab -e`:
 
 ```
 0 23 * * * cd /home/clinic/dental-clinic && npm run -s backup -- "/media/clinic-backups" >> /home/clinic/backup.log 2>&1
 ```
 
-Keep a copy of every day for a few weeks and one of every month for longer. Old folders with a date can be deleted. Never delete the folder `files`: all copies share it.
+Keep a copy of every day for a few weeks and one of every month for longer. Never delete the folder `files`: all copies share it.
 
-**Bringing a copy back.** Create a new, empty database, and a bucket if the old one is lost as well. Enter them in `.env`, then:
+**Bringing a copy back.** Create a new, empty database, and a bucket if the old one is lost as well. On a computer with Node.js and this folder, enter both in `.env`, then:
 
 ```bash
-npm run restore -- "/media/clinic-backups/2026-12-22 23-00-05"
+npm run restore -- "/media/clinic-backups/2026-12-22 23-00-05.zip"
 ```
 
-Enter the new address in the server's `.env` too, and run `docker compose up -d`. The command never overwrites anything: it refuses a database that is not empty. Practise this before the clinic opens and every few months. A backup that was never brought back is only a hope.
+Only then give the app the new address (`DATABASE_URL`). The command never overwrites anything: it refuses a database that is not empty, and that includes one the app was already started on. Practise this before the clinic opens and every few months. A backup that was never brought back is only a hope.
 
-The backups a database host makes, such as Supabase's, are a good addition. They are not a replacement: they are lost together with the account, and do not contain the uploaded files.
+The backups a database host makes are a good addition. They are not a replacement: they are lost together with the account, and do not contain the uploaded files.
 
 *Settings → Export data* gives the clinic its records as Excel and CSV files for reading and passing on. It cannot restore the app.
 
@@ -253,10 +288,10 @@ src/server/actions       what a form calls: checks the permission and the input,
 src/server/pdf           invoices, receipts, prescriptions, lab slips and reports
 src/server/exports       Excel and CSV files of reports and records; src/server/imports reads the clinic's own list
 drizzle                  migrations, including the triggers and constraints written by hand
-scripts                  migrate, seed, demo data, backup, restore
+scripts                  demo data, backup, restore
 ```
 
-To change a table, edit `src/lib/db/schema.ts`, then run `npm run db:generate -- --name what_changed` and `npm run db:migrate`.
+To change a table, edit `src/lib/db/schema.ts`, then run `npm run db:generate -- --name what_changed` and start the app again: it applies the change itself.
 
 ### Decisions
 
@@ -265,6 +300,8 @@ To change a table, edit `src/lib/db/schema.ts`, then run `npm run db:generate --
 - **Money is never a floating-point number.** Amounts are `numeric` in the database and `decimal.js` values in the code, and every total is calculated in one function (`calculateInvoice` in `src/lib/money.ts`).
 - **The database keeps the rules that must never break,** even if the code has a mistake: numbers for patients, invoices and receipts come from sequences, an exclusion constraint makes double booking impossible, stock cannot go below zero, and payments and audit entries cannot be deleted.
 - **Nothing is saved twice.** Forms that create an invoice, a payment, a stock movement, a prescription or a lab order carry a number of their own. If the connection breaks and the form is sent again, the first result counts.
+- **The app prepares its database when it starts.** It creates or changes the tables, and gives a new installation the clinic's profile and list of services. Nobody has to run anything, and it does not start without a database.
+- **A linked page is loaded when somebody clicks.** Next.js would ask for every linked page in advance, which was two thirds of the server's work. All links are the one in `src/components/link.tsx`.
 - **PDFs are shared as files** through the device's share menu, not as links that anyone could open.
 
 ### Tests
@@ -287,11 +324,11 @@ npm run test:e2e
 
 `npm test` checks calculations and rules, and every service against a real database. `npm run test:e2e` builds the app and goes through the clinic's daily work in a browser: setting up, registering, booking, treating, billing, and what each role may open.
 
-Both need `TEST_DATABASE_URL`, a PostgreSQL server where they may create databases of their own, which they drop again, and the PostgreSQL client tools. The browser tests use port 3200 and need `npx playwright install chromium` once.
+Both need `TEST_DATABASE_URL`, a PostgreSQL server where they may create databases of their own, which they drop again. The browser tests use port 3200 and need `npx playwright install chromium` once.
 
 ## Known limits
 
-- **Not yet tried with the real services.** WhatsApp, SMS and Supabase were built from their documentation and tested against stand-ins, because they need the clinic's own accounts. Try each with your own phone and a test patient first.
+- **Not yet tried with the real services.** Supabase, Render, WhatsApp and SMS were built from their documentation and tested against stand-ins, because they need the clinic's own accounts. Try each with your own phone and a test patient first.
 - Replies that patients send to an automatic message are not shown in the app, so its text should ask them to call.
 - An imported list says who the patients are and when they were last here. Their other earlier visits, treatments and invoices are not part of it.
 - One installation serves one clinic.

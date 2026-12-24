@@ -1,0 +1,33 @@
+# Puts the app online at Render, on the free plan (README, Online for free).
+# Render reads this file once: New → Blueprint. It asks for the values marked "sync: false" and makes up the secrets itself.
+services:
+  - type: web
+    name: dental-clinic
+    runtime: docker
+    plan: free
+    region: singapore # the closest to Pakistan; the database belongs there too
+    healthCheckPath: /icon.svg
+    # A new version goes online when somebody presses "Manual Deploy", not in the middle of a working day.
+    autoDeployTrigger: "off"
+    envVars:
+      # Supabase → Connect → Session pooler, with the password filled in
+      - key: DATABASE_URL
+        sync: false
+      # Supabase → Storage → S3
+      - key: STORAGE_ENDPOINT
+        sync: false
+      - key: STORAGE_REGION
+        value: ap-southeast-1
+      - key: STORAGE_BUCKET
+        value: clinic-files
+      - key: STORAGE_ACCESS_KEY_ID
+        sync: false
+      - key: STORAGE_SECRET_ACCESS_KEY
+        sync: false
+      - key: SETUP_TOKEN
+        generateValue: true
+      - key: CRON_SECRET
+        generateValue: true
+      # Render's own proxy writes the visitor's address here and ignores what the visitor sends.
+      - key: CLIENT_IP_HEADER
+        value: cf-connecting-ip
