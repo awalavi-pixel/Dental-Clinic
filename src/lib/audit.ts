@@ -67,6 +67,7 @@ const ENTITIES = {
   settings: { label: "Settings", area: "settings", page: list("/settings") },
   report: { label: "Report", area: "exports", page: list("/reports") },
   data_export: { label: "Data export", area: "exports", page: list("/settings/export") },
+  backup: { label: "Backup", area: "exports", page: () => null },
 } satisfies Record<string, Entity>;
 
 /** What an audit entry can be about. Every kind is described above, so each has a label, a page and a rule for who may read it. */

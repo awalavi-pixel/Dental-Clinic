@@ -1,10 +1,11 @@
 import { and, gt, lt, ne, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { invoices, treatmentRecords } from "@/lib/db/schema";
-import { addDays, eachDay, formatDate, type DateString } from "@/lib/dates";
+import { addDays, eachDay, formatDate, toZoned, type DateString } from "@/lib/dates";
 import { whyClosed } from "@/lib/days-off";
 import type { Permission } from "@/lib/permissions";
 import { countAppointments } from "./appointments";
+import { overdueBackup } from "./backups";
 import { awaitingInvoice } from "./clinical";
 import { listDaysToClose } from "./closing";
 import { countBookedOnDaysOff, listDaysOff } from "./days-off";
@@ -50,7 +51,7 @@ export async function overdueInvoices(today: DateString): Promise<{ count: numbe
 export async function listPendingTasks(person: RecordReader, settings: ClinicSettings, today: DateString): Promise<PendingTask[]> {
   const has = (p: Permission) => person.permissions.includes(p);
   const tz = settings.timezone;
-  const [followUps, treatmentLeft, lab, onDaysOff, notReminded, unfinished, unconfirmed, daysToClose, overdue, [toInvoice], stock] = await Promise.all([
+  const [followUps, treatmentLeft, lab, onDaysOff, notReminded, unfinished, unconfirmed, daysToClose, overdue, [toInvoice], stock, backup] = await Promise.all([
     has("followups.manage") ? followUpSummary(today, tz) : null,
     has("followups.manage") ? countTreatmentLeft(today, tz) : 0,
     has("lab.manage") ? labSummary(person, { today, timeZone: tz }) : null,
@@ -62,6 +63,7 @@ export async function listPendingTasks(person: RecordReader, settings: ClinicSet
     has("billing.view") ? overdueInvoices(today) : null,
     has("billing.create") && has("medical.view") ? db.select({ count: countSql }).from(treatmentRecords).where(and(awaitingInvoice, isOpenTo(person, treatmentRecords.patientId))) : [{ count: 0 }],
     has("inventory.view") ? inventorySummary(today) : null,
+    has("settings.manage") ? overdueBackup() : null,
   ]);
   const followUpsDue = followUps ? followUps.overdue + followUps.dueToday : 0;
 
@@ -119,6 +121,14 @@ export async function listPendingTasks(person: RecordReader, settings: ClinicSet
       detail: stock?.outOfStock ? `${stock.outOfStock} out of stock` : "At or below their minimum",
       href: "/inventory?view=reorder",
       urgent: !!stock?.outOfStock,
+    },
+    {
+      key: "backup",
+      count: backup ? 1 : 0,
+      label: "Backup to make",
+      detail: backup?.last ? `The last one is from ${formatDate(toZoned(backup.last, tz).date)}` : "There is none yet",
+      href: "/settings/backup",
+      urgent: false,
     },
   ];
   return tasks.filter((t) => t.count > 0).sort((a, b) => Number(b.urgent) - Number(a.urgent));

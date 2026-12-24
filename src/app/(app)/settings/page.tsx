@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { Bell, Building2, Clock, Download, FileText, FileUp, MessageCircle, ReceiptText, ScrollText, ShieldCheck, Stethoscope, TriangleAlert, Users, type LucideIcon } from "lucide-react";
+import Link from "@/components/link";
+import { Bell, Building2, Clock, DatabaseBackup, Download, FileText, FileUp, MessageCircle, ReceiptText, ScrollText, ShieldCheck, Stethoscope, TriangleAlert, Users, type LucideIcon } from "lucide-react";
 import { can, getSettings, requireUser } from "@/server/auth";
 import { messagingStatus } from "@/server/messaging";
+import { overdueBackup } from "@/server/services/backups";
 import { countUnsentReminders } from "@/server/services/reminders";
 import { nextNumbers } from "@/server/services/settings";
 import { listCatalogue } from "@/server/services/treatments";
@@ -23,7 +24,7 @@ export default async function SettingsPage() {
   const user = await requireUser();
   const manage = can(user, "settings.manage");
   if (!manage && !can(user, "audit.view") && !can(user, "data.export")) return <NoAccess what="the clinic's settings" />;
-  const [s, catalogue, next, unsent] = await Promise.all([getSettings(), listCatalogue(), nextNumbers(), countUnsentReminders()]);
+  const [s, catalogue, next, unsent, overdue] = await Promise.all([getSettings(), listCatalogue(), nextNumbers(), countUnsentReminders(), overdueBackup()]);
   const messaging = messagingStatus();
   const storage = storageStatus();
   const offered = catalogue.filter((t) => t.isActive);
@@ -93,6 +94,7 @@ export default async function SettingsPage() {
         },
         { href: "/settings/audit", icon: ScrollText, title: "Audit log", state: "Who changed, opened and exported what", show: can(user, "audit.view") },
         { href: "/settings/import", icon: FileUp, title: "Import patients", state: "The clinic's existing list, from Excel or CSV", show: manage },
+        { href: "/settings/backup", icon: DatabaseBackup, title: "Backup", state: "A copy of everything on your own computer", problem: overdue && (overdue.last ? "The last one is more than a week old" : "There is none yet"), show: manage },
         { href: "/settings/export", icon: Download, title: "Export data", state: "Records as Excel and CSV files", show: can(user, "data.export") },
       ],
     },

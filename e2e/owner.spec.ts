@@ -1,4 +1,6 @@
+import { text } from "node:stream/consumers";
 import { expect, test } from "@playwright/test";
+import { openPromise } from "yauzl";
 import { field, figure, fillIn, register, signIn, someone } from "./support/clinic";
 import { PASSWORD, signedInAs } from "./support/settings";
 
@@ -141,4 +143,26 @@ test("the clinic's existing patients come in from its own list, and nobody twice
     await page.getByRole("button", { name: "Import 1 patient", exact: true }).click();
     await expect(page.getByText("1 patient is registered")).toBeVisible();
   });
+});
+
+test("the owner takes a copy of every record home, and nobody else can", async ({ page, browser }) => {
+  const patient = someone("Parveen");
+  await register(page, patient);
+  await page.goto("/settings");
+  await page.getByRole("link", { name: /^Backup/ }).click();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download records" }).click();
+  expect((await download).suggestedFilename()).toMatch(/^clinic-backup-\d{4}-\d\d-\d\d\.zip$/);
+  await expect(page.getByText(/Last made on .* by Dr\. Abdullah Arfeen/)).toBeVisible();
+
+  const zip = await openPromise(await (await download).path());
+  const records: Record<string, string> = {};
+  for await (const entry of zip.eachEntry()) records[entry.fileName] = await text(await zip.openReadStreamPromise(entry));
+  expect(records["records/patients.jsonl"]).toContain(patient.name);
+  expect(records["backup.json"]).toContain('"audit_logs"');
+  expect(Object.keys(records)).not.toContain("records/sessions.jsonl");
+
+  const context = await browser.newContext({ storageState: signedInAs("manager") });
+  expect((await context.request.get("/settings/backup/download")).status()).toBe(403);
+  await context.close();
 });

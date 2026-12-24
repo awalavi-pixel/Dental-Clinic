@@ -1,4 +1,5 @@
 "use client";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Download, LoaderCircle } from "lucide-react";
 import { fetchFile } from "./server-file";
@@ -6,6 +7,7 @@ import { Button, type ButtonProps } from "./ui/button";
 
 /** Saves a file that takes the server a while to prepare, and says so meanwhile. */
 export function DownloadButton({ href, children, ...props }: Omit<ButtonProps, "onClick"> & { href: string }) {
+  const router = useRouter();
   const [preparing, setPreparing] = useState(false);
 
   async function download() {
@@ -18,6 +20,7 @@ export function DownloadButton({ href, children, ...props }: Omit<ButtonProps, "
     link.download = file.name;
     link.click();
     URL.revokeObjectURL(link.href);
+    router.refresh(); // for pages that say what was downloaded last
   }
 
   return (

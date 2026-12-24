@@ -67,17 +67,6 @@ export default async function SystemSettingsPage() {
             ))}
           </ul>
         </Card>
-        <Card>
-          <CardHeader className="pb-5">
-            <div>
-              <CardTitle>Backups</CardTitle>
-              <CardDescription>
-                The clinic&apos;s records are in the database and its uploaded files in the file storage. Both need regular copies kept somewhere else: the README (Backups) has the commands, and how to
-                put a copy back. The data export is for reading and sharing records; it cannot restore the app.
-              </CardDescription>
-            </div>
-          </CardHeader>
-        </Card>
       </div>
     </div>
   );

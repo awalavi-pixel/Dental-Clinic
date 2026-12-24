@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { can, requireUser } from "@/server/auth";
 import { dataset, DATASET_GROUPS, exportableDatasets } from "@/server/exports/datasets";
 import { Alert } from "@/components/alert";
@@ -38,7 +38,7 @@ export default async function ExportPage() {
           <CardHeader className="flex-col pb-5 sm:flex-row sm:items-center">
             <div>
               <CardTitle>Everything in one Excel workbook</CardTitle>
-              <CardDescription>All {available.length} tables below, one per sheet. This is not a backup: it cannot restore the app (README, Backups).</CardDescription>
+              <CardDescription>All {available.length} tables below, one per sheet. It is for reading and cannot restore the app: Settings → Backup makes a copy that can.</CardDescription>
             </div>
             <DownloadButton href={href("all", "xlsx")} variant="brand">
               Download workbook

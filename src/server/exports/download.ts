@@ -1,6 +1,7 @@
 const TYPES = {
   csv: "text/csv; charset=utf-8",
   xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  zip: "application/zip",
 };
 
 /** A file the browser saves. It holds clinic records, so it is never kept in a cache. */
