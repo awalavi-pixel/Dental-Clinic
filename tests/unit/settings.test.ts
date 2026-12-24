@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatCode, formatLeadTime, fullAddress, logoUrl, NUMBER_PADDINGS, PREFIX_PATTERN, unknownPlaceholders } from "@/lib/settings";
+import { formatCode, formatLeadTime, fullAddress, logoUrl, NUMBER_PADDINGS, PREFIX_PATTERN, shortName, unknownPlaceholders } from "@/lib/settings";
 import { fillTemplate } from "@/lib/utils";
 
 describe("record numbers", () => {
@@ -29,6 +29,10 @@ describe("record numbers", () => {
 describe("messages", () => {
   it("fills in what it knows and leaves the rest", () => {
     expect(fillTemplate("Dear {patient}, see you on {date}. {unknown}", { patient: "Ahmed", date: "22 Dec" })).toBe("Dear Ahmed, see you on 22 Dec. {unknown}");
+  });
+
+  it("shortens the clinic's name to the words that fit under an icon", () => {
+    expect(["ARFEEN DENTAL CARE", "The Smile Clinic", "Smile Clinic", "Smile", "Orthodontopedia Karachi"].map(shortName)).toEqual(["ARFEEN", "The Smile", "Smile Clinic", "Smile", "Orthodontope"]);
   });
 
   it("leaves out a sentence about something that is not known", () => {

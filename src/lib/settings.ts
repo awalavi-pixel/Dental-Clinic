@@ -103,6 +103,11 @@ export function unknownPlaceholders(text: string, template: MessageTemplate): st
 
 /* ------------------------------------------------------ contact and logo */
 
+/** The label under an app's icon has room for about 12 letters: "ARFEEN DENTAL CARE" becomes "ARFEEN". */
+export function shortName(name: string): string {
+  return /^.{1,12}(?=\s|$)/.exec(name)?.[0] ?? name.slice(0, 12);
+}
+
 /** "C-1 Islam Plaza, Block 13, Federal B. Area, Karachi, Pakistan". */
 export function fullAddress(settings: { address: string; city: string | null; country: string | null }): string {
   return [settings.address, settings.city, settings.country].filter(Boolean).join(", ");
