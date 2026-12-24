@@ -5,7 +5,7 @@
  * amounts are illustrative. They are NOT the clinic's prices, and the catalogue's prices stay unset.
  *
  * Use a separate evaluation database, never the clinic's own: it refuses once any patient exists.
- * Order: npm run db:migrate, npm run db:seed, create the owner at /setup, then npm run db:seed-demo.
+ * Order: start the app, which prepares the database, create the owner at /setup, then npm run db:seed-demo.
  */
 import "./env";
 import { randomUUID } from "node:crypto";
@@ -230,7 +230,7 @@ async function main() {
   const catalogue = new Map((await db.select().from(schema.treatments)).map((t) => [t.name, t]));
   const treatmentNamed = (name: string) => {
     const t = catalogue.get(name);
-    if (!t) throw new Error(`The catalogue has no "${name}". Run npm run db:seed on this database first.`);
+    if (!t) throw new Error(`The catalogue has no "${name}". Demo data needs the list of services a new installation starts with.`);
     return t;
   };
 

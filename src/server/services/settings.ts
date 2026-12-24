@@ -34,7 +34,7 @@ export type ClinicSettings = typeof clinicSettings.$inferSelect;
 
 export async function loadSettings(conn: DbOrTx = db): Promise<ClinicSettings> {
   const [row] = await conn.select().from(clinicSettings).where(eq(clinicSettings.id, 1));
-  if (!row) throw new Error("Clinic settings are missing. Run `npm run db:seed` to initialise the database.");
+  if (!row) throw new Error("The clinic's settings are missing from the database. The app enters them when it starts.");
   return row;
 }
 

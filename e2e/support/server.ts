@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { parseEnv, promisify } from "node:util";
 import { createDatabase, databaseUrl, dropWithCopies } from "../../tests/support/databases";
 import { startStorage } from "../../tests/support/fake-storage";
-import { runScript, testServer } from "../../tests/support/server";
+import { testServer } from "../../tests/support/server";
 import { DATABASE, PORT, SETUP_TOKEN } from "./settings";
 
 /**
@@ -32,10 +32,7 @@ async function main() {
     NODE_ENV: "production",
   };
   const next = "node_modules/next/dist/bin/next";
-  await Promise.all([
-    promisify(execFile)(process.execPath, [next, "build"], { env }),
-    runScript("scripts/migrate.ts", database).then(() => runScript("scripts/seed.ts", database)),
-  ]);
+  await promisify(execFile)(process.execPath, [next, "build"], { env });
 
   const app = spawn(process.execPath, [next, "start", "-p", String(PORT)], { env, stdio: "inherit" });
   process.once("SIGTERM", async () => {
